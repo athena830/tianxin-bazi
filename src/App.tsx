@@ -1,0 +1,397 @@
+import React, { useEffect, useState } from 'react';
+import { BookMarked, Flame, Home, Sparkles, UserCheck } from 'lucide-react';
+import type { BirthInput, GeneratedReport } from './types/bazi';
+import type { ChessLifeChart } from './lib/chessEngine';
+import { calculateBaziChart } from './lib/baziEngine';
+import { generateTianxinReport } from './lib/reportGenerator';
+import {
+  deleteQuickChess,
+  deleteReport,
+  loadQuickChessList,
+  loadReports,
+  saveQuickChess,
+  saveReport,
+  type SavedQuickChess,
+} from './lib/storage';
+import { OnboardingFunnel } from './components/OnboardingFunnel';
+import { ReportReader } from './components/ReportReader';
+import { ReportLibrary } from './components/ReportLibrary';
+import { QuickChessModal } from './components/QuickChessModal';
+
+type ViewMode = 'home' | 'onboarding' | 'reader' | 'library';
+
+const REVIEWS = [
+  {
+    dayMaster: '丙火日干🔥 × 眾星拱月格',
+    user: '台北・陳**',
+    repeat: '第 4 次請示',
+    text: '把八字跟五連十字象棋命盤合起來看真的太狂！八字看出我這幾年大運轉換，象棋第二局直接點破我「付出比收獲多」的盲點，看完馬上決定轉型！',
+  },
+  {
+    dayMaster: '癸水日干💧 × 十字天助格',
+    user: '台中・林**',
+    repeat: '第 3 次請示',
+    text: '一生只能排一次的 21 顆五連十字超有儀式感！而且四柱上的字跟術語點了就有白話辭典，連 80 歲生命劇本都整理得清清楚楚。',
+  },
+  {
+    dayMaster: '庚金日干⚔️ × 事業格',
+    user: '高雄・吳**',
+    repeat: '第 5 次請示',
+    text: '平常用「象棋單卦快占」問近期工作選擇，大方向就回來翻雙修命書，真的有「看見因，走出局」的感覺！',
+  },
+];
+
+export default function App() {
+  const [view, setView] = useState<ViewMode>('home');
+  const [reports, setReports] = useState<GeneratedReport[]>(() => loadReports());
+  const [quickChessList, setQuickChessList] = useState<SavedQuickChess[]>(() =>
+    loadQuickChessList()
+  );
+  const [activeReport, setActiveReport] = useState<GeneratedReport | null>(null);
+  const [quickChessOpen, setQuickChessOpen] = useState(false);
+  const [viewingQuickChess, setViewingQuickChess] = useState<SavedQuickChess | null>(null);
+  const [liveCount, setLiveCount] = useState(36);
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setLiveCount((c) => Math.max(24, Math.min(52, c + (Math.random() > 0.5 ? 1 : -1))));
+    }, 4500);
+    return () => clearInterval(timer);
+  }, []);
+
+  const handleCompleteOnboarding = (input: BirthInput, chessLifeChart: ChessLifeChart) => {
+    const chart = calculateBaziChart(input);
+    const report = generateTianxinReport(input, chart, chessLifeChart);
+    const updated = saveReport(report);
+    setReports(updated);
+    setActiveReport(report);
+    setView('reader');
+  };
+
+  const handleOpenReport = (report: GeneratedReport) => {
+    setActiveReport(report);
+    setView('reader');
+  };
+
+  const handleDeleteReport = (id: string) => {
+    const updated = deleteReport(id);
+    setReports(updated);
+  };
+
+  const handleSaveQuickChess = (item: SavedQuickChess) => {
+    const updated = saveQuickChess(item);
+    setQuickChessList(updated);
+  };
+
+  const handleDeleteQuickChess = (id: string) => {
+    const updated = deleteQuickChess(id);
+    setQuickChessList(updated);
+  };
+
+  const handleOpenNewQuickChess = () => {
+    setViewingQuickChess(null);
+    setQuickChessOpen(true);
+  };
+
+  const handleOpenSavedQuickChess = (item: SavedQuickChess) => {
+    setViewingQuickChess(item);
+    setQuickChessOpen(true);
+  };
+
+  if (view === 'onboarding') {
+    return (
+      <OnboardingFunnel
+        onCancel={() => setView('home')}
+        onComplete={handleCompleteOnboarding}
+      />
+    );
+  }
+
+  if (view === 'reader' && activeReport) {
+    return (
+      <ReportReader
+        report={activeReport}
+        onBackHome={() => setView('home')}
+        onOpenLibrary={() => setView('library')}
+      />
+    );
+  }
+
+  if (view === 'library') {
+    return (
+      <>
+        <ReportLibrary
+          reports={reports}
+          quickChessList={quickChessList}
+          onBackHome={() => setView('home')}
+          onOpenReport={handleOpenReport}
+          onDeleteReport={handleDeleteReport}
+          onOpenQuickChess={handleOpenSavedQuickChess}
+          onDeleteQuickChess={handleDeleteQuickChess}
+          onStartNew={() => setView('onboarding')}
+          onStartQuickChess={handleOpenNewQuickChess}
+        />
+        <BottomNav
+          active="library"
+          onHome={() => setView('home')}
+          onStart={() => setView('onboarding')}
+          onQuickChess={handleOpenNewQuickChess}
+          onLibrary={() => setView('library')}
+        />
+        <QuickChessModal
+          open={quickChessOpen}
+          initialSaved={viewingQuickChess}
+          onSaved={handleSaveQuickChess}
+          onClose={() => {
+            setQuickChessOpen(false);
+            setViewingQuickChess(null);
+          }}
+        />
+      </>
+    );
+  }
+
+  // HOME SHRINE LANDING
+  const demoReport = reports[0];
+
+  return (
+    <div className="min-h-screen w-full max-w-[430px] mx-auto shrine-bg border-x border-white/5 pb-28 relative overflow-hidden">
+      {/* Top Brand Header */}
+      <header className="sticky top-0 z-30 h-14 px-4 bg-[#0B0B0E]/85 backdrop-blur-md border-b border-white/10 flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <span className="w-7 h-7 rounded-lg bg-gradient-to-br from-[#C81E3A] to-[#7A0C1E] border border-[#D4AF37]/50 flex items-center justify-center font-serif-tc text-xs font-black text-[#F3D57C]">
+            天
+          </span>
+          <span className="font-serif-tc text-base font-black tracking-wide text-white">
+            天心仙姑 <span className="text-[#FF5C85] text-xs font-normal">八字 × 象棋</span>
+          </span>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setView('library')}
+          className="text-xs px-3 py-1.5 rounded-full bg-white/5 border border-white/12 text-zinc-200 hover:border-[#D4AF37]/50 transition"
+        >
+          報告收藏庫 ({reports.length + quickChessList.length})
+        </button>
+      </header>
+
+      {/* Hero Full-Impact Character Poster */}
+      <section className="px-4 pt-5">
+        <div className="relative rounded-3xl overflow-hidden border border-[#D4AF37]/35 shadow-2xl">
+          <img
+            src="/images/cover-xiangu.jpg"
+            alt="天心仙姑主視覺"
+            className="w-full aspect-[3/4] object-cover object-top"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#0B0B0E] via-[#0B0B0E]/50 to-black/20" />
+
+          {/* Live active counter pill */}
+          <div className="absolute top-3.5 left-3.5 right-3.5 flex items-center justify-between">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/65 backdrop-blur-md border border-white/15 text-[11px] text-zinc-200">
+              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+              👀 目前有 {liveCount} 人正在壇前問事
+            </span>
+            <span className="px-2.5 py-1 rounded-full bg-[#C81E3A]/85 text-[10px] font-bold text-white">
+              一生一次定盤
+            </span>
+          </div>
+
+          {/* Hero Copy + Primary CTA */}
+          <div className="absolute bottom-0 left-0 right-0 p-5 space-y-3">
+            <p className="text-xs font-bold text-[#F3D57C] tracking-widest">
+              ✦ 看見因，走出局｜以棋問道，以心觀象
+            </p>
+            <h1 className="font-serif-tc text-2xl font-black text-white leading-snug">
+              八字四柱 × 32 顆八格象棋命盤
+              <span className="block text-sm font-normal text-zinc-300 mt-1">
+                先天八字大運結合 32 顆全盤象棋（總格至 80 歲），把生命劇情一次寫清楚
+              </span>
+            </h1>
+
+            <div className="pt-1 space-y-2">
+              <button
+                type="button"
+                onClick={() => setView('onboarding')}
+                className="w-full py-3.5 rounded-xl bg-gradient-to-r from-[#C81E3A] to-[#9E142C] text-white font-black text-sm crimson-glow hover:brightness-110 active:scale-[0.99] transition flex items-center justify-center gap-2"
+              >
+                <Flame className="w-4 h-4 text-[#F3D57C]" /> 排雙修終生命書（一生一次）
+              </button>
+
+              <div className="grid grid-cols-2 gap-2">
+                {demoReport && (
+                  <button
+                    type="button"
+                    onClick={() => handleOpenReport(demoReport)}
+                    className="py-2.5 px-2 rounded-xl bg-black/60 backdrop-blur-md border border-[#D4AF37]/35 text-[#F3D57C] text-xs font-bold hover:bg-black/80 transition"
+                  >
+                    偷看雙修範例 ›
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={handleOpenNewQuickChess}
+                  className="py-2.5 px-2 rounded-xl bg-black/60 backdrop-blur-md border border-white/20 text-white text-xs font-bold hover:border-[#C81E3A] transition"
+                >
+                  ♟️ 象棋單卦快占
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 4 Chapters Feature Strip */}
+      <section className="px-4 pt-7 space-y-3">
+        <div className="flex items-center justify-between">
+          <h2 className="font-serif-tc text-base font-bold text-white">雙盤合參・四大生命章節</h2>
+          <span className="text-[11px] text-[#E8C96D]">八字 × 17 大象棋格局</span>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2.5">
+          {[
+            { num: '第一章', title: '真實底牌 × 總格＆學習格', desc: '四柱盤＋32 顆八格全盤總覽', img: '/images/ch1-essence.jpg' },
+            { num: '第二章', title: '財富大運 × 事業格(31-40)', desc: '事業戰場與收獲付出比', img: '/images/ch2-wealth.jpg' },
+            { num: '第三章', title: '正緣檔案 × 情感格(21-30)', desc: '夫妻宮與正偏桃花貴人', img: '/images/ch3-love.jpg' },
+            { num: '第四章', title: '41–80 歲流年 × 開運處方', desc: '完整 80 歲劇本與用神藥方', img: '/images/ch4-destiny.jpg' },
+          ].map((c) => (
+            <div
+              key={c.num}
+              onClick={() => setView('onboarding')}
+              className="rounded-2xl overflow-hidden bg-[#15131B] border border-white/10 hover:border-[#C81E3A]/60 transition cursor-pointer"
+            >
+              <div className="relative h-24">
+                <img src={c.img} alt={c.title} className="w-full h-full object-cover" />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#15131B] via-transparent to-transparent" />
+                <span className="absolute top-2 left-2 text-[10px] px-2 py-0.5 rounded bg-black/70 text-[#F3D57C] font-bold">
+                  {c.num}
+                </span>
+              </div>
+              <div className="p-2.5 space-y-0.5">
+                <p className="font-serif-tc text-xs font-bold text-white">{c.title}</p>
+                <p className="text-[11px] text-zinc-400">{c.desc}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Bazi + Chess Tagged Customer Reviews */}
+      <section className="px-4 pt-7 space-y-3">
+        <h2 className="font-serif-tc text-base font-bold text-white">
+          壇前善信真實評價 <span className="text-[#FF5C85]">🔥</span>
+        </h2>
+
+        <div className="space-y-2.5">
+          {REVIEWS.map((rev, idx) => (
+            <div
+              key={idx}
+              className="rounded-2xl p-4 bg-[#14131A] border border-white/10 space-y-2"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#C81E3A]/20 text-[#FF9BB0] font-bold">
+                    {rev.dayMaster}
+                  </span>
+                  <span className="text-xs text-zinc-400">{rev.user}</span>
+                </div>
+                <span className="text-[10px] px-2 py-0.5 rounded bg-[#D4AF37]/15 text-[#F3D57C] font-medium flex items-center gap-1 shrink-0">
+                  <UserCheck className="w-3 h-3" /> {rev.repeat}
+                </span>
+              </div>
+              <p className="text-xs text-zinc-200 leading-relaxed">{rev.text}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Floating Temple Worship Shortcut Widget */}
+      <a
+        href="https://yuhuang.site"
+        target="_blank"
+        rel="noreferrer"
+        title="前往 玉皇宮 yuhuang.site"
+        className="fixed bottom-24 right-4 sm:right-[calc(50%-200px)] z-30 flex items-center gap-1.5 px-3.5 py-2.5 rounded-full bg-gradient-to-r from-[#C81E3A] to-[#8C1025] border border-[#D4AF37]/50 text-white text-xs font-bold shadow-[0_0_24px_rgba(200,30,58,0.6)] hover:scale-105 transition"
+      >
+        <span>🏮</span> 今日參拜・玉皇宮
+      </a>
+
+      {/* Floating Bottom Pill Navigation */}
+      <BottomNav
+        active="home"
+        onHome={() => setView('home')}
+        onStart={() => setView('onboarding')}
+        onQuickChess={handleOpenNewQuickChess}
+        onLibrary={() => setView('library')}
+      />
+
+      <QuickChessModal
+        open={quickChessOpen}
+        initialSaved={viewingQuickChess}
+        onSaved={handleSaveQuickChess}
+        onClose={() => {
+          setQuickChessOpen(false);
+          setViewingQuickChess(null);
+        }}
+      />
+    </div>
+  );
+}
+
+interface BottomNavProps {
+  active: 'home' | 'library';
+  onHome: () => void;
+  onStart: () => void;
+  onQuickChess: () => void;
+  onLibrary: () => void;
+}
+
+const BottomNav: React.FC<BottomNavProps> = ({
+  active,
+  onHome,
+  onStart,
+  onQuickChess,
+  onLibrary,
+}) => (
+  <nav className="fixed bottom-4 left-1/2 -translate-x-1/2 w-[calc(100%-32px)] max-w-[398px] z-30 rounded-full bg-[#16141D]/90 backdrop-blur-xl border border-white/15 px-3 py-2 flex items-center justify-around shadow-2xl">
+    <button
+      type="button"
+      onClick={onHome}
+      className={`flex flex-col items-center gap-0.5 px-3 py-1 rounded-full transition ${
+        active === 'home' ? 'text-[#FF6B8E]' : 'text-zinc-400 hover:text-white'
+      }`}
+    >
+      <Home className="w-4 h-4" />
+      <span className="text-[10px] font-medium">玄壇首頁</span>
+    </button>
+
+    <button
+      type="button"
+      onClick={onStart}
+      className="flex flex-col items-center gap-0.5 px-3 py-1 rounded-full text-zinc-300 hover:text-[#F3D57C] transition"
+    >
+      <Sparkles className="w-4 h-4 text-[#D4AF37]" />
+      <span className="text-[10px] font-medium">雙修命盤</span>
+    </button>
+
+    <button
+      type="button"
+      onClick={onQuickChess}
+      className="flex flex-col items-center gap-0.5 px-3 py-1 rounded-full text-zinc-400 hover:text-white transition"
+    >
+      <span className="text-sm leading-none">♟️</span>
+      <span className="text-[10px] font-medium">象棋快占</span>
+    </button>
+
+    <button
+      type="button"
+      onClick={onLibrary}
+      className={`flex flex-col items-center gap-0.5 px-3 py-1 rounded-full transition ${
+        active === 'library' ? 'text-[#FF6B8E]' : 'text-zinc-400 hover:text-white'
+      }`}
+    >
+      <BookMarked className="w-4 h-4" />
+      <span className="text-[10px] font-medium">收藏庫</span>
+    </button>
+  </nav>
+);

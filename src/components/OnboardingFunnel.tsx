@@ -1,0 +1,740 @@
+import React, { useState } from 'react';
+import { ArrowLeft, ChevronRight, Lock, Sparkles } from 'lucide-react';
+import type { BirthInput, CalendarType, FocusArea, Gender } from '../types/bazi';
+import { CITY_LONGITUDES } from '../lib/baziEngine';
+import {
+  buildChessLifeChart,
+  draw32LifePieces,
+  type ChessLifeChart,
+  type ChessPiece,
+} from '../lib/chessEngine';
+import {
+  loadAllSealedChessCharts,
+  saveSealedChessChart,
+} from '../lib/storage';
+import { ChessRitualBoard } from './ChessRitualBoard';
+
+interface OnboardingFunnelProps {
+  onCancel: () => void;
+  onComplete: (input: BirthInput, chessLifeChart: ChessLifeChart) => void;
+}
+
+const SHICHEN_OPTIONS: { label: string; range: string; hour: number }[] = [
+  { label: '子時', range: '23:00–01:00', hour: 0 },
+  { label: '丑時', range: '01:00–03:00', hour: 2 },
+  { label: '寅時', range: '03:00–05:00', hour: 4 },
+  { label: '卯時', range: '05:00–07:00', hour: 6 },
+  { label: '辰時', range: '07:00–09:00', hour: 8 },
+  { label: '巳時', range: '09:00–11:00', hour: 10 },
+  { label: '午時', range: '11:00–13:00', hour: 12 },
+  { label: '未時', range: '13:00–15:00', hour: 14 },
+  { label: '申時', range: '15:00–17:00', hour: 16 },
+  { label: '酉時', range: '17:00–19:00', hour: 18 },
+  { label: '戌時', range: '19:00–21:00', hour: 20 },
+  { label: '亥時', range: '21:00–23:00', hour: 22 },
+];
+
+export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({ onCancel, onComplete }) => {
+  const [phase, setPhase] = useState<'intro' | 'form' | 'calculating'>('intro');
+  const [introBeat, setIntroBeat] = useState(0);
+  const [step, setStep] = useState(0);
+
+  // Birth & preference states
+  const [name, setName] = useState('');
+  const [gender, setGender] = useState<Gender>('female');
+  const [calendarType, setCalendarType] = useState<CalendarType>('solar');
+  const [year, setYear] = useState(1996);
+  const [month, setMonth] = useState(6);
+  const [day, setDay] = useState(15);
+  const [hour, setHour] = useState<number | null>(12);
+  const [minute, setMinute] = useState(0);
+  const [birthCity, setBirthCity] = useState('台北市');
+  const [focusArea, setFocusArea] = useState<FocusArea>('wealth');
+  const [worryNote, setWorryNote] = useState('');
+  const [revealSensitiveWarnings, setRevealSensitiveWarnings] = useState(true);
+  const [email, setEmail] = useState('');
+
+  // Open-choice sealed 32-piece Chess Life Charts (reuse existing OR start a brand-new chart)
+  const [sealedCharts, setSealedCharts] = useState<ChessLifeChart[]>(() =>
+    loadAllSealedChessCharts()
+  );
+  const [chartChoice, setChartChoice] = useState<'reuse' | 'new'>(() =>
+    loadAllSealedChessCharts().length > 0 ? 'reuse' : 'new'
+  );
+  const [selectedSealedId, setSelectedSealedId] = useState<string>(
+    () => loadAllSealedChessCharts()[0]?.id || ''
+  );
+  const [chessMode, setChessMode] = useState<'auto' | 'manual'>('auto');
+  const [draftPieces32, setDraftPieces32] = useState<ChessPiece[]>([]);
+
+  const selectedSealedChart =
+    chartChoice === 'reuse'
+      ? sealedCharts.find((c) => c.id === selectedSealedId) || null
+      : null;
+
+  const totalSteps = 8;
+
+  const handleSubmitAll = () => {
+    setPhase('calculating');
+
+    const ownerName = name.trim() || '善信';
+    let finalChess = selectedSealedChart;
+    if (!finalChess) {
+      const piecesToUse = draftPieces32.length === 32 ? draftPieces32 : draw32LifePieces();
+      finalChess = buildChessLifeChart(piecesToUse, ownerName, chessMode);
+      const updatedSealed = saveSealedChessChart(finalChess);
+      setSealedCharts(updatedSealed);
+    }
+
+    const payload: BirthInput = {
+      id: `order_tianxin_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      createdAt: new Date().toISOString(),
+      targetRelation: '我自己（限本人排盤）',
+      name: name.trim() || '善信',
+      gender,
+      calendarType,
+      year,
+      month,
+      day,
+      hour,
+      minute,
+      birthCity,
+      focusArea,
+      worryNote,
+      email: email.trim(),
+      revealSensitiveWarnings,
+    };
+
+    const chosenChess = finalChess;
+    setTimeout(() => {
+      onComplete(payload, chosenChess);
+    }, 1700);
+  };
+
+  // PHASE 1: IMMERSIVE DIALOGUE INTRO
+  if (phase === 'intro') {
+    const beats = [
+      {
+        image: '/images/cover-xiangu.jpg',
+        quote:
+          '門推開了就別想著空手回去。八字看你先天命骨，象棋五連十字命盤看你今生棋局——而且這盤象棋命盤，一生只能排一次。',
+        choices: ['（深吸一口氣，走到案前坐下）', '仙姑，我準備好面對完整的生命劇情了'],
+      },
+      {
+        image: '/images/ch1-essence.jpg',
+        quote:
+          '好，記住規矩：只能排自己的命盤，不能替別人排。接下來報上生辰、洗牌落定你的 32 顆八格終生命盤，今天我把你從總格到 80 歲的劇本一次說清楚。',
+        choices: ['明白，開始雙盤定局'],
+      },
+    ];
+    const current = beats[introBeat];
+
+    return (
+      <div className="min-h-screen w-full max-w-[430px] mx-auto bg-[#08070B] relative flex flex-col justify-between overflow-hidden">
+        <img
+          src={current.image}
+          alt="天心仙姑入壇"
+          className="absolute inset-0 w-full h-full object-cover object-top opacity-80"
+        />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#08070B] via-[#08070B]/55 to-black/50" />
+
+        <div className="relative z-10 flex items-center justify-between px-4 pt-5">
+          <button
+            type="button"
+            onClick={onCancel}
+            className="p-2 rounded-full bg-black/50 text-zinc-300 hover:text-white"
+          >
+            <ArrowLeft className="w-5 h-5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setPhase('form')}
+            className="text-xs px-3 py-1.5 rounded-full bg-black/55 border border-white/15 text-zinc-300 hover:text-white"
+          >
+            跳過故事 ›
+          </button>
+        </div>
+
+        <div className="relative z-10 px-5 pb-10 space-y-4">
+          <div className="rounded-2xl bg-[#140E14]/92 backdrop-blur-md border border-[#D4AF37]/40 p-4 space-y-2 shadow-2xl">
+            <span className="inline-block text-[11px] font-bold px-2 py-0.5 rounded bg-[#C81E3A] text-white">
+              天心仙姑
+            </span>
+            <p className="text-[15px] text-[#F7F1E8] leading-relaxed">{current.quote}</p>
+          </div>
+
+          <div className="space-y-2.5">
+            {current.choices.map((choice, idx) => (
+              <button
+                key={idx}
+                type="button"
+                onClick={() => {
+                  if (introBeat < beats.length - 1) setIntroBeat(introBeat + 1);
+                  else setPhase('form');
+                }}
+                className="w-full py-3.5 px-4 rounded-xl bg-white/10 hover:bg-[#C81E3A] border border-white/20 hover:border-[#C81E3A] text-white text-sm font-bold transition text-center backdrop-blur-md"
+              >
+                {choice}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // PHASE 3: RITUAL CALCULATING SCREEN
+  if (phase === 'calculating') {
+    return (
+      <div className="min-h-screen w-full max-w-[430px] mx-auto bg-[#08070B] flex flex-col items-center justify-center px-8 text-center relative overflow-hidden">
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_45%,rgba(200,30,58,0.28),transparent_60%)]" />
+        <div className="relative z-10 space-y-5">
+          <div className="w-24 h-24 mx-auto rounded-full border-2 border-[#D4AF37]/70 border-t-[#C81E3A] animate-spin" />
+          <div className="space-y-2">
+            <p className="text-xs tracking-[0.3em] text-[#D4AF37]">八字 × 象棋五連十字合參中</p>
+            <h2 className="font-serif-tc text-xl font-black text-white">
+              天心仙姑正在封印 {name || '善信'} 的終生命書…
+            </h2>
+            <p className="text-xs text-zinc-400">
+              正在校正 {birthCity} 真太陽時、解析 32 顆八格象棋格局與 80 歲生命劇本
+            </p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // PHASE 2: PROGRESSIVE 8-STEP QUESTIONNAIRE
+  const stepPortrait =
+    step <= 1
+      ? '/images/ch1-essence.jpg'
+      : step <= 3
+      ? '/images/ch2-wealth.jpg'
+      : step <= 5
+      ? '/images/ch3-love.jpg'
+      : '/images/ch4-destiny.jpg';
+
+  const stepPrompts = [
+    '排象棋終生命盤有六條鐵則，先看清楚並確認只為「本人」排盤。',
+    '報上你的稱呼與性別——乾造坤造大運走法可完全相反。',
+    '出生年月日給我，國曆或農曆都可以，我會自動換算節氣。',
+    '幾點出生的？時柱決定晚年財庫與歸宿，真的忘記也能選不知道。',
+    '在哪裡出生的？我幫你套用真太陽時校正，排盤才夠精準。',
+    '現在心裡最卡關的是哪一塊？有什麼想偷偷問的也可以寫下來。',
+    '關鍵儀式：洗牌並定下你一生一次的「32 顆八格象棋命盤」（總格至 80 歲）！',
+    '最後一步：留個 Email 方便你之後在「報告收藏庫」隨時回來翻（可選填）。',
+  ];
+
+  const canGoNext =
+    step === 1
+      ? name.trim().length > 0
+      : step === 6
+      ? chartChoice === 'reuse'
+        ? Boolean(selectedSealedChart)
+        : draftPieces32.length === 32
+      : true;
+
+  return (
+    <div className="min-h-screen w-full max-w-[430px] mx-auto bg-[#0B0A0F] flex flex-col border-x border-white/5">
+      <div className="px-4 pt-4 pb-3 flex items-center justify-between border-b border-white/10">
+        <button
+          type="button"
+          onClick={() => (step > 0 ? setStep(step - 1) : onCancel())}
+          className="p-2 -ml-2 rounded-full text-zinc-300 hover:text-white hover:bg-white/10"
+        >
+          <ArrowLeft className="w-5 h-5" />
+        </button>
+        <span className="text-xs font-bold text-[#E8C96D]">
+          雙盤定局 · {step + 1} / {totalSteps}
+        </span>
+        <div className="w-9" />
+      </div>
+
+      <div className="h-1 w-full bg-white/5">
+        <div
+          className="h-full bg-gradient-to-r from-[#C81E3A] to-[#D4AF37] transition-all duration-300"
+          style={{ width: `${((step + 1) / totalSteps) * 100}%` }}
+        />
+      </div>
+
+      <div className="px-5 pt-4">
+        <div className="flex items-center gap-3 rounded-2xl bg-[#16131C] border border-[#D4AF37]/25 p-3">
+          <img
+            src={stepPortrait}
+            alt="天心仙姑"
+            className="w-13 h-13 rounded-xl object-cover border border-[#C81E3A]/60 shrink-0"
+          />
+          <p className="text-xs text-[#F2EDE6] leading-relaxed">{stepPrompts[step]}</p>
+        </div>
+      </div>
+
+      <div className="flex-1 px-5 py-5 overflow-y-auto">
+        {/* STEP 0: 6 RULES OF LIFE CHART */}
+        {step === 0 && (
+          <div className="space-y-4">
+            <h2 className="font-serif-tc text-xl font-black text-white">排命盤守則確認</h2>
+            <div className="rounded-2xl bg-[#15121B] border border-[#D4AF37]/30 p-4 space-y-2.5 text-xs text-zinc-200 leading-relaxed">
+              <p>1. <strong className="text-[#F3D57C]">排過此命盤的不重排</strong>（象棋五連十字一生僅定盤一次）。</p>
+              <p>2. <strong className="text-[#F3D57C]">僅限排自己的命盤</strong>，無法代替他人排。</p>
+              <p>3. 完整解析個性、人際、貴人小人、神助庇佑或內在消耗、付出與收穫。</p>
+              <p>4. 涵蓋學習、感情、婚姻、人際、事業、財富與健康。</p>
+              <p>5. 結合八字十年大運，流年生命劇本至少排到 <strong className="text-white">80 歲</strong>。</p>
+              <p>6. 離婚與人生重大劫數，不想知道就不講，想知道會告知化解方向。</p>
+            </div>
+
+            <div className="space-y-2">
+              <p className="text-xs text-zinc-400">關於第 6 條（感情危機與人生關卡提醒）：</p>
+              <div className="grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setRevealSensitiveWarnings(true)}
+                  className={`p-3 rounded-xl border text-xs font-bold transition ${
+                    revealSensitiveWarnings
+                      ? 'bg-[#C81E3A]/25 border-[#C81E3A] text-white'
+                      : 'bg-white/[0.03] border-white/10 text-zinc-400'
+                  }`}
+                >
+                  想知道並看化解方式
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setRevealSensitiveWarnings(false)}
+                  className={`p-3 rounded-xl border text-xs font-bold transition ${
+                    !revealSensitiveWarnings
+                      ? 'bg-[#D4AF37]/20 border-[#D4AF37] text-[#F3D57C]'
+                      : 'bg-white/[0.03] border-white/10 text-zinc-400'
+                  }`}
+                >
+                  不想知道（封存不講）
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* STEP 1: NAME & GENDER */}
+        {step === 1 && (
+          <div className="space-y-5">
+            <div className="space-y-2">
+              <h2 className="font-serif-tc text-xl font-black text-white">請輸入你的稱呼（限本人）</h2>
+              <input
+                type="text"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="輸入姓名或暱稱（例如：小晴）"
+                autoFocus
+                className="w-full px-4 py-3.5 rounded-xl bg-white/5 border border-white/15 text-base text-white placeholder:text-zinc-500 focus:outline-none focus:border-[#C81E3A]"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <p className="text-xs text-zinc-400">選擇性別（決定八字大運順逆排法）</p>
+              <div className="grid grid-cols-2 gap-3">
+                {[
+                  { id: 'female' as Gender, label: '女性（坤造）' },
+                  { id: 'male' as Gender, label: '男性（乾造）' },
+                ].map((g) => (
+                  <button
+                    key={g.id}
+                    type="button"
+                    onClick={() => setGender(g.id)}
+                    className={`py-3.5 rounded-xl border text-sm font-bold transition ${
+                      gender === g.id
+                        ? 'bg-[#C81E3A]/25 border-[#C81E3A] text-white'
+                        : 'bg-white/[0.03] border-white/10 text-zinc-300'
+                    }`}
+                  >
+                    {g.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* STEP 2: BIRTH DATE */}
+        {step === 2 && (
+          <div className="space-y-5">
+            <div className="flex items-center justify-between">
+              <h2 className="font-serif-tc text-xl font-black text-white">出生年月日</h2>
+              <div className="inline-flex rounded-lg bg-white/5 p-0.5 border border-white/10">
+                {(['solar', 'lunar'] as CalendarType[]).map((ct) => (
+                  <button
+                    key={ct}
+                    type="button"
+                    onClick={() => setCalendarType(ct)}
+                    className={`px-3 py-1 rounded-md text-xs font-bold transition ${
+                      calendarType === ct ? 'bg-[#C81E3A] text-white' : 'text-zinc-400'
+                    }`}
+                  >
+                    {ct === 'solar' ? '國曆 (西元)' : '農曆'}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-3 gap-2.5">
+              <div className="space-y-1">
+                <label className="text-[11px] text-zinc-400">年份</label>
+                <input
+                  type="number"
+                  min={1940}
+                  max={2025}
+                  value={year}
+                  onChange={(e) => setYear(Number(e.target.value) || 1995)}
+                  className="w-full px-3 py-3 rounded-xl bg-white/5 border border-white/15 text-center text-base font-bold text-white focus:outline-none focus:border-[#C81E3A]"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="text-[11px] text-zinc-400">月份</label>
+                <select
+                  value={month}
+                  onChange={(e) => setMonth(Number(e.target.value))}
+                  className="w-full px-3 py-3 rounded-xl bg-[#181620] border border-white/15 text-center text-base font-bold text-white focus:outline-none focus:border-[#C81E3A]"
+                >
+                  {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
+                    <option key={m} value={m}>
+                      {m} 月
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="space-y-1">
+                <label className="text-[11px] text-zinc-400">日期</label>
+                <select
+                  value={day}
+                  onChange={(e) => setDay(Number(e.target.value))}
+                  className="w-full px-3 py-3 rounded-xl bg-[#181620] border border-white/15 text-center text-base font-bold text-white focus:outline-none focus:border-[#C81E3A]"
+                >
+                  {Array.from({ length: 31 }, (_, i) => i + 1).map((d) => (
+                    <option key={d} value={d}>
+                      {d} 日
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* STEP 3: BIRTH HOUR */}
+        {step === 3 && (
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="font-serif-tc text-xl font-black text-white">出生時間（時辰）</h2>
+              <button
+                type="button"
+                onClick={() => setHour(hour === null ? 12 : null)}
+                className={`text-xs px-3 py-1 rounded-full border transition ${
+                  hour === null
+                    ? 'bg-[#D4AF37]/20 border-[#D4AF37] text-[#F3D57C] font-bold'
+                    : 'border-white/15 text-zinc-400'
+                }`}
+              >
+                {hour === null ? '✓ 不知道時間' : '不知道時間'}
+              </button>
+            </div>
+
+            {hour !== null && (
+              <>
+                <div className="grid grid-cols-3 gap-2">
+                  {SHICHEN_OPTIONS.map((sc) => {
+                    const selected = hour === sc.hour;
+                    return (
+                      <button
+                        key={sc.label}
+                        type="button"
+                        onClick={() => {
+                          setHour(sc.hour);
+                          setMinute(0);
+                        }}
+                        className={`p-2.5 rounded-xl border text-center transition ${
+                          selected
+                            ? 'bg-[#C81E3A]/25 border-[#C81E3A] text-white'
+                            : 'bg-white/[0.03] border-white/10 text-zinc-300 hover:border-white/25'
+                        }`}
+                      >
+                        <p className="text-xs font-bold">{sc.label}</p>
+                        <p className="text-[10px] text-zinc-400 mt-0.5">{sc.range}</p>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="flex items-center gap-2 pt-1">
+                  <span className="text-xs text-zinc-400 shrink-0">或精確微調：</span>
+                  <input
+                    type="number"
+                    min={0}
+                    max={23}
+                    value={hour}
+                    onChange={(e) => setHour(Math.max(0, Math.min(23, Number(e.target.value) || 0)))}
+                    className="w-16 px-2 py-1.5 rounded-lg bg-white/5 border border-white/15 text-center text-xs text-white"
+                  />
+                  <span className="text-xs text-zinc-400">時</span>
+                  <input
+                    type="number"
+                    min={0}
+                    max={59}
+                    value={minute}
+                    onChange={(e) => setMinute(Math.max(0, Math.min(59, Number(e.target.value) || 0)))}
+                    className="w-16 px-2 py-1.5 rounded-lg bg-white/5 border border-white/15 text-center text-xs text-white"
+                  />
+                  <span className="text-xs text-zinc-400">分</span>
+                </div>
+              </>
+            )}
+          </div>
+        )}
+
+        {/* STEP 4: BIRTH CITY */}
+        {step === 4 && (
+          <div className="space-y-4">
+            <h2 className="font-serif-tc text-xl font-black text-white">出生地（真太陽時校正）</h2>
+            <div className="grid grid-cols-3 gap-2">
+              {Object.keys(CITY_LONGITUDES).map((city) => (
+                <button
+                  key={city}
+                  type="button"
+                  onClick={() => setBirthCity(city)}
+                  className={`py-2.5 px-2 rounded-xl border text-xs font-medium transition ${
+                    birthCity === city
+                      ? 'bg-[#C81E3A]/25 border-[#C81E3A] text-white font-bold'
+                      : 'bg-white/[0.03] border-white/10 text-zinc-300 hover:border-white/25'
+                  }`}
+                >
+                  {city}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* STEP 5: FOCUS AREA */}
+        {step === 5 && (
+          <div className="space-y-5">
+            <div className="space-y-2.5">
+              <h2 className="font-serif-tc text-xl font-black text-white">現在最想解開哪個困惑？</h2>
+              <div className="grid grid-cols-2 gap-2.5">
+                {[
+                  { id: 'wealth' as FocusArea, label: '💰 財運與事業格局' },
+                  { id: 'love' as FocusArea, label: '💘 感情與正緣檔案' },
+                  { id: 'career' as FocusArea, label: '⚔️ 轉職與方向定位' },
+                  { id: 'luck' as FocusArea, label: '⏳ 80 歲大運與避雷' },
+                ].map((f) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    onClick={() => setFocusArea(f.id)}
+                    className={`py-3.5 px-3 rounded-xl border text-xs font-bold transition ${
+                      focusArea === f.id
+                        ? 'bg-[#C81E3A]/25 border-[#C81E3A] text-white'
+                        : 'bg-white/[0.03] border-white/10 text-zinc-300'
+                    }`}
+                  >
+                    {f.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-xs text-zinc-400">（選填）有什麼想跟仙姑說的心事？</label>
+              <textarea
+                rows={3}
+                value={worryNote}
+                onChange={(e) => setWorryNote(e.target.value)}
+                placeholder="例如：最近考慮換工作，想知道接下來五年的生命劇情怎麼走…"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-white/5 border border-white/15 text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-[#C81E3A]"
+              />
+            </div>
+          </div>
+        )}
+
+        {/* STEP 6: ONCE-IN-A-LIFETIME 21-PIECE CHESS LIFE CHART */}
+        {step === 6 && (
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="font-serif-tc text-lg font-black text-white">
+                32 顆八格象棋命盤（總格至 80 歲）
+              </h2>
+              <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#C81E3A]/25 text-[#FF9BB0] font-bold">
+                一生一次
+              </span>
+            </div>
+
+            {/* Open choice when sealed charts already exist */}
+            {sealedCharts.length > 0 && (
+              <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-white/[0.04] border border-white/10">
+                <button
+                  type="button"
+                  onClick={() => setChartChoice('reuse')}
+                  className={`py-2 px-2 rounded-lg text-xs font-bold transition ${
+                    chartChoice === 'reuse'
+                      ? 'bg-[#D4AF37]/25 border border-[#D4AF37]/60 text-[#F3D57C]'
+                      : 'text-zinc-400 hover:text-white'
+                  }`}
+                >
+                  📜 沿用已封印命盤 ({sealedCharts.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setChartChoice('new');
+                    setDraftPieces32([]);
+                  }}
+                  className={`py-2 px-2 rounded-lg text-xs font-bold transition ${
+                    chartChoice === 'new'
+                      ? 'bg-[#C81E3A] text-white'
+                      : 'text-zinc-400 hover:text-white'
+                  }`}
+                >
+                  ✨ 另開一副新命盤
+                </button>
+              </div>
+            )}
+
+            {chartChoice === 'reuse' && sealedCharts.length > 0 ? (
+              <div className="space-y-3">
+                <p className="text-[11px] text-zinc-400 leading-relaxed">
+                  同一位本人一生只排一次。若本次是同一人回來解盤，請選擇下方已封印的原盤；若是雙胞胎或另一位親友，請點上方「✨ 另開一副新命盤」。
+                </p>
+
+                <div className="space-y-2.5 max-h-[340px] overflow-y-auto pr-0.5">
+                  {sealedCharts.map((sc) => {
+                    const isPicked = sc.id === selectedSealedId;
+                    return (
+                      <button
+                        key={sc.id}
+                        type="button"
+                        onClick={() => setSelectedSealedId(sc.id)}
+                        className={`w-full text-left rounded-2xl p-3.5 border transition space-y-2 ${
+                          isPicked
+                            ? 'bg-[#211420] border-[#D4AF37] ring-1 ring-[#D4AF37]/40'
+                            : 'bg-[#15121B] border-white/10 hover:border-white/25'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-bold text-[#F3D57C] flex items-center gap-1.5">
+                            <Lock className="w-3.5 h-3.5" /> {sc.ownerName} 的終生命盤
+                          </span>
+                          <span className="text-[10px] text-zinc-400">
+                            收獲 {sc.totalGains} / 付出 {sc.totalLosses}
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap gap-1">
+                          {sc.pieces32.slice(0, 16).map((pc, i) => (
+                            <span
+                              key={i}
+                              className={`w-5 h-5 rounded-full bg-[#FFF7E8] flex items-center justify-center font-serif-tc text-[10px] font-black ${
+                                pc.isRed ? 'text-[#C81E3A]' : 'text-[#141418]'
+                              }`}
+                            >
+                              {pc.character}
+                            </span>
+                          ))}
+                          <span className="text-[10px] text-zinc-500 self-center pl-1">…共32顆</span>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {/* Mode toggle: 新排(洗牌蓋牌) vs 已有照片匯入 */}
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setChessMode('auto');
+                      setDraftPieces32([]);
+                    }}
+                    className={`py-2.5 px-2 rounded-xl border text-xs font-bold transition ${
+                      chessMode === 'auto'
+                        ? 'bg-[#C81E3A]/25 border-[#C81E3A] text-white'
+                        : 'bg-white/[0.03] border-white/10 text-zinc-400'
+                    }`}
+                  >
+                    🔀 洗牌盲抽・蓋牌定盤
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setChessMode('manual');
+                      setDraftPieces32([]);
+                    }}
+                    className={`py-2.5 px-2 rounded-xl border text-xs font-bold transition ${
+                      chessMode === 'manual'
+                        ? 'bg-[#D4AF37]/20 border-[#D4AF37] text-[#F3D57C]'
+                        : 'bg-white/[0.03] border-white/10 text-zinc-400'
+                    }`}
+                  >
+                    📷 已有照片・對照輸入
+                  </button>
+                </div>
+
+                <ChessRitualBoard
+                  key={`new_${chessMode}`}
+                  mode={chessMode}
+                  onPiecesReady={(pcs) => setDraftPieces32(pcs)}
+                />
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* STEP 7: EMAIL & CONFIRM */}
+        {step === 7 && (
+          <div className="space-y-4">
+            <h2 className="font-serif-tc text-xl font-black text-white">綁定報告收藏庫</h2>
+            <p className="text-xs text-zinc-400 leading-relaxed">
+              留下你的 Email（選填），八字 × 象棋雙修命書會自動歸檔到「報告收藏庫」，之後隨時都能回來翻閱。
+            </p>
+            <input
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="name@example.com（可留空直接啟封）"
+              className="w-full px-4 py-3.5 rounded-xl bg-white/5 border border-white/15 text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-[#C81E3A]"
+            />
+            <div className="rounded-xl bg-[#19141E] border border-[#D4AF37]/25 p-3.5 text-xs text-zinc-300 space-y-1">
+              <p className="text-[#F3D57C] font-bold">即將為你啟封雙修命書：</p>
+              <p>
+                {name || '善信'}（{gender === 'female' ? '女' : '男'}）·{' '}
+                {calendarType === 'solar' ? '國曆' : '農曆'} {year}/{month}/{day}{' '}
+                {hour === null ? '時辰未知' : `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`}{' '}
+                · {birthCity}
+              </p>
+              <p className="text-[#FF9BB0]">
+                ✓ 已定盤 32 顆八格象棋命盤（一生一次永久封印）
+              </p>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Bottom Action */}
+      <div className="p-5 border-t border-white/10 bg-[#0D0C11]">
+        {step < totalSteps - 1 ? (
+          <button
+            type="button"
+            disabled={!canGoNext}
+            onClick={() => setStep(step + 1)}
+            className="w-full py-3.5 rounded-xl bg-gradient-to-r from-[#C81E3A] to-[#9E142C] text-white font-bold text-sm crimson-glow disabled:opacity-40 hover:brightness-110 transition flex items-center justify-center gap-1"
+          >
+            {step === 0 ? '我已了解守則，開始為本人排盤' : '下一步'} <ChevronRight className="w-4 h-4" />
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={handleSubmitAll}
+            className="w-full py-3.5 rounded-xl bg-gradient-to-r from-[#D4AF37] via-[#E5C158] to-[#C81E3A] text-white font-black text-sm shadow-xl hover:brightness-110 transition flex items-center justify-center gap-2"
+          >
+            <Sparkles className="w-4 h-4" /> 立即啟封・八字 × 象棋雙修命書
+          </button>
+        )}
+      </div>
+    </div>
+  );
+};

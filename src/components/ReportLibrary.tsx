@@ -1,0 +1,303 @@
+import React, { useMemo, useState } from 'react';
+import { ArrowLeft, Plus, Search, Trash2 } from 'lucide-react';
+import type { GeneratedReport } from '../types/bazi';
+import type { SavedQuickChess } from '../lib/storage';
+
+interface ReportLibraryProps {
+  reports: GeneratedReport[];
+  quickChessList: SavedQuickChess[];
+  onBackHome: () => void;
+  onOpenReport: (report: GeneratedReport) => void;
+  onDeleteReport: (id: string) => void;
+  onOpenQuickChess: (item: SavedQuickChess) => void;
+  onDeleteQuickChess: (id: string) => void;
+  onStartNew: () => void;
+  onStartQuickChess: () => void;
+}
+
+type LibraryTab = 'all' | 'life' | 'quick';
+
+function formatDateTime(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const yy = String(d.getFullYear()).slice(2);
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  const hh = String(d.getHours()).padStart(2, '0');
+  const mi = String(d.getMinutes()).padStart(2, '0');
+  return `${yy}. ${mm}. ${dd}. ${hh}:${mi}`;
+}
+
+export const ReportLibrary: React.FC<ReportLibraryProps> = ({
+  reports,
+  quickChessList,
+  onBackHome,
+  onOpenReport,
+  onDeleteReport,
+  onOpenQuickChess,
+  onDeleteQuickChess,
+  onStartNew,
+  onStartQuickChess,
+}) => {
+  const [tab, setTab] = useState<LibraryTab>('all');
+  const [emailQuery, setEmailQuery] = useState('');
+  const [appliedFilter, setAppliedFilter] = useState('');
+
+  const visibleReports = useMemo(() => {
+    if (tab === 'quick') return [];
+    const q = appliedFilter.trim().toLowerCase();
+    if (!q) return reports;
+    return reports.filter(
+      (r) =>
+        r.input.email.toLowerCase().includes(q) ||
+        r.input.name.toLowerCase().includes(q)
+    );
+  }, [reports, appliedFilter, tab]);
+
+  const visibleQuick = useMemo(() => {
+    if (tab === 'life') return [];
+    const q = appliedFilter.trim().toLowerCase();
+    if (!q) return quickChessList;
+    return quickChessList.filter(
+      (item) =>
+        item.topic.toLowerCase().includes(q) ||
+        item.analysis.formations.some((f) => f.name.toLowerCase().includes(q))
+    );
+  }, [quickChessList, appliedFilter, tab]);
+
+  const totalShown = visibleReports.length + visibleQuick.length;
+
+  return (
+    <div className="min-h-screen w-full max-w-[430px] mx-auto bg-[#0B0B0E] flex flex-col border-x border-white/5 pb-28">
+      <header className="h-14 px-4 flex items-center justify-between border-b border-white/10">
+        <button
+          type="button"
+          onClick={onBackHome}
+          className="p-2 -ml-2 rounded-full text-zinc-300 hover:text-white hover:bg-white/10"
+        >
+          <ArrowLeft className="w-5 h-5" />
+        </button>
+        <button
+          type="button"
+          onClick={onBackHome}
+          className="font-serif-tc text-base font-black tracking-wider text-[#FF5C85]"
+        >
+          天心仙姑
+        </button>
+        <div className="w-9" />
+      </header>
+
+      <div className="px-5 pt-6 space-y-5">
+        <div className="flex items-end justify-between gap-2">
+          <div>
+            <h1 className="font-serif-tc text-2xl font-black text-white">報告收藏庫</h1>
+            <p className="text-xs text-zinc-400 mt-1">
+              終生雙修命書與象棋單卦快占皆自動保存於此
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onStartNew}
+            className="flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#C81E3A] text-white text-xs font-bold hover:brightness-110 transition shrink-0"
+          >
+            <Plus className="w-3.5 h-3.5" /> 新增排盤
+          </button>
+        </div>
+
+        {/* Filter Tabs */}
+        <div className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-white/[0.04] border border-white/10">
+          {[
+            { id: 'all' as LibraryTab, label: `全部 (${reports.length + quickChessList.length})` },
+            { id: 'life' as LibraryTab, label: `雙修命書 (${reports.length})` },
+            { id: 'quick' as LibraryTab, label: `象棋單卦 (${quickChessList.length})` },
+          ].map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setTab(t.id)}
+              className={`py-2 rounded-lg text-[11px] font-bold transition ${
+                tab === t.id ? 'bg-[#C81E3A] text-white' : 'text-zinc-400 hover:text-white'
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+
+        {/* Search Bar */}
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            setAppliedFilter(emailQuery);
+          }}
+          className="space-y-1.5"
+        >
+          <div className="flex items-center gap-2 rounded-full bg-white/[0.05] border border-white/12 p-1.5 pl-4">
+            <Search className="w-4 h-4 text-zinc-500 shrink-0" />
+            <input
+              type="text"
+              value={emailQuery}
+              onChange={(e) => {
+                setEmailQuery(e.target.value);
+                if (!e.target.value.trim()) setAppliedFilter('');
+              }}
+              placeholder="輸入 Email、姓名、占卜問題或格局查詢"
+              className="flex-1 bg-transparent text-xs text-white placeholder:text-zinc-500 focus:outline-none"
+            />
+            <button
+              type="submit"
+              className="px-4 py-1.5 rounded-full bg-white/12 hover:bg-[#C81E3A] text-white text-xs font-bold transition"
+            >
+              查詢
+            </button>
+          </div>
+        </form>
+
+        {/* Saved Items List */}
+        <div className="space-y-3 pt-1">
+          {totalShown === 0 ? (
+            <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-8 text-center space-y-3">
+              <p className="text-sm text-zinc-400">
+                {tab === 'quick' && !appliedFilter
+                  ? '目前還沒有象棋單卦快占紀錄'
+                  : '找不到符合條件的收藏紀錄'}
+              </p>
+              {tab === 'quick' && !appliedFilter ? (
+                <button
+                  type="button"
+                  onClick={onStartQuickChess}
+                  className="px-4 py-2 rounded-full bg-[#C81E3A] text-white text-xs font-bold"
+                >
+                  ♟️ 立即抽一卦試試
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEmailQuery('');
+                    setAppliedFilter('');
+                    setTab('all');
+                  }}
+                  className="text-xs text-[#FF8CA6] underline"
+                >
+                  顯示全部收藏
+                </button>
+              )}
+            </div>
+          ) : (
+            <>
+              {/* Dual Bazi + 32-Piece Life Reports */}
+              {visibleReports.map((r) => (
+                <div
+                  key={r.id}
+                  onClick={() => onOpenReport(r)}
+                  className="group flex items-center gap-3.5 p-3 rounded-2xl bg-[#14131A] border border-white/10 hover:border-[#C81E3A]/60 transition cursor-pointer"
+                >
+                  <img
+                    src="/images/cover-xiangu.jpg"
+                    alt="天心仙姑命書"
+                    className="w-16 h-16 rounded-xl object-cover object-top border border-[#D4AF37]/30 shrink-0"
+                  />
+                  <div className="flex-1 min-w-0 space-y-1">
+                    <h3 className="font-serif-tc text-sm font-bold text-white truncate">
+                      天心仙姑・{r.input.name}
+                    </h3>
+                    <p className="text-[11px] text-[#E8C96D]">
+                      {r.chart.dayMaster}
+                      {r.chart.dayMasterWuxing}日主 · {r.chart.dominantTenGod} · 32顆八格
+                    </p>
+                    <p className="text-[10px] text-zinc-500">
+                      {formatDateTime(r.createdAt)}
+                      {r.input.email ? ` · ${r.input.email}` : ''}
+                    </p>
+                  </div>
+
+                  <div className="flex flex-col items-end gap-2 shrink-0">
+                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#D4AF37]/15 text-[#F3D57C] border border-[#D4AF37]/30">
+                      終生命書
+                    </span>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onDeleteReport(r.id);
+                      }}
+                      className="p-1 text-zinc-600 hover:text-rose-400 transition"
+                      title="移除報告"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+
+              {/* Saved Quick Chess Divinations */}
+              {visibleQuick.map((q) => {
+                const cmp =
+                  q.analysis.gains > q.analysis.losses
+                    ? '>'
+                    : q.analysis.gains < q.analysis.losses
+                    ? '<'
+                    : '=';
+                const formTags =
+                  q.analysis.formations.map((f) => f.name).slice(0, 2).join('、') || '穩健平局';
+
+                return (
+                  <div
+                    key={q.id}
+                    onClick={() => onOpenQuickChess(q)}
+                    className="group flex items-center gap-3.5 p-3 rounded-2xl bg-[#161221] border border-[#D4AF37]/20 hover:border-[#D4AF37]/60 transition cursor-pointer"
+                  >
+                    {/* Mini 5-piece preview icon */}
+                    <div className="w-16 h-16 rounded-xl bg-black/50 border border-[#D4AF37]/30 flex flex-col items-center justify-center shrink-0">
+                      <span
+                        className={`w-7 h-7 rounded-full bg-[#FFF7E8] border border-[#D4AF37] flex items-center justify-center font-serif-tc text-sm font-black ${
+                          q.pieces[0]?.isRed ? 'text-[#C81E3A]' : 'text-[#141418]'
+                        }`}
+                      >
+                        {q.pieces[0]?.character || '棋'}
+                      </span>
+                      <span className="text-[9px] text-[#E8C96D] mt-1 font-bold">
+                        {q.analysis.gains} {cmp} {q.analysis.losses}
+                      </span>
+                    </div>
+
+                    <div className="flex-1 min-w-0 space-y-1">
+                      <h3 className="font-serif-tc text-sm font-bold text-white truncate">
+                        ♟️ {q.topic}
+                      </h3>
+                      <p className="text-[11px] text-[#FF9BB0] truncate">
+                        {formTags}
+                      </p>
+                      <p className="text-[10px] text-zinc-500">
+                        {formatDateTime(q.createdAt)} · 五顆十字：
+                        {q.pieces.map((p) => p.character).join(' ')}
+                      </p>
+                    </div>
+
+                    <div className="flex flex-col items-end gap-2 shrink-0">
+                      <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#C81E3A]/20 text-[#FF9BB0] border border-[#C81E3A]/35">
+                        象棋單卦
+                      </span>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onDeleteQuickChess(q.id);
+                        }}
+                        className="p-1 text-zinc-600 hover:text-rose-400 transition"
+                        title="移除單卦紀錄"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};
