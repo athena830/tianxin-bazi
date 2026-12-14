@@ -1,9 +1,10 @@
 import type { BaziChart, BirthInput, GeneratedReport, ReportBlock, ReportChapter, Wuxing } from '../types/bazi';
-import type { ChessLifeChart, ChessLifeStage } from './chessEngine';
+import type { ChessLifeChart } from './chessEngine';
+import { weaveStageStory } from './storyWeaver';
 
 interface DayMasterProfile {
   archetype: string;
-  vibe: string;
+  lateNightScene: string;
   coreTruth: string;
   hiddenMask: string;
   insecurity: string;
@@ -15,7 +16,7 @@ interface DayMasterProfile {
 const DAY_MASTER_PROFILES: Record<string, DayMasterProfile> = {
   甲: {
     archetype: '寧折不彎的參天棟樑',
-    vibe: '嘴上說沒事，肩膀早就扛了一整座山',
+    lateNightScene: '你有沒有過這種時候——白天在所有人面前撐住大局、說「沒事交給我」，晚上回到家關上門，連手機都不想滑，只覺得肩膀重到喘不過氣，卻還是找不到一個能讓你安心倒下去的人？',
     coreTruth: '你的日主是「甲木」，天生帶著一股不肯低頭的傲骨。只要是你認定的事，就算撞破頭也要走到底。外人覺得你很有主見、靠得住，只有你自己知道——你其實很怕顯露脆弱，總覺得一旦軟弱就會被看輕。',
     hiddenMask: '你在人群裡總是扮演「撐住場面」的那個大人，但關起門來，你最渴望的其實是有人能直接把擔子從你手上拿走，對你說一句「這次換我扛」。',
     insecurity: '你最深的自卑不是不夠好，而是「太怕辜負期待」。只要覺得自己沒達到標準，你就會在心裡反覆鞭打自己。',
@@ -25,7 +26,7 @@ const DAY_MASTER_PROFILES: Record<string, DayMasterProfile> = {
   },
   乙: {
     archetype: '柔中帶刺的深宮藤蔓',
-    vibe: '表面笑著配合，心裡早就把局看透',
+    lateNightScene: '你最常上演的內心戲就是：當下笑著說「好呀沒關係」，轉身離開後腦袋卻開始重播剛剛每句話——不是你沒脾氣，是你正在心裡默默把對方從重要名單裡劃掉。',
     coreTruth: '你的日主是「乙木」，別被自己溫和好相處的外表騙了——你骨子裡的韌性比誰都可怕。你很會察言觀色、順勢而為，但心裡有一條極硬的底線，誰踩到了，你表面不翻臉，轉身就把人永久拉黑。',
     hiddenMask: '大家以為你很好說話、脾氣好，其實你內心戲多到能拍八點檔。你不是沒脾氣，只是在評估「這個人值不值得我浪費力氣」。',
     insecurity: '你最怕失去掌控感與歸屬感，當環境動盪時容易過度迎合別人，委屈久了反而會突然失控斷聯。',
@@ -35,7 +36,7 @@ const DAY_MASTER_PROFILES: Record<string, DayMasterProfile> = {
   },
   丙: {
     archetype: '藏不住鋒芒的熾熱太陽',
-    vibe: '愛恨寫在臉上，照亮了別人卻常燒乾自己',
+    lateNightScene: '你白天像個永遠充滿電的小太陽，誰有事找你你都第一個衝上去照亮人家；可偏偏一到深夜安靜下來，你心裡會突然湧上一陣巨大的孤獨：「我對每個人都這麼真誠，怎麼輪到我累的時候，沒人發現？」',
     coreTruth: '你的日主是「丙火」，走到哪都是自帶光源的存在。你講義氣、反應快、討厭陰陽怪氣和拐彎抹角。只要你燃起熱情，整個場子都會被你帶動；但你三分鐘熱度上來、或覺得不被尊重時，冷掉的速度也一樣快。',
     hiddenMask: '你看起來永遠樂觀、大剌剌，其實深夜裡最容易突然陷入「我付出這麼多，到底誰真正懂我？」的巨大空虛。',
     insecurity: '你最怕被忽視、被當成理所當然。你嘴上說不在乎，其實一句敷衍就能讓你記很久。',
@@ -45,7 +46,7 @@ const DAY_MASTER_PROFILES: Record<string, DayMasterProfile> = {
   },
   丁: {
     archetype: '黑夜裡最致命的星火',
-    vibe: '平時溫柔克制，踩到底線直接把場子燒了',
+    lateNightScene: '別人一個眼神的敷衍、一句回得慢了半拍的訊息，你其實第一秒就感覺到了——你沒當場發作，只是在心裡安靜地扣了一分，等到分數扣完那天，你連吵都懶得吵就直接消失。',
     coreTruth: '你的日主是「丁火」，外表看似文靜細膩、很有分寸，其實內心藏著一團極其炙熱且敏銳的火。你對細節、氣氛和人心變化有雷達般的直覺，別人還沒開口，你早就聞到不對勁的味道。',
     hiddenMask: '你很會替別人著想、顧全體面，但你心裡其實有個極度挑剔的裁判。能真正走進你內心的人，十年可能不超過三個。',
     insecurity: '你最怕「不被堅定選擇」。只要察覺對方有一點敷衍或忽冷忽熱，你的防禦機制就會瞬間拉滿。',
@@ -55,7 +56,7 @@ const DAY_MASTER_PROFILES: Record<string, DayMasterProfile> = {
   },
   戊: {
     archetype: '沉穩如山的孤傲守門人',
-    vibe: '能忍到極致，也能狠到讓所有人閉嘴',
+    lateNightScene: '身邊所有人都習慣把你當垃圾桶、當避風港，好像你天生就該情緒穩定、永遠扛得住；只有你自己知道，你不是不會痛，只是覺得「講出來又不能解決問題」，乾脆全部往肚子裡吞。',
     coreTruth: '你的日主是「戊土」，天生自帶厚重氣場與信用背書。你不愛跟風、不輕易承諾，但只要答應的事，拚了命都會扛下來。你討厭輕浮與混亂，心裡有一套自己的秩序。',
     hiddenMask: '所有人都把你當避風港、當樹洞，卻很少有人問你累不累。你不是沒情緒，只是覺得說出來也沒人能解決，乾脆自己消化。',
     insecurity: '你最怕失控與突然的變故。當你覺得腳下不穩時，容易變得固執己見，把關心你的人也推在門外。',
@@ -65,7 +66,7 @@ const DAY_MASTER_PROFILES: Record<string, DayMasterProfile> = {
   },
   己: {
     archetype: '深藏不露的幕後操盤手',
-    vibe: '看起來低調隨和，其實心裡算盤比誰都精',
+    lateNightScene: '你表面上總是在替所有人圓場、照顧每個人的情緒，看起來好相處極了；可其實誰在敷衍、誰在占便宜，你心裡那本帳比誰都清楚，只是你習慣先忍著、默默在背後佈好自己的退路。',
     coreTruth: '你的日主是「己土」，心思細膩、懂得進退，非常擅長在複雜的人際與局勢裡找到最舒服的生存位置。你不愛強出頭，卻總能在關鍵時刻默默把資源收到手裡。',
     hiddenMask: '你表面上總是在配合大家、當和事佬，其實內心對誰有本事、誰在裝模作樣門兒清，只是懶得拆穿。',
     insecurity: '你最怕被嫌棄或失去價值感，因此常常忍不住過度付出、替人操心，最後累出一身內耗。',
@@ -75,7 +76,7 @@ const DAY_MASTER_PROFILES: Record<string, DayMasterProfile> = {
   },
   庚: {
     archetype: '一刀切斷廢話的鋼鐵戰神',
-    vibe: '邏輯在線、恩怨分明，最恨拖泥帶水',
+    lateNightScene: '別人都覺得你果斷強硬、好像刀槍不入，但你心裡其實藏著一個最怕被背叛的小孩——只要你認定一個人，連命都願意幫他扛；所以一旦被踩到底線，你寧願自己痛也不肯回頭。',
     coreTruth: '你的日主是「庚金」，天生帶著刀劍般的果斷與剛毅。你重視效率、講原則、講義氣，面對危機反而越冷靜。別人在哭天喊地時，你已經在想怎麼解決問題。',
     hiddenMask: '大家覺得你很強硬、不好惹，其實你心軟起來比誰都傻——只要對方真誠待你，你連命都願意幫他扛。',
     insecurity: '你最怕「無能為力」與「被背叛」。一旦被人背刺一次，你的信任就再也回不去。',
@@ -85,7 +86,7 @@ const DAY_MASTER_PROFILES: Record<string, DayMasterProfile> = {
   },
   辛: {
     archetype: '自帶貴氣的帶刺珠寶',
-    vibe: '外柔內剛、審美潔癖，絕不將就',
+    lateNightScene: '你在外面永遠保持體面、優雅、絕不失態，就算心裡已經委屈到眼眶發熱，嘴上還是說「沒關係我很好」——你不是不在乎，你是寧願回家自己消化，也不願在人前掉一滴淚。',
     coreTruth: '你的日主是「辛金」，就像經過精雕細琢的珠寶美玉。你自尊心極強、注重體面與細節，對「質感」有著天生的直覺。你不喜歡粗暴地跟人搶，但你心裡非常清楚自己值得最好的。',
     hiddenMask: '你外表看起來優雅冷靜，其實內心極度敏感，別人一個眼神或一句無心的話，就能讓你在腦中重播十遍。',
     insecurity: '你最怕「落於俗套」或「在人前丟臉」。為了維持完美形象，你常常把焦慮死死藏在心底。',
@@ -95,7 +96,7 @@ const DAY_MASTER_PROFILES: Record<string, DayMasterProfile> = {
   },
   壬: {
     archetype: '不甘受困的奔騰江海',
-    vibe: '腦袋轉得比誰都快，最討厭死板框架',
+    lateNightScene: '你看起來灑脫、什麼都能聊、好像從來沒煩惱，可只要生活變得一成不變、或有人想用死規則綁住你，你內心就會湧起一股快窒息的焦躁，恨不得立刻打包去一個沒人認識你的地方重來。',
     coreTruth: '你的日主是「壬水」，格局開闊、聰明機變、天生帶著流動與冒險的基因。你看事情總是比別人早兩步，適應力極強，不管丟到哪個陌生環境都能迅速混出名堂。',
     hiddenMask: '你看起來很自由、什麼都無所謂，其實內心最怕「停下來面對空虛」。你不斷尋找新刺激，有時只是在逃避還沒想清楚的承諾。',
     insecurity: '你最怕被綁死、被平庸的生活吞沒。一旦覺得人生失去選擇權，你就會焦躁到想立刻逃離。',
@@ -105,7 +106,7 @@ const DAY_MASTER_PROFILES: Record<string, DayMasterProfile> = {
   },
   癸: {
     archetype: '一眼看穿人心的暗夜清泉',
-    vibe: '表面安靜溫柔，其實直覺準到像開天眼',
+    lateNightScene: '你常常一句話沒說，卻早就看穿桌上誰在演戲、誰心裡有鬼——你不是愛猜忌，是你的直覺準到連你自己都怕；但偏偏因為看得太透，常常還沒發生就先把自己想累了。',
     coreTruth: '你的日主是「癸水」，天生帶著極強的滲透力與第六感。你不一定愛說話，但你觀察力驚人，誰在說謊、誰有私心，你心裡跟明鏡一樣。你擅長以柔克剛，不動聲色就把事情辦成。',
     hiddenMask: '你很會保護自己，總是先給人看七分溫和、藏住三分真實想法。不是你城府深，是你太早看懂人性的複雜。',
     insecurity: '你最容易陷入「過度思考與情緒內耗」，還沒發生的壞事你已經在腦海裡預演了五種悲劇版本。',
@@ -227,40 +228,8 @@ const WUXING_PRESCRIPTION: Record<
   },
 };
 
-function describeChessStageNarrative(stage: ChessLifeStage): {
-  balanceLabel: string;
-  balanceStory: string;
-  formationSummary: string;
-  formationBlocks: ReportBlock[];
-} {
-  const { analysis } = stage;
-  const center = analysis.pieces[0];
-  const cmp = analysis.gains > analysis.losses ? '>' : analysis.gains < analysis.losses ? '<' : '=';
-  const balanceLabel = `收獲 ${analysis.gains} 分 ${cmp} 付出 ${analysis.losses} 分`;
-
-  let balanceStory = '';
-  if (analysis.gains > analysis.losses) {
-    balanceStory = `此局以「${center.isRed ? '紅' : '黑'}${center.character}」坐鎮中央，收獲（${analysis.gains}）明顯高於付出（${analysis.losses}）——代表你在這段生命劇情裡「只要出手就能拿到實質回報」，屬於順勢能贏的局。`;
-  } else if (analysis.gains < analysis.losses) {
-    balanceStory = `此局以「${center.isRed ? '紅' : '黑'}${center.character}」坐鎮中央，付出（${analysis.losses}）大於收獲（${analysis.gains}）——翻成人話就是你在這段時期特別容易「扛太多、給太滿，卻還沒等到對等回收」。別硬撐，先學會設界線與篩選戰場。`;
-  } else {
-    balanceStory = `此局以「${center.isRed ? '紅' : '黑'}${center.character}」坐鎮中央，收獲與付出呈現平衡（${analysis.gains} = ${analysis.losses}）——代表這段時期一分耕耘換一分實得，沒有僥倖，但也不會白費力氣。`;
-  }
-
-  const uniqueNames = Array.from(new Set(analysis.formations.map((f) => f.name)));
-  const formationSummary =
-    uniqueNames.length > 0 ? uniqueNames.join('、') : '平穩無特殊格局（靠自身節奏穩步推進）';
-
-  const formationBlocks: ReportBlock[] = analysis.formations.slice(0, 3).map((f) => ({
-    type: 'callout',
-    label: `象棋格局原典｜${f.name}`,
-    tone: f.name.includes('消耗') || f.name.includes('破壞') || f.name.includes('鬱卒') || f.name.includes('分離')
-      ? 'crimson'
-      : 'gold',
-    text: f.description,
-  }));
-
-  return { balanceLabel, balanceStory, formationSummary, formationBlocks };
+function formatBulletList(items: string[]): string {
+  return items.map((line, i) => `${i + 1}. ${line}`).join('\n');
 }
 
 export function generateTianxinReport(
@@ -281,22 +250,17 @@ export function generateTianxinReport(
   const favRx = WUXING_PRESCRIPTION[fav1];
   const unfavRx = WUXING_PRESCRIPTION[unfav1];
 
-  const [s0, s1, s2, s3, s4, s5, s6, s7] = chessLifeChart.stages;
-  const n0 = describeChessStageNarrative(s0); // 總格
-  const n1 = describeChessStageNarrative(s1); // 學習格 (11-20)
-  const n2 = describeChessStageNarrative(s2); // 情感格 (21-30)
-  const n3 = describeChessStageNarrative(s3); // 事業格 (31-40)
-  const n4 = describeChessStageNarrative(s4); // 41-50
-  const n5 = describeChessStageNarrative(s5); // 51-60
-  const n6 = describeChessStageNarrative(s6); // 61-70
-  const n7 = describeChessStageNarrative(s7); // 71-80
+  // Weave all 8 chess stages with the user's real Bazi chart
+  const w0 = weaveStageStory(chessLifeChart.stages[0], chart, name); // 總格
+  const w1 = weaveStageStory(chessLifeChart.stages[1], chart, name); // 學習格 (11-20)
+  const w2 = weaveStageStory(chessLifeChart.stages[2], chart, name); // 情感格 (21-30)
+  const w3 = weaveStageStory(chessLifeChart.stages[3], chart, name); // 事業格 (31-40)
+  const w4 = weaveStageStory(chessLifeChart.stages[4], chart, name); // 41-50
+  const w5 = weaveStageStory(chessLifeChart.stages[5], chart, name); // 51-60
+  const w6 = weaveStageStory(chessLifeChart.stages[6], chart, name); // 61-70
+  const w7 = weaveStageStory(chessLifeChart.stages[7], chart, name); // 71-80
 
-  const hasDivineHelp = chessLifeChart.allFormationNames.some(
-    (n) => n.includes('雨傘') || n.includes('十字天助') || n.includes('富貴')
-  );
-  const hasInnerDrain = chessLifeChart.allFormationNames.some(
-    (n) => n.includes('消耗') || n.includes('鬱卒') || n.includes('困擾')
-  );
+  const s2 = chessLifeChart.stages[2]; // 情感格
 
   // Build real DaYun wealth table rows
   const activeIdx = Math.max(
@@ -324,7 +288,7 @@ export function generateTianxinReport(
     ];
   });
 
-  // 80-year full life script table combining all 8 Chess Stages + Bazi DaYun up to age 80+
+  // 80-year full life script table combining all 8 Chess Stages + Bazi DaYun
   const life80Rows = chessLifeChart.stages.map((st, idx) => {
     const midAges = [chart.currentAge, 15, 25, 35, 45, 55, 65, 75];
     const matchedDy =
@@ -336,7 +300,7 @@ export function generateTianxinReport(
     return [
       `${st.shortLabel}\n(${st.ageRange})`,
       matchedDy ? `${matchedDy.ganZhi}大運\n(${matchedDy.shishen})` : '流轉期',
-      `中央「${st.analysis.pieces[0].character}」\n收獲 ${st.analysis.gains} / 付出 ${st.analysis.losses}\n格局：${forms}`,
+      `中央「${st.analysis.pieces[0].character}」\n收獲 ${st.analysis.gains} / 付出 ${st.analysis.losses}\n${forms}`,
     ];
   });
 
@@ -352,98 +316,123 @@ export function generateTianxinReport(
     ? [
         {
           type: 'callout',
-          label: '特別揭露｜感情關卡與人生大劫化解心法',
+          label: '⚠️ 特別揭露｜感情關卡與人生大劫破解法',
           tone: 'crimson',
-          text: `依你勾選願意面對完整真相，仙姑直接幫你把關卡點出來：\n1. 感情與婚姻防線：${
+          text: `依你勾選願意面對完整真相，仙姑把最該防的兩道關卡直接講明：\n\n1. 感情與婚姻防線：${
             s2.analysis.formations.some((f) => f.name.includes('分離') || f.name.includes('破壞') || f.name.includes('偏桃花'))
-              ? '你象棋「情感格」出現了關係拉扯訊號，加上八字忌神「' + unfav1 + '」流年容易因情緒誤解而起爭執。化解關鍵是「絕不冷戰隔夜、重大財務各自透明、避免把第三人帶進伴侶決策」。'
-              : '你的情感格盤面沒有致命破局，最大考驗反而是你自己憋著不說的內耗。遇到分歧直接攤開談，就能把危機化小。'
-          }\n2. 身心與健康警訊：32 顆八格總付出 ${chessLifeChart.totalLosses} 分${
-            hasInnerDrain ? '且盤面帶內在消耗訊號' : ''
-          }，逢「${unfav1}」過旺年份注意睡眠、過勞與交通急躁。定期健檢、保持運動排解情緒，並善用第四章用神「${fav1}」調頻，即可大事化小。`,
+              ? `你情感格落出「${w2.formationTags.join('、')}」，疊加八字忌神「${unfav1}」流年時，極容易因為誤解、冷戰或外來干擾讓關係瞬間結冰。破解法：絕對不冷戰隔夜、重大財務各自透明、吵架不把第三人（親友／閨蜜）拉進來當裁判。`
+              : `你情感格沒有致命破局，真正的危機是你「把委屈憋到極限突然斷聯」。破解法：不開心 24 小時內用平靜語氣講出口，別等心死了才攤牌。`
+          }\n\n2. 身心與健康警訊：32 顆全盤總付出達 ${chessLifeChart.totalLosses} 分，逢忌神「${unfav1}」過旺的年份特別要注意過勞、睡眠與情緒急躁引發的意外。破解法：每年固定健檢、保留規律排汗運動，並照第四章用神「${fav1}」調頻，就能大事化小、化險為夷。`,
         },
       ]
     : [
         {
           type: 'callout',
-          label: '依約封存｜感情大劫與生死關卡不揭露',
+          label: '🕊️ 依約封存｜感情大劫與生死關卡不揭露',
           tone: 'gold',
-          text: '遵循天心仙姑排命盤守則第六條：離婚與重大劫數你選擇「不想知道」，仙姑尊重你的心念，此處僅保留正向開運與避雷方向，不揭露沉重細節。',
+          text: '遵循天心仙姑排命盤守則第六條：你選擇「不想知道」離婚與重大劫數細節，仙姑尊重你的心念，此處僅保留正向開運與日常避雷指引。',
         },
       ];
 
   const chapters: ReportChapter[] = [
-    // ================= CHAPTER 1 =================
+    // ================= CHAPTER 1 (3 STORY SECTIONS) =================
     {
       chapterNum: 1,
       badge: '第一章',
-      title: '雙盤合參：就算死也不想被看穿的真實底牌',
-      hook: `「${name}，八字看你先天骨相，32 顆八格象棋命盤看你今生全盤棋局。這盤象棋一生只排一次——坐穩，我們從總格與學習格把你的底牌徹底掀開。」`,
+      title: '雙盤掀底：你演得越體面，心裡就越孤獨',
+      hook: `「${name}，坐好。別拿你在外人面前那套懂事體面敷衍我——八字照出你的骨，32 顆象棋照出你的局，今天我一句不留情，全攤開給你看。」`,
       previewBullets: [
-        { tag: '[八字四柱 ☯️]', text: `${dm}${dmWx}日主 × ${chart.strength} × ${chart.dominantTenGod}主格全解析` },
-        { tag: '[32 顆總格命盤 ♟️]', text: `一生一次 32 顆八格全盤（總收獲 ${chessLifeChart.totalGains} vs 總付出 ${chessLifeChart.totalLosses}）` },
-        { tag: '[神助與學習格 🔮]', text: hasDivineHelp ? '命盤自帶無形庇佑格局，但你真的敢承接嗎？' : '拆解你外在體面、早年學習根基與內在消耗的真實原因' },
+        { tag: '[雙盤總覽 ☯️]', text: `${dm}${dmWx}日主（${chart.strength}）× 32 顆八格終生命盤全開` },
+        { tag: '[真實處境 🎭]', text: `總格中央「${w0.centerSummary}」× 學習格「${w1.centerSummary}」揭露你反覆內耗的根源` },
+        { tag: '[注意與破解 🗡️]', text: '點破你最容易吃暗虧的性格盲點，與天心親授破解之法' },
       ],
       summaryCard: {
-        headline: `${dm}${dmWx}（${chart.strength}）× 總格「${n0.formationSummary.slice(0, 14)}」`,
-        takeaway: `你是「${dmProfile.archetype}」，32 顆一生總收獲 ${chessLifeChart.totalGains}／付出 ${chessLifeChart.totalLosses}；看見因，才能走出局。`,
+        headline: `${dm}${dmWx}（${chart.strength}）× 總格中央「${w0.centerSummary}」`,
+        takeaway: `你是「${dmProfile.archetype}」，別再替別人的情緒買單；守住界線並順著用神「${fav1}」行動，局就會開始替你轉。`,
       },
       sections: [
         {
           id: 'ch1-s1',
           chapterNum: 1,
           sectionNum: 1,
-          title: `四柱八字盤 × 一生一次 32 顆八格象棋命盤`,
-          speechBubble: `八字配 32 顆全盤一開，你從總格到 80 歲的劇本全都藏不住了。`,
-          subBubble: '四柱文字可點看辭典；下方 32 顆八格可點選切換細看',
+          title: '四柱八字盤 × 32 顆八格命盤：仙姑第一眼看到的你',
+          speechBubble: `${dm}${dmWx}配總格中央「${w0.centerSummary}」…你這幾年，應該忍了不少委屈吧？`,
+          subBubble: '四柱文字可點看辭典；下方 32 顆命盤可點八格切換檢視',
           image: '/images/ch1-essence.jpg',
           blocks: [
             { type: 'bazi_chart' },
             { type: 'chess_life_chart', initialStage: 0 },
-            {
-              type: 'callout',
-              label: '天心仙姑雙盤定調（總格 × 學習格）',
-              tone: 'crimson',
-              text: `${dmProfile.coreTruth}\n\n對照你的象棋「總格」：${n0.balanceStory}\n再看你的「學習格（11–20 歲）」：${n1.balanceLabel}，格局為「${n1.formationSummary}」，決定了你早年累積的思維慣性與底氣。${
-                hasDivineHelp
-                  ? '更難得的是，你的命盤裡出現了帶有庇佑能量的吉利格局——關鍵時刻常有無形神助或貴人拉你一把。'
-                  : ''
-              }${input.worryNote.trim() ? `\n\n你寫下的心事（「${input.worryNote.trim()}」），後面章節會直接對應拆解。` : ''}`,
-            },
+            { type: 'heading', text: '先講一件你可能連好友都沒說過的事' },
+            { type: 'paragraph', text: dmProfile.lateNightScene },
+            { type: 'paragraph', text: dmProfile.coreTruth },
+            ...(input.worryNote.trim()
+              ? [
+                  {
+                    type: 'callout' as const,
+                    label: '✦ 仙姑收下你的心事',
+                    tone: 'crimson' as const,
+                    text: `你進壇前寫下的那句話（「${input.worryNote.trim()}」），跟你的總格棋面幾乎完全吻合——你現在卡住的點，不是你不夠努力，而是你一直在用「消耗自己」的方式打這副牌。往下看，仙姑一步步幫你拆局。`,
+                  },
+                ]
+              : []),
           ],
         },
         {
           id: 'ch1-s2',
           chapterNum: 1,
           sectionNum: 2,
-          title: '你絕對不讓外人看到的那張臉（總格棋象深解）',
-          speechBubble: '別裝了，夜深人靜的時候，你內在消耗在哪裡我一眼就看穿。',
+          title: `你從不讓外人看穿的內心戲（總格 × 學習格深解）`,
+          speechBubble: '別裝了，總格跟 11–20 歲學習格早就把你怎麼長成今天的樣子寫清楚了。',
           image: '/images/ch1-essence.jpg',
           blocks: [
-            { type: 'heading', text: `八字主格「${chart.dominantTenGod}」：${tgProfile.title}` },
+            { type: 'heading', text: `1. 八字「${chart.dominantTenGod}」× 象棋「總格」：你的底層劇本` },
             { type: 'paragraph', text: tgProfile.darkSide },
-            { type: 'paragraph', text: dmProfile.hiddenMask },
-            { type: 'heading', text: `象棋總格解碼：${n0.formationSummary}` },
-            { type: 'paragraph', text: `${n0.balanceLabel}。${dmProfile.insecurity}` },
-            ...n0.formationBlocks,
+            ...w0.storyParagraphs.map((text): ReportBlock => ({ type: 'paragraph', text })),
+            { type: 'heading', text: `2. 回看 11–20 歲「學習格」：你防衛機制的起點` },
+            {
+              type: 'paragraph',
+              text: `你的「學習格（11–20 歲）」中央坐著「${w1.centerSummary}」（${w1.balanceSummary}），外圍環繞「${w1.surroundSummary}」。${w1.storyParagraphs[2] || w1.storyParagraphs[0]} 這也是為什麼你長大之後，明明渴望被理解，卻總是在關鍵時刻先武裝起來——${dmProfile.insecurity}`,
+            },
+          ],
+        },
+        {
+          id: 'ch1-s3',
+          chapterNum: 1,
+          sectionNum: 3,
+          title: '第一章警訊：你必須立刻停手的盲點 × 天心破解之法',
+          speechBubble: '看清病根還不夠，照著這幾招做，你才真的走得出舊劇本。',
+          image: '/images/ch1-essence.jpg',
+          blocks: [
+            {
+              type: 'callout',
+              label: '⚠️ 第一章注意事項（性格與人際地雷）',
+              tone: 'crimson',
+              text: formatBulletList(w0.warnings),
+            },
+            {
+              type: 'callout',
+              label: '🗡️ 天心仙姑破解之法（立刻可執行）',
+              tone: 'gold',
+              text: formatBulletList(w0.remedies),
+            },
           ],
         },
       ],
     },
 
-    // ================= CHAPTER 2 =================
+    // ================= CHAPTER 2 (3 STORY SECTIONS) =================
     {
       chapterNum: 2,
       badge: '第二章',
-      title: '財富格局 × 象棋事業格（31–40 歲）：努力到底換得回多少？',
-      hook: `「談錢不俗氣，白忙才委屈。八字看你的財庫大小，象棋事業格直接算給你聽——你這輩子是收獲大於付出，還是總替別人做嫁衣？」`,
+      title: '財富與事業戰場：為什麼你拚命扛，錢卻總在最後溜走？',
+      hook: `「談錢不俗氣，白忙才委屈。八字看你天生財庫多大，象棋『事業格』直接照出你在職場與財運上，到底是自己贏局，還是替別人做嫁衣。」`,
       previewBullets: [
-        { tag: '[象棋事業格 ♟️]', text: `事業格（${s3.ageRange}）：${n3.balanceLabel}` },
-        { tag: '[大運轉折表 📈]', text: '真實十年大運財運時間表——何時衝、何時守' },
-        { tag: '[堵漏與貴人 💰]', text: '結合棋局格局，精準點破你的漏財死穴與貴人模樣' },
+        { tag: '[事業格直擊 ♟️]', text: `事業格中央「${w3.centerSummary}」× ${w3.balanceSummary}` },
+        { tag: '[大運財運表 📈]', text: '真實十年大運轉折時間軸——何時該梭哈、何時該鎖財' },
+        { tag: '[漏財與破解 💰]', text: '職場小人、破財死穴與讓收入翻階的天心破局法' },
       ],
       summaryCard: {
-        headline: `喜「${fav1}、${fav2}」生財｜事業格 ${n3.balanceLabel}`,
+        headline: `喜「${fav1}、${fav2}」生財｜事業格 ${w3.balanceSummary}`,
         takeaway: `${tgProfile.wealthAngle}`,
       },
       sections: [
@@ -451,25 +440,24 @@ export function generateTianxinReport(
           id: 'ch2-s1',
           chapterNum: 2,
           sectionNum: 1,
-          title: '八字財富引擎 × 象棋「事業格（含 31–40 歲）」',
-          speechBubble: '好奇自己是什麼賺錢命格嗎？先看清楚事業格的收獲與付出比。',
+          title: `象棋「事業格（31–40 歲）」× 八字財富引擎`,
+          speechBubble: '別再傻傻苦幹了——先看清楚你的事業格，到底怎麼打才能賺到大錢。',
           image: '/images/ch2-wealth.jpg',
           blocks: [
             { type: 'chess_life_chart', initialStage: 3 },
-            { type: 'heading', text: '1. 你的先天賺錢體質' },
+            { type: 'heading', text: '1. 你的先天賺錢體質（別走錯跑道）' },
             { type: 'paragraph', text: dmProfile.wealthStyle },
-            { type: 'paragraph', text: `從八字十神來看，你以「${chart.dominantTenGod}」主導：${tgProfile.wealthAngle}` },
-            { type: 'heading', text: `2. 象棋事業格交叉驗證（${n3.balanceLabel}）` },
-            { type: 'paragraph', text: n3.balanceStory },
-            ...n3.formationBlocks,
+            { type: 'paragraph', text: `再加上你八字以「${chart.dominantTenGod}」當令：${tgProfile.wealthAngle}` },
+            { type: 'heading', text: `2. 事業格實戰劇情：中央「${w3.centerSummary}」的攻守真相` },
+            ...w3.storyParagraphs.map((text): ReportBlock => ({ type: 'paragraph', text })),
           ],
         },
         {
           id: 'ch2-s2',
           chapterNum: 2,
           sectionNum: 2,
-          title: '你的真實大運財運時間表與守財令',
-          speechBubble: '錢賺得進來只是本事，在對的大運鎖進財庫才叫富貴。',
+          title: '你的真實十年大運・財運轉折時間表',
+          speechBubble: '努力要踩在風口上才值錢——把你這幾十年最能賺錢的窗口圈起來。',
           image: '/images/ch2-wealth.jpg',
           blocks: [
             {
@@ -478,44 +466,63 @@ export function generateTianxinReport(
               headers: ['年齡・年份', '大運・十神', '財運進來的形式'],
               rows: wealthRows,
             },
-            { type: 'heading', text: '避開忌神漏財洞，接住真正貴人' },
+            { type: 'heading', text: '誰是你的真貴人？誰在暗中分走你的財？' },
             {
               type: 'paragraph',
-              text: `你的八字忌神是「${unfav1}」，最容易在情緒壓力爆棚、人情包袱或急於翻本時破財；相對地，能拉你上岸的真貴人往往帶著「${fav1}／${fav2}」特質，說話直接、能給你實際舞台與策略。`,
+              text: `你的財運貴人自帶「${fav1}／${fav2}」氣場——他們不講虛假捧殺，會直接給你資源、幫你介紹大單或點破你的商業盲點。相對地，逢忌神「${unfav1}」流年時，身邊最容易出現「只會畫大餅、借錢周轉、或拉你入坑」的人情損友，切記守住口袋。`,
+            },
+          ],
+        },
+        {
+          id: 'ch2-s3',
+          chapterNum: 2,
+          sectionNum: 3,
+          title: '事業與財運注意事項 × 天心破解之法',
+          speechBubble: '錢賺得進來是本事，堵住漏財洞、把回報放大才叫真贏家。',
+          image: '/images/ch2-wealth.jpg',
+          blocks: [
+            {
+              type: 'callout',
+              label: '⚠️ 事業與財運注意事項（避開漏財與白忙）',
+              tone: 'crimson',
+              text: formatBulletList(w3.warnings),
             },
             {
               type: 'callout',
-              label: '天心仙姑守財令',
+              label: '🗡️ 天心仙姑生財破解之法',
               tone: 'gold',
-              text: `「看見因，走出局」——把每筆大額進帳先鎖起 20% 進不動產或定存，並把精力集中在「收獲 > 付出」的高價值主戰場，別再拿時間去換廉價人情。`,
+              text: formatBulletList([
+                ...w3.remedies.slice(0, 3),
+                `【強制鎖財令】每筆大額進帳立刻切出 20% 轉進「動不了的資產或定存」，先把錢留住，再談放大格局。`,
+              ]),
             },
           ],
         },
       ],
     },
 
-    // ================= CHAPTER 3 =================
+    // ================= CHAPTER 3 (3 STORY SECTIONS) =================
     {
       chapterNum: 3,
       badge: '第三章',
-      title: '感情婚姻 × 象棋情感格（21–30 歲）：正緣檔案與貴人小人',
-      hook: `「夫妻宮畫出你靈魂深處渴望的那個人，象棋情感格直接照出你們之間的互動張力——是互相成就，還是互相消耗？」`,
+      title: '感情婚姻與正緣劇本：你愛上的到底是人，還是執念？',
+      hook: `「嘴巴說想單身或寧缺勿濫，我聽過太多遍了。八字夫妻宮畫出你靈魂深處渴望的那個人，象棋『情感格』直接照出你們相愛相殺的真實劇情。」`,
       previewBullets: [
-        { tag: '[正緣檔案 📮]', text: `八字夫妻宮「${chart.pillars.day.zhi}」揭露另一半的外貌、職業與相遇場景` },
-        { tag: '[象棋情感格 ♟️]', text: `情感格（${s2.ageRange}）：${n2.balanceLabel}` },
-        { tag: '[關卡與化解 🕊️]', text: input.revealSensitiveWarnings ? '依你選擇：完整揭露感情危機與化解心法' : '依你選擇：封存沉重劫數，專注正向感情指引' },
+        { tag: '[正緣檔案 📮]', text: `八字夫妻宮「${chart.pillars.day.zhi}」揭露另一半的外貌、職業與相遇畫面` },
+        { tag: '[情感格實境 ♟️]', text: `情感格中央「${w2.centerSummary}」× ${w2.balanceSummary}` },
+        { tag: '[斬雷與破解 💘]', text: '拆解你的戀愛鬼打牆模式，給你最狠也最護短的破解心法' },
       ],
       summaryCard: {
-        headline: `夫妻宮「${chart.pillars.day.zhi}」× 情感格「${n2.formationSummary.slice(0, 12)}」`,
-        takeaway: `適合你的正緣重視「${spouseProfile.personality.slice(0, 18)}…」，守住界線就能迎來對的人。`,
+        headline: `夫妻宮「${chart.pillars.day.zhi}」× 情感格「${w2.centerSummary}」`,
+        takeaway: `真正適合你的人不會讓你每天猜心內耗；守住底線、別把正緣位置留給消耗你的人。`,
       },
       sections: [
         {
           id: 'ch3-s1',
           chapterNum: 3,
           sectionNum: 1,
-          title: `夫妻宮「${chart.pillars.day.zhi}」正緣檔案 × 象棋「情感格（含 21–30 歲）」`,
-          speechBubble: '這條紅線牽著誰？八字跟情感格一起照，爛桃花根本無所遁形。',
+          title: `夫妻宮「${chart.pillars.day.zhi}」正緣檔案 × 象棋「情感格（21–30 歲）」`,
+          speechBubble: '睜大眼睛看清楚這份正緣檔案，別再把消耗你的爛桃花當成真愛。',
           image: '/images/ch3-love.jpg',
           blocks: [
             { type: 'chess_life_chart', initialStage: 2 },
@@ -530,103 +537,133 @@ export function generateTianxinReport(
                 ['高機率相遇場景', spouseProfile.venue],
                 [
                   '緣分升溫時機',
-                  `流年或月份走到「${fav1}／${fav2}」旺相時，加上主動跳脫固定生活圈的三個月內，最容易遇見頻率對得上的正緣。`,
+                  `當流年或月份走到「${fav1}／${fav2}」旺相時，主動跳脫固定生活圈的三個月內，最容易一拍即合。`,
                 ],
               ],
             },
-            { type: 'heading', text: `象棋情感格深解（${n2.balanceLabel}）` },
-            { type: 'paragraph', text: n2.balanceStory },
-            ...n2.formationBlocks,
           ],
         },
         {
           id: 'ch3-s2',
           chapterNum: 3,
           sectionNum: 2,
-          title: '你在感情裡反覆踩中的死穴與化解之道',
-          speechBubble: '你不是沒人愛，你是太常把真心給了只會消耗你的人。',
+          title: '你在感情裡反覆重演的鬼打牆劇本',
+          speechBubble: '你不是沒人愛，你是太容易在關係裡把自己縮得太小、或忍得太久。',
           image: '/images/ch3-love.jpg',
           blocks: [
-            { type: 'heading', text: '1. 你的戀愛鬼打牆劇本' },
-            { type: 'paragraph', text: dmProfile.loveTrap },
-            { type: 'heading', text: '2. 真正讓對的人上癮的致命魅力' },
-            { type: 'paragraph', text: dmProfile.loveWeapon },
+            { type: 'heading', text: `1. 情感格實境拆解（${w2.balanceSummary}）` },
+            ...w2.storyParagraphs.map((text): ReportBlock => ({ type: 'paragraph', text })),
+            { type: 'heading', text: '2. 你的戀愛死穴與致命魅力' },
+            { type: 'paragraph', text: `【你最常踩的坑】${dmProfile.loveTrap}` },
+            { type: 'paragraph', text: `【你最無可取代的魅力】${dmProfile.loveWeapon}` },
+          ],
+        },
+        {
+          id: 'ch3-s3',
+          chapterNum: 3,
+          sectionNum: 3,
+          title: '感情注意事項 × 天心斬爛桃花破解之法',
+          speechBubble: '把真心留給接得住你的人，這幾條底線給我刻進心裡。',
+          image: '/images/ch3-love.jpg',
+          blocks: [
+            {
+              type: 'callout',
+              label: '⚠️ 感情與人際注意事項',
+              tone: 'crimson',
+              text: formatBulletList(w2.warnings),
+            },
+            {
+              type: 'callout',
+              label: '🗡️ 天心仙姑感情破解之法',
+              tone: 'gold',
+              text: formatBulletList(w2.remedies),
+            },
             ...sensitiveBlocks,
           ],
         },
       ],
     },
 
-    // ================= CHAPTER 4 =================
+    // ================= CHAPTER 4 (3 STORY SECTIONS) =================
     {
       chapterNum: 4,
       badge: '第四章',
-      title: '80 歲生命劇本總覽 × 開運與化解處方',
-      hook: `「命盤排到八十歲，不是為了讓你害怕未來，而是讓你站在高處看清整場人生棋局——什麼時候蓄力、什麼時候翻身、晚年怎麼享福，一清二楚。」`,
+      title: '41–80 歲後半生大局：熬過卡關後，真正屬於你的翻身劇本',
+      hook: `「把視野拉到 80 歲，你就會明白——現在讓你睡不著的那道關卡，不過是整場大戲裡逼你升級的轉場。來看看你的後半生怎麼越走越穩。」`,
       previewBullets: [
-        { tag: '[80 歲流年總覽 ⏳]', text: '八字十年大運 × 象棋五連十字 1–80 歲完整生命劇本' },
-        { tag: '[晚運與健康 🌿]', text: `象棋第四、五局揭露中晚年庇佑、健康節奏與總收成` },
-        { tag: '[用神處方 💊]', text: `天心仙姑親開：用神「${fav1}」開運指南 × 忌神「${unfav1}」避雷表` },
+        { tag: '[80 歲全景表 ⏳]', text: '八字十年大運 × 32 顆八格 1–80 歲生命劇本一次攤開' },
+        { tag: '[41–80 歲實戰 🌿]', text: '中年轉折、熟成收割、晚年福祿與健康警訊逐段拆解' },
+        { tag: '[用神處方 💊]', text: `天心仙姑親開：用神「${fav1}」日常改運指南 × 忌神「${unfav1}」避雷表` },
       ],
       summaryCard: {
         headline: `用神「${fav1}、${fav2}」｜忌神「${unfav1}」`,
-        takeaway: `多往「${favRx.direction.slice(0, 6)}」與「${favRx.color.slice(0, 8)}」調頻，順著黃金大運走出屬於你的大局。`,
+        takeaway: `往「${favRx.direction.slice(0, 6)}」與「${favRx.color.slice(0, 8)}」調頻，順著黃金大運把後半生走成最自在的大局。`,
       },
       sections: [
         {
           id: 'ch4-s1',
           chapterNum: 4,
           sectionNum: 1,
-          title: '1–80 歲雙盤生命劇本與中晚年翻身局',
-          speechBubble: '把視野拉到八十歲，你現在卡住的煩惱，其實只是過場而已。',
+          title: '1–80 歲雙盤生命劇本全景圖',
+          speechBubble: '站在高處看清整場人生棋局，你就不會再被眼前的迷霧嚇慌。',
           image: '/images/ch4-destiny.jpg',
           blocks: [
             {
               type: 'table',
-              caption: `📜 ${name} 1–80 歲雙修生命劇本總覽（八字大運 × 象棋五局）`,
-              headers: ['生命階段', '八字大運', '象棋五連十字盤勢'],
+              caption: `📜 ${name} 1–80 歲雙修生命劇本總覽（八字大運 × 32 顆八格）`,
+              headers: ['生命階段', '八字大運', '象棋盤勢與格局'],
               rows: life80Rows,
             },
             { type: 'heading', text: `你現在站在「${curDy?.ganZhi || '轉換'}大運」（${curDy?.startAge}–${curDy?.endAge}歲）` },
             {
               type: 'paragraph',
-              text: `今年 ${chart.currentAge} 歲，正走「${curDy?.ganZhi || ''}」大運（${curDy?.startYear}–${curDy?.endYear}年）。接下來關鍵的黃金加速段落在 ${bestFutureDy?.startYear}–${bestFutureDy?.endYear} 年（${bestFutureDy?.ganZhi}大運），屆時你的用神「${fav1}／${fav2}」全面到位，正是翻身收割的絕佳窗口。`,
+              text: `今年 ${chart.currentAge} 歲，正走「${curDy?.ganZhi || ''}」大運（${curDy?.startYear}–${curDy?.endYear}年），天干引動「${curDy?.shishen || ''}」。接下來最關鍵的黃金加速窗落在 ${bestFutureDy?.startYear}–${bestFutureDy?.endYear} 年（${bestFutureDy?.ganZhi}大運），屆時喜用神「${fav1}／${fav2}」全面點燃，過去積累的實力與人脈將一次變現。`,
             },
-            { type: 'heading', text: '41–80 歲中晚年流年格與健康福祿' },
-            {
-              type: 'paragraph',
-              text: `• 41–50 歲（${n4.balanceLabel}）：${n4.balanceStory}\n• 51–60 歲（${n5.balanceLabel}）：${n5.balanceStory}\n• 61–70 歲（${n6.balanceLabel}）：${n6.balanceStory}\n• 71–80 歲（${n7.balanceLabel}）：${n7.balanceStory}`,
-            },
-            ...n4.formationBlocks.slice(0, 1),
-            ...n5.formationBlocks.slice(0, 1),
-            ...n6.formationBlocks.slice(0, 1),
           ],
         },
         {
           id: 'ch4-s2',
           chapterNum: 4,
           sectionNum: 2,
-          title: `天心仙姑親開：用神「${fav1}」處方 × 忌神「${unfav1}」避雷表`,
-          speechBubble: '看見因，走出局。照著這張處方調頻，三個月內氣場就會轉順。',
+          title: '41–80 歲四階段劇情：轉折、收割、福祿與健康破解',
+          speechBubble: '人生下半場拼的不是蠻力，是眼界、底氣跟把身體顧好。',
+          image: '/images/ch4-destiny.jpg',
+          blocks: [
+            { type: 'heading', text: `1. 41–50 歲（中央「${w4.centerSummary}」｜${w4.balanceSummary}）` },
+            { type: 'paragraph', text: `${w4.storyParagraphs[2] || w4.storyParagraphs[0]} 注意：${w4.warnings[0]} 破解：${w4.remedies[0]}` },
+            { type: 'heading', text: `2. 51–60 歲（中央「${w5.centerSummary}」｜${w5.balanceSummary}）` },
+            { type: 'paragraph', text: `${w5.storyParagraphs[2] || w5.storyParagraphs[0]} 注意：${w5.warnings[0]} 破解：${w5.remedies[0]}` },
+            { type: 'heading', text: `3. 61–70 歲（中央「${w6.centerSummary}」｜${w6.balanceSummary}）` },
+            { type: 'paragraph', text: `${w6.storyParagraphs[2] || w6.storyParagraphs[0]} 注意：${w6.warnings[0]} 破解：${w6.remedies[0]}` },
+            { type: 'heading', text: `4. 71–80 歲（中央「${w7.centerSummary}」｜${w7.balanceSummary}）` },
+            { type: 'paragraph', text: `${w7.storyParagraphs[2] || w7.storyParagraphs[0]} 注意：${w7.warnings[0]} 破解：${w7.remedies[0]}` },
+          ],
+        },
+        {
+          id: 'ch4-s3',
+          chapterNum: 4,
+          sectionNum: 3,
+          title: `天心仙姑親開：用神「${fav1}」開運處方 × 忌神「${unfav1}」避雷表`,
+          speechBubble: '看見因，走出局。把這張處方落實到生活裡，三個月內氣場就會轉順。',
           image: '/images/ch4-destiny.jpg',
           blocks: [
             {
               type: 'table',
-              caption: `💊 ${name} 專屬：用神處方 × 忌神迴避整理`,
+              caption: `💊 ${name} 專屬：用神調頻處方 × 忌神迴避表`,
               headers: ['生活維度', `用神「${fav1}」（多做開運）`, `忌神「${unfav1}」（盡量迴避）`],
               rows: [
                 ['開運方位', favRx.direction, `長期背對或久待「${unfavRx.direction.slice(0, 6)}」`],
                 ['幸運色彩', favRx.color, `大面積穿戴「${unfavRx.color.slice(0, 10)}」`],
                 ['加分環境', favRx.env, `過度停留在「${unfavRx.env.slice(0, 14)}」`],
                 ['隨身開運物', favRx.item, '堆積雜物、破損舊物或讓自己煩躁的物件'],
-                ['行為與療癒', `順著${fav1}與${fav2}節奏果斷行動`, favRx.avoid],
+                ['行動與心法', `順著${fav1}與${fav2}節奏果斷出手`, favRx.avoid],
               ],
             },
             {
               type: 'callout',
-              label: '天心仙姑結語｜以棋問道，以心觀象',
+              label: '✦ 天心仙姑結語｜以棋問道，以心觀象',
               tone: 'gold',
-              text: `${name}，每一顆落下的棋子，都是宇宙給你的一封信；而八字，是幫你讀懂時機的地圖。這份一生一次的雙修命書已經交到你手上——把該放的消耗放下、把該抓的局握緊，天心仙姑陪你走出這盤屬於你的好局。`,
+              text: `${name}，你的 32 顆終生命盤總收獲 ${chessLifeChart.totalGains} 分、總付出 ${chessLifeChart.totalLosses} 分——每一顆落下的棋子，都是宇宙給你的一封信；而八字，是幫你讀懂時機的地圖。把該放的內耗放下、把該抓的局握緊，天心仙姑陪你走出屬於自己的好局。`,
             },
           ],
         },

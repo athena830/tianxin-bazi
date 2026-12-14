@@ -9,7 +9,7 @@ import {
 } from './chessEngine';
 import { generateTianxinReport } from './reportGenerator';
 
-const STORAGE_KEY = 'tianxin_bazi_reports_v4';
+const STORAGE_KEY = 'tianxin_bazi_reports_v5';
 const SEALED_CHESS_LIST_KEY = 'tianxin_sealed_chess_list_v1';
 const QUICK_CHESS_KEY = 'tianxin_quick_chess_history_v1';
 

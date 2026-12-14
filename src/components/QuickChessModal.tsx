@@ -207,25 +207,52 @@ export const QuickChessModal: React.FC<QuickChessModalProps> = ({
                     )}
                   </div>
 
+                  {/* Clean Formation Name Badges ONLY */}
+                  <div className="space-y-2">
+                    <p className="text-xs font-bold text-[#F3D57C]">本卦格局</p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {analysis.formations.length === 0 ? (
+                        <span className="text-xs px-3 py-1 rounded-full bg-white/5 border border-white/10 text-zinc-300">
+                          穩健平局
+                        </span>
+                      ) : (
+                        Array.from(new Set(analysis.formations.map((f) => f.name))).map((fname) => (
+                          <span
+                            key={fname}
+                            className="text-xs px-3 py-1 rounded-full bg-[#C81E3A]/20 border border-[#C81E3A]/45 text-[#FFD0DB] font-bold"
+                          >
+                            ✦ {fname}
+                          </span>
+                        ))
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Direct Situation + Warning + Countermove (no textbook dump) */}
                   <div className="space-y-2.5">
-                    <p className="text-xs font-bold text-[#F3D57C]">
-                      成立格局（{analysis.formations.length}）
-                    </p>
-                    {analysis.formations.length === 0 ? (
-                      <div className="rounded-xl bg-white/[0.03] border border-white/10 p-3.5 text-xs text-zinc-300 leading-relaxed">
-                        此卦未形成特殊格局，代表目前局勢相對單純，可依收獲與付出比例穩步評估行動。
-                      </div>
-                    ) : (
-                      analysis.formations.map((f, idx) => (
-                        <div
-                          key={idx}
-                          className="rounded-xl bg-white/[0.04] border border-white/10 p-3.5 space-y-1.5"
-                        >
-                          <p className="text-xs font-bold text-[#FF9BB0]">✦ {f.name}</p>
-                          <p className="text-xs text-zinc-200 leading-relaxed">{f.description}</p>
-                        </div>
-                      ))
-                    )}
+                    <div className="rounded-xl bg-[#1A141E] border border-white/10 p-3.5 space-y-1.5">
+                      <p className="text-xs font-bold text-[#F3D57C]">✦ 天心仙姑直斷現況</p>
+                      <p className="text-xs text-zinc-200 leading-relaxed">
+                        本卦由「{analysis.mySideIsRed ? '紅' : '黑'}{analysis.pieces[0].character}」坐鎮中央，外圍環繞「
+                        {analysis.pieces.slice(1).map((p) => p.character).join('、')}」。
+                        {analysis.gains > analysis.losses
+                          ? `目前局勢呈現「收獲（${analysis.gains}）大於付出（${analysis.losses}）」——這件事對你有利，只要主動出手、別自己先退縮，就能拿到實質回報。`
+                          : analysis.gains < analysis.losses
+                          ? `目前局勢呈現「付出（${analysis.losses}）大於收獲（${analysis.gains}）」——你現在投入的心力比回收多，小心替別人扛太多責任或一時心軟吃暗虧。`
+                          : `目前收獲與付出呈現平衡（${analysis.gains} = ${analysis.losses}）——一分耕耘換一分結果，適合穩紮穩打，不急著賭一把。`}
+                      </p>
+                    </div>
+
+                    <div className="rounded-xl bg-[#C81E3A]/12 border border-[#C81E3A]/40 p-3.5 space-y-1">
+                      <p className="text-xs font-bold text-[#FF9BB0]">⚠️ 注意事項與破解之法</p>
+                      <p className="text-xs text-zinc-200 leading-relaxed">
+                        {analysis.formations.some((f) =>
+                          f.name.includes('消耗') || f.name.includes('破壞') || f.name.includes('鬱卒') || f.name.includes('分離')
+                        )
+                          ? '盤中帶有情緒消耗或拉扯訊號：切忌在氣頭上做決定、也別把委屈憋著不說。先停 24 小時釐清真正底線，把消耗你的雜事與人情砍掉，局勢立刻轉明。'
+                          : '目前盤面有支撐力道：別在臨門一腳自我懷疑或觀望太久，鎖定最核心的那一步果斷推進，必要時大方借力身邊貴人，勝率最高。'}
+                      </p>
+                    </div>
                   </div>
 
                   <div className="space-y-2 pt-1">

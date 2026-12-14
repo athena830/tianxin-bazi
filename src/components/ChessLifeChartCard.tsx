@@ -38,11 +38,11 @@ export const ChessLifeChartCard: React.FC<ChessLifeChartCardProps> = ({
   initialStage = 0,
 }) => {
   const [activeStage, setActiveStage] = useState(initialStage);
-  const [expandedFormation, setExpandedFormation] = useState<number | null>(0);
 
   const stage = chart.stages[activeStage] || chart.stages[0];
   const { analysis } = stage;
   const p = chart.pieces32;
+  const uniqueFormationNames = Array.from(new Set(analysis.formations.map((f) => f.name)));
 
   // Highlighted piece indices in pieces32 for stage k (0..6: 4k..4k+4; stage 7: 28..31)
   const startIdx = activeStage * 4;
@@ -78,10 +78,7 @@ export const ChessLifeChartCard: React.FC<ChessLifeChartCardProps> = ({
           <button
             key={st.stageIndex}
             type="button"
-            onClick={() => {
-              setActiveStage(st.stageIndex);
-              setExpandedFormation(0);
-            }}
+            onClick={() => setActiveStage(st.stageIndex)}
             className={`py-1.5 px-1 rounded-lg text-[10px] font-bold transition border ${
               activeStage === st.stageIndex
                 ? 'bg-[#C81E3A] border-[#FF7A94] text-white'
@@ -196,41 +193,29 @@ export const ChessLifeChartCard: React.FC<ChessLifeChartCardProps> = ({
             )}
           </div>
 
-          <div className="space-y-1.5">
+          <div className="space-y-2">
             <p className="text-[11px] text-zinc-400 flex items-center gap-1">
-              <Sparkles className="w-3 h-3 text-[#D4AF37]" /> 本格成立格局（{analysis.formations.length}）
+              <Sparkles className="w-3 h-3 text-[#D4AF37]" /> 本格格局標籤（{uniqueFormationNames.length}）
             </p>
-            {analysis.formations.length === 0 ? (
-              <p className="text-xs text-zinc-400 bg-white/[0.03] rounded-xl p-2.5 border border-white/5">
-                本格無特殊格局，代表此階段能量平穩，照自身節奏穩步推進即可。
-              </p>
+            {uniqueFormationNames.length === 0 ? (
+              <span className="inline-block text-[11px] px-2.5 py-1 rounded-full bg-white/[0.05] border border-white/10 text-zinc-400">
+                穩健蓄力局
+              </span>
             ) : (
-              <div className="space-y-1.5">
-                {analysis.formations.map((f, idx) => {
-                  const isOpen = expandedFormation === idx;
-                  return (
-                    <div
-                      key={idx}
-                      className="rounded-xl bg-white/[0.03] border border-white/10 overflow-hidden"
-                    >
-                      <button
-                        type="button"
-                        onClick={() => setExpandedFormation(isOpen ? null : idx)}
-                        className="w-full px-2.5 py-2 flex items-center justify-between text-left"
-                      >
-                        <span className="text-xs font-bold text-[#F3D57C]">{f.name}</span>
-                        <span className="text-[10px] text-zinc-400">{isOpen ? '收起' : '展開'}</span>
-                      </button>
-                      {isOpen && (
-                        <div className="px-2.5 pb-2.5 text-[11px] text-zinc-300 leading-relaxed border-t border-white/5 pt-2">
-                          {f.description}
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
+              <div className="flex flex-wrap gap-1.5">
+                {uniqueFormationNames.map((fname) => (
+                  <span
+                    key={fname}
+                    className="text-[11px] px-2.5 py-1 rounded-full bg-[#C81E3A]/20 border border-[#C81E3A]/45 text-[#FFD0DB] font-bold"
+                  >
+                    ✦ {fname}
+                  </span>
+                ))}
               </div>
             )}
+            <p className="text-[10px] text-zinc-500 leading-relaxed">
+              完整情境劇情、注意事項與天心破解之法詳見下方命書內文
+            </p>
           </div>
         </div>
       </div>

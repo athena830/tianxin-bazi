@@ -1,0 +1,306 @@
+import type { BaziChart, Wuxing } from '../types/bazi';
+import type { ChessLifeStage, ChessPiece, ChessPieceType } from './chessEngine';
+
+interface PieceStoryRole {
+  centerPersona: string;
+  outerRole: string;
+  warning: string;
+  remedy: string;
+}
+
+const PIECE_STORY_ROLES: Record<ChessPieceType, PieceStoryRole> = {
+  general: {
+    centerPersona: '你是天生要坐主位、拿決策權的「將帥骨」——就算你不想管事，局勢最後還是會把擔子推到你身上',
+    outerRole: '身邊有氣場極強的掌權者、主管或強勢長輩在影響你的節奏',
+    warning: '最容易犯的錯是「太愛面子、凡事想自己扛到底」，明明已經快撐不住，嘴上還是說沒問題',
+    remedy: '學會把「執行」交出去，你只抓最關鍵的方向與拍板權；授權不是示弱，是把力氣留給真正的大局',
+  },
+  advisor: {
+    centerPersona: '你骨子裡是極度細膩、顧全大局的「軍師型」——你很會替身邊人想後路，卻常常把自己排在最後一位',
+    outerRole: '周圍存在需要你不斷協調、安撫情緒或替他把關的對象',
+    warning: '太容易因為「怕別人不開心、怕做錯決定」而反覆內耗，最後把機會在猶豫裡讓給比你莽撞的人',
+    remedy: '替自己設一條「70 分就出手」的規則：重要決定最多想三天，別再拿完美主義當拖延的藉口',
+  },
+  elephant: {
+    centerPersona: '你表面沉穩有防線，其實內心情緒浪潮極大——你不是沒脾氣，而是一直在壓著不發作',
+    outerRole: '環境裡有固定框架、家庭責任或難以直接硬碰硬的舊規矩在牽制你',
+    warning: '情緒積壓太久容易在某個小引爆點突然翻桌，或是轉成身體緊繃、失眠與莫名疲憊',
+    remedy: '每週固定安排一次「只屬於自己的排壓出口」（重訓、快走、獨處或書寫），不讓委屈過夜',
+  },
+  chariot: {
+    centerPersona: '你是說幹就幹的「直球行動派」——看準目標就想一路衝到底，最恨旁邊有人拖泥帶水、講廢話',
+    outerRole: '外在節奏非常快，競爭對手或環境都在逼你加速表態、搶佔先機',
+    warning: '衝太快容易忽略暗處的人心與細節，或者因為語氣太直、太急躁，無意間把原本能幫你的盟友推遠',
+    remedy: '衝刺前先花 10 分鐘問一句「這件事最壞的退路是什麼？」，把速度配上煞車，你會贏得更穩',
+  },
+  horse: {
+    centerPersona: '你腦袋轉得極快、天生擅長「繞路破局」——別人撞牆的時候，你早就想到三個替代方案',
+    outerRole: '身邊充滿跨界機會、變動訊號與各種人脈邀約，局勢變化比你想得更快',
+    warning: '點子太多、心又容易軟，常常同時開了三四條戰線，結果每一條都做到七分就累到分散火力',
+    remedy: '未來半年只鎖定「回報最高的那一件事」打穿，其他看起來有趣的邀約，全部先說「等我這波做完再談」',
+  },
+  cannon: {
+    centerPersona: '你是懂得「借力打力、出奇制勝」的策略家——你不喜歡硬碰硬苦幹，你更看重站對位置、一擊必中',
+    outerRole: '暗處藏著意想不到的轉機或突發變數，事情往往不會照表面劇本走，而是半路殺出關鍵點',
+    warning: '心急時容易想走捷徑或賭一把，或者在還沒摸清底牌前就因為焦慮而提前亮出自己的籌碼',
+    remedy: '沉住氣、先觀察再出手——把你的企劃與人脈當成「炮架」，借別人的平台與資源放大聲量，勝率翻倍',
+  },
+  soldier: {
+    centerPersona: '你是「一步一腳印、一旦跨過河就不回頭」的韌性派——前期看似慢熱低調，後期爆發力卻最驚人',
+    outerRole: '身邊有不少瑣碎事務、基層磨合或需要你親自盯緊的小細節',
+    warning: '容易想得太多、把自己看太小，明明已經準備好了卻還在等一個「萬無一失的信號」才敢跨出去',
+    remedy: '別等完美才出發！先做最小一步拿到第一個正回饋，你只要一動起來，原本的焦慮會瞬間消散一半',
+  },
+};
+
+interface FormationActionInsight {
+  scene: string;
+  warning: string;
+  remedy: string;
+}
+
+/**
+ * Translates internal formation names (which carry the PDF's full logic)
+ * into sharp, story-driven user narrative + warnings + concrete remedies.
+ * Raw encyclopedia descriptions are NEVER shown verbatim to the user.
+ */
+function getFormationInsight(formationName: string, favElement: Wuxing, unfavElement: Wuxing): FormationActionInsight {
+  if (formationName.includes('雨傘格（黑傘）')) {
+    return {
+      scene: '你這一段路其實一直有「暗中擋雨的傘」在護著你，很多險關最後都驚險過關；但你內心偏偏最不敢相信自己配得上好運，事情越順你反而越焦慮「是不是等一下要出事？」',
+      warning: '最大的敵人不是外面的風雨，而是你自己的「不配得感」與過度悲觀預演，常把本來順手的局自己嚇縮了。',
+      remedy: `當好機會上門時，先閉嘴答應、再邊走邊調整；平常多用喜用神「${favElement}」的節奏穩定心神，練習大大方方把福分接進懷裡。`,
+    };
+  }
+  if (formationName.includes('雨傘格（紅傘）')) {
+    return {
+      scene: '你這段劇情自帶「紅傘庇佑」——關鍵時刻總有貴人遞台階、資源剛好補位，看起來像運氣好，其實是你過去累積的善緣正在兌現。',
+      warning: '順風的時候最怕把好運當成理所當然，或者心軟答應太多超出負荷的人情請託，反而消耗掉自己的福報。',
+      remedy: '趁運勢有傘罩著的時候，大膽把重要計畫往前推，並記得回饋真正拉過你一把的人，讓這把傘越撐越大。',
+    };
+  }
+  if (formationName.includes('十字天助格')) {
+    return {
+      scene: '明明前面看起來已經走進死胡同，偏偏在最後一刻突然出現轉機或意想不到的幫手——你這一段是有「無形天助」在托底的。',
+      warning: '千萬別在黎明前最暗的那五分鐘自己先放棄，更別因為急躁去碰走偏門的捷徑，那反而會把原本的助力推開。',
+      remedy: '卡住的時候先穩住正念、主動向外界開口求助或釋出善意，你的轉機往往藏在「多問那一句」之後。',
+    };
+  }
+  if (formationName.includes('好朋友格')) {
+    return {
+      scene: '這段關係或合作不是你死我活的零和戰場，而是「互利共生」的局——你會遇到願意跟你並肩扛事的隊友或伴侶，彼此互相補位。',
+      warning: '因為能量彼此牽動、凡事都「分一半」，如果沒有把分工與界線講清楚，很容易變成「你好我不好意思講」的委屈局。',
+      remedy: '合作前先講清楚利益與底線，把你的真誠留給同樣願意付出的人，這段貴人緣會成為你最強的長期靠山。',
+    };
+  }
+  if (formationName.includes('好人緣格')) {
+    return {
+      scene: '你在人群裡天生有種讓人想靠近、願意信任你的親和磁場，很多門路都不是硬敲開的，而是別人主動幫你引薦的。',
+      warning: '人緣太好反而容易「來者不拒」，把時間浪費在只會蹭你能量、卻毫無貢獻的無效社交上。',
+      remedy: '開始做「人脈斷捨離」：把八成心力留給能帶你往上的核心圈，對消耗你的人禮貌保持距離。',
+    };
+  }
+  if (formationName.includes('事業格')) {
+    return {
+      scene: '車、馬、炮三股戰力同時到位——你有衝鋒的執行力、有轉彎的腦袋、更有看穿全局的策略感，你註定不是領死薪水混日子的人。',
+      warning: '能力太全反而容易「什麼都自己盯」，結果累死自己、團隊卻沒跟上，或者因野心太大同時開太多戰場。',
+      remedy: '把你的核心專長做成「可複製的作品、品牌或帶隊系統」，聚焦單一主戰場三年，地位與收入會直接翻階。',
+    };
+  }
+  if (formationName.includes('富貴格')) {
+    return {
+      scene: '將、士、象齊聚，代表你在這段人生裡「命帶扶持與體面資源」——總有長輩、平台或穩定後盾讓你不必從零開始硬拚。',
+      warning: '太安穩的保護傘有時會變成溫水煮青蛙，讓你習慣依賴現有資源，反而削弱了自己拍板與獨立破局的狠勁。',
+      remedy: '善用你手上的平台與貴人資源去建立「屬於你自己名字的資產」，有靠山又不被靠山綁死，才是真富貴。',
+    };
+  }
+  if (formationName.includes('勝利格（內在）')) {
+    return {
+      scene: '這一局的贏面牢牢握在你自己手裡——不是靠運氣施捨，而是你過去咬牙練出來的硬實力，終於到了兌現收割的時刻。',
+      warning: '最怕在臨門一腳時突然自我懷疑、聽信旁人的潑冷水，把本來穩贏的局硬生生讓出去。',
+      remedy: '方向定了就相信自己的判斷直接落地執行，這階段你越果斷、成績就越漂亮。',
+    };
+  }
+  if (formationName.includes('勝利格（外在）')) {
+    return {
+      scene: '這段時期的東風已經吹起來了！大環境、行業趨勢或身邊貴人正在把機會推到你面前，順著勢走比悶頭苦幹有效十倍。',
+      warning: '別死守舊方法或不好意思開口借力——你若硬要一個人閉門造車，反而會錯過這波外在紅利。',
+      remedy: '主動站進熱鬧的舞台、接住別人遞來的合作邀約，順勢而為就能事半功倍。',
+    };
+  }
+  if (formationName.includes('正桃花')) {
+    return {
+      scene: '你的感情場出現了極為難得的「正緣頻率」——對方不是來玩票或消耗你的，而是真正能跟你談未來、講誠意、越相處越安心的人。',
+      warning: '別因為過去受過傷就故意端著冷漠、反覆測試對方的底線，那只會把真心想靠近你的人推走。',
+      remedy: '卸下一點點刺，用真誠換真誠；遇到節奏穩、說到做到的人，就給彼此一個認真經營的機會。',
+    };
+  }
+  if (formationName.includes('偏桃花')) {
+    return {
+      scene: '這段時期身邊容易出現「一眼就讓你心跳加速、卻怎麼也抓不穩」的高張力曖昧對象——吸引力極強，但也伴隨滿滿的拉扯與不確定。',
+      warning: '千萬別被一時的激情沖昏頭，更別陷入「明知道他給不了承諾，卻還是捨不得放手」的內耗漩渦。',
+      remedy: '把界線畫清楚：看行動不聽情話，三個月內不願給你明確定位與尊重的人，直接果斷止損，別把正緣的位子讓給過客。',
+    };
+  }
+  if (formationName.includes('分離格')) {
+    return {
+      scene: '兩顆本該相呼應的棋子卻各站兩端——翻成生活劇情，就是你跟重要的人「明明心裡都在乎，說出口的話卻總是針鋒相對、越解釋越遠」。',
+      warning: '最致命的毒藥是「冷戰」與「覺得你應該懂我」，每一次賭氣沉默都在替彼此築高牆。',
+      remedy: '把「指責對方」換成「說出我現在其實很在意／很害怕」，先軟化語氣，只要還願意聽彼此說話，這道裂縫就補得起來。',
+    };
+  }
+  if (formationName.includes('一枝獨秀格')) {
+    return {
+      scene: '你身上有一股藏不住的獨特氣場，走到哪都跟周圍顯得有點「格格不入」——不是你不合群，是你看的高度跟別人本來就不在同一個頻道。',
+      warning: '有時會因為忘不了過去的遺憾，或太執著於「為什麼沒人懂我」而把自己孤立起來，反而錯過眼前伸過來的手。',
+      remedy: '把你的「與眾不同」變成個人招牌與專業壁壘，同時把注意力拉回當下生活，孤傲就會變成你最稀缺的魅力。',
+    };
+  }
+  if (formationName.includes('鬱卒格')) {
+    return {
+      scene: '外人看你風光體面、覺得你過得挺順，只有你自己知道——你心裡壓了一塊好重的石頭，很多委屈吞進肚子裡，連最親近的人都沒說。',
+      warning: `壓抑久了不只情緒低谷，還容易引動八字忌神「${unfavElement}」造成睡眠失調、莫名倦怠或在錯的時間突然爆發。`,
+      remedy: '停止當那個永遠懂事的大人！找一個能讓你安心卸防的出口（信任的樹洞、運動、療癒或專業諮詢），把情緒倒出來，運勢才會重新流動。',
+    };
+  }
+  if (formationName.includes('眾星拱月格')) {
+    return {
+      scene: '就算一開始周圍的人不看好、質疑你的選擇，你骨子裡那股核心力量依然能硬生生把局面撐起來，最後讓所有人反過來向你看齊。',
+      warning: '內外能量落差大，扛在主位上的壓力極重，若不懂得適度喘口氣，很容易贏了場面卻累垮身體。',
+      remedy: '穩住你的核心信念，不必跟雜音爭辯——用結果說話的同時，記得替自己留出充電與放空的時間。',
+    };
+  }
+  if (formationName.includes('困擾格')) {
+    return {
+      scene: '你眼前根本不是沒有路，而是「兩條路都有牽掛、兩個人情都放不下」——每次要做重大選擇時，你總是卡在顧慮別人的感受而反覆拉扯。',
+      warning: '想討好每個人，最後一定會委屈最該被保護的你自己，還會因為猶豫太久而錯失最佳時機。',
+      remedy: '拿紙寫下「如果完全不管別人怎麼看，我真正想要什麼？」——先對自己誠實，再做取捨，困擾瞬間解一半。',
+    };
+  }
+  if (formationName.includes('三人同心格')) {
+    return {
+      scene: '內外條件與人脈資源已經悄悄拼圖完成，你正站在「萬事俱備、只差你跨出第一步」的起跑線上！',
+      warning: '最可惜的就是條件都熟了，你卻還停在「再多準備一下」的原地打轉。',
+      remedy: '立刻啟動你心裡擱置最久的那個計畫！行動本身就是你這段時期最強的開運開關。',
+    };
+  }
+  if (formationName.includes('破壞格')) {
+    return {
+      scene: '原本安穩的局面或關係，近期容易因為「外來干擾、第三者插話」或「一時情緒失控的衝動反應」而突然掀起波瀾。',
+      warning: '切忌在氣頭上做決定（提離職、提分手、衝動解約），也別把重要私事隨便拿去問八卦的人。',
+      remedy: '遇到突發衝突先冷靜 24 小時，守住原則與界線、少聽閒言碎語，就能把外在破壞力降到最低。',
+    };
+  }
+  if (formationName.includes('互相欣賞格')) {
+    return {
+      scene: '你這段生命劇情裡會出現「一眼就看懂你價值」的伯樂或靈魂隊友——不需要你卑微討好，對方打從心底欣賞你的實力與氣場。',
+      warning: '別因為謙虛過度或不好意思表現自己，白白讓貴人看不見你的亮點。',
+      remedy: '大方展示你的成果與想法，珍惜那個願意跟你互相抬轎、彼此成就的人。',
+    };
+  }
+  if (formationName.includes('消耗格')) {
+    return {
+      scene: '你這段時間之所以覺得「明明沒做多少大事，心卻累得要命」，不是因為運氣差，而是你的能量全耗在「反覆內耗、過度用力或鑽牛角尖」上了。',
+      warning: '越想靠硬撐去證明自己，越容易把身體和情緒一起掏空，甚至在疲憊時做出錯誤判斷。',
+      remedy: `立刻幫生活「減法」：砍掉三件最消耗你卻沒回報的雜事，照著用神「${favElement}」的方式放慢節奏，能量一回正，效率反而翻倍。`,
+    };
+  }
+
+  return {
+    scene: '這段棋局沒有劇烈起伏，走的是「穩紮穩打、靠自己節奏積累」的實力劇本。',
+    warning: '平順期最怕因為缺乏危機感而停滯不前，白白浪費掉原本能拉開差距的蓄力時間。',
+    remedy: `順著喜用神「${favElement}」方向持續升級核心技能與資產，下一波大運來臨時你就能直接起飛。`,
+  };
+}
+
+export interface WovenStageStory {
+  formationTags: string[];
+  centerSummary: string;
+  surroundSummary: string;
+  storyParagraphs: string[];
+  warnings: string[];
+  remedies: string[];
+  balanceSummary: string;
+}
+
+/**
+ * Weaves a ChessLifeStage (5 or 4 pieces + formations + gains/losses)
+ * together with the user's real Bazi chart into vivid, second-person life drama,
+ * concrete warnings (注意事項), and actionable countermoves (破解之法).
+ */
+export function weaveStageStory(
+  stage: ChessLifeStage,
+  chart: BaziChart,
+  userName: string
+): WovenStageStory {
+  const { analysis } = stage;
+  const center: ChessPiece = analysis.pieces[0];
+  const outerPieces: ChessPiece[] = analysis.pieces.slice(1);
+  const centerRole = PIECE_STORY_ROLES[center.type];
+
+  const fav1 = chart.favorableElements[0] || '火';
+  const unfav1 = chart.unfavorableElements[0] || '水';
+  const dm = `${chart.dayMaster}${chart.dayMasterWuxing}`;
+
+  const uniqueFormationNames = Array.from(new Set(analysis.formations.map((f) => f.name)));
+
+  // Summarize outer environment based on dominant outer piece
+  const strongestOuter = [...outerPieces].sort((a, b) => b.value - a.value)[0] || center;
+  const outerRole = PIECE_STORY_ROLES[strongestOuter.type];
+
+  const cmp = analysis.gains > analysis.losses ? '>' : analysis.gains < analysis.losses ? '<' : '=';
+  const balanceSummary = `收獲 ${analysis.gains} 分 ${cmp} 付出 ${analysis.losses} 分`;
+
+  // Balance narrative woven with Bazi strength
+  let balanceDrama = '';
+  if (analysis.gains > analysis.losses) {
+    balanceDrama = `從攻守算盤來看，這一格呈現「收獲 ${analysis.gains} > 付出 ${analysis.losses}」的順風態勢——搭配你${dm}（${chart.strength}）的底盤，這代表你只要敢主動出擊、別自己先退縮，你投入的心力都能實打實換回成果與回報。`;
+  } else if (analysis.gains < analysis.losses) {
+    balanceDrama = `但仙姑必須拉你一把：這一格出現了「付出 ${analysis.losses} > 收獲 ${analysis.gains}」的失衡警訊。翻成你日常的委屈就是——你明明出錢出力、扛得比誰都多，功勞或甜頭卻常常沒先落到你頭上；加上你八字「${chart.dominantTenGod}」的性格慣性，更容易在這種時候悶頭硬扛。`;
+  } else {
+    balanceDrama = `這一格落在「收獲 ${analysis.gains} = 付出 ${analysis.losses}」的精準平衡線上——老天爺對你非常公平，一分耕耘換一分實得，沒有天上掉下來的白吃午餐，但也絕不會白白辜負你的每一步累積。`;
+  }
+
+  // Synthesize formation stories (up to 3 unique formations so it's rich yet focused)
+  const insights =
+    uniqueFormationNames.length > 0
+      ? uniqueFormationNames.slice(0, 3).map((fn) => getFormationInsight(fn, fav1, unfav1))
+      : [getFormationInsight('default', fav1, unfav1)];
+
+  const formationTagLine =
+    uniqueFormationNames.length > 0
+      ? `【${uniqueFormationNames.join(' × ')}】`
+      : '【穩健蓄力局】';
+
+  const storyParagraphs: string[] = [
+    `${userName}，看你「${stage.title}」的棋面：中央由「${center.isRed ? '紅' : '黑'}${center.character}」坐鎮，這與你八字「${dm}（${chart.strength}）× ${chart.dominantTenGod}」疊合在一起，直接照出你這段時期最真實的模樣——${centerRole.centerPersona}。而外圍由「${outerPieces.map((p) => p.character).join('、')}」環繞（其中以「${strongestOuter.character}」氣場最重），代表${outerRole.outerRole}。`,
+    `${balanceDrama}`,
+    ...insights.map((ins, i) =>
+      i === 0
+        ? `更關鍵的是，這格盤面直接觸發了 ${formationTagLine}——翻譯成你生活裡正在發生（或即將上演）的真實劇情：${ins.scene}`
+        : `同時盤中還交織著另一層暗線：${ins.scene}`
+    ),
+  ];
+
+  const warnings: string[] = [
+    `【主棋「${center.character}」盲點】${centerRole.warning}。`,
+    ...insights.map((ins) => ins.warning),
+    `【八字忌神「${unfav1}」提醒】逢${unfav1}氣過旺的流年或高壓月份，特別容易放大上述盲點，切忌在情緒疲憊或賭氣時倉促做重大決定。`,
+  ];
+
+  const remedies: string[] = [
+    `【主棋「${center.character}」破局法】${centerRole.remedy}。`,
+    ...insights.map((ins) => ins.remedy),
+    `【八字用神「${fav1}」調頻】主動往你的用神「${fav1}」方位、環境與人脈靠攏，把外圍「${strongestOuter.character}」的壓力轉化成替你開路的籌碼。`,
+  ];
+
+  return {
+    formationTags: uniqueFormationNames,
+    centerSummary: `${center.isRed ? '紅' : '黑'}${center.character}`,
+    surroundSummary: outerPieces.map((p) => p.character).join('・'),
+    storyParagraphs,
+    warnings: Array.from(new Set(warnings)).slice(0, 4),
+    remedies: Array.from(new Set(remedies)).slice(0, 4),
+    balanceSummary,
+  };
+}
