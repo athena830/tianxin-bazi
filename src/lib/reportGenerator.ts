@@ -453,7 +453,7 @@ export function generateTianxinReport(
       title: '雙盤掀底：你演得越體面，心裡就越孤獨',
       hook: `「${name}，坐好。別拿你在外人面前那套懂事體面敷衍我——八字照出你的骨，32 顆象棋照出你的局，今天我一句不留情，全攤開給你看。」`,
       previewBullets: [
-        { tag: '雙盤總覽 ☯️', text: `${dm}${dmWx}日主（${chart.strength}）× 32 顆八格終生命盤全開` },
+        { tag: '雙盤總覽 ☯️', text: `${dm}${dmWx}日主（${chart.strength}）× 32 顆象棋終生命盤全開` },
         { tag: '真實處境 🎭', text: `總格中央「${w0.centerSummary}」× 學習格「${w1.centerSummary}」揭露你反覆內耗的根源` },
         { tag: '注意與破解 🗡️', text: '點破你最容易吃暗虧的性格盲點，與天心親授破解之法' },
       ],
@@ -466,9 +466,9 @@ export function generateTianxinReport(
           id: 'ch1-s1',
           chapterNum: 1,
           sectionNum: 1,
-          title: '四柱八字盤 × 32 顆八格命盤：仙姑第一眼看到的你',
+          title: '四柱八字盤 × 32 顆象棋命盤：仙姑第一眼看到的你',
           speechBubble: `${dm}${dmWx}配總格中央「${w0.centerSummary}」…你這幾年，應該忍了不少委屈吧？`,
-          subBubble: '四柱文字可點看辭典；下方 32 顆命盤可點八格切換檢視',
+          subBubble: '四柱文字可點看辭典；下方 32 顆象棋命盤可點擊各階段切換檢視',
           image: '/images/ch1-essence.jpg',
           blocks: [
             { type: 'bazi_chart' },
@@ -722,7 +722,7 @@ export function generateTianxinReport(
       title: '41–80 歲後半生大局：熬過卡關後，真正屬於你的翻身劇本',
       hook: `「把視野拉到 80 歲，你就會明白——現在讓你睡不著的那道關卡，不過是整場大戲裡逼你升級的轉場。來看看你的後半生怎麼越走越穩。」`,
       previewBullets: [
-        { tag: '80 歲全景表 ⏳', text: '八字十年大運 × 32 顆八格 1–80 歲生命劇本一次攤開' },
+        { tag: '80 歲全景表 ⏳', text: '八字十年大運 × 32 顆象棋 1–80 歲生命劇本一次攤開' },
         { tag: '41–80 歲實戰 🌿', text: '中年轉折、熟成收割、晚年福祿與健康警訊逐段拆解' },
         { tag: '用神處方 💊', text: `天心仙姑親開：${favLabel}日常調頻指南 × 忌神「${unfav1}」避雷表` },
       ],

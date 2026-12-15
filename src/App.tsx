@@ -47,7 +47,7 @@ const REVIEWS = [
     dayMaster: '癸水日干💧 × 十字天助格',
     user: '台中・林**',
     repeat: '第 3 次請示',
-    text: '一生只能排一次的 32 顆八格象棋超有儀式感！而且四柱上的字跟術語點了就有白話辭典，連 80 歲生命劇本都整理得清清楚楚。',
+    text: '一生只能排一次的 32 顆象棋命盤超有儀式感！而且四柱上的字跟術語點了就有白話辭典，連 80 歲生命劇本都整理得清清楚楚。',
   },
   {
     dayMaster: '庚金日干⚔️ × 事業格',
@@ -392,7 +392,7 @@ export default function App() {
               ✦ 看見因，走出局｜以棋問道，以心觀象
             </p>
             <h1 className="font-serif-tc text-2xl font-black text-white leading-snug">
-              八字四柱 × 32 顆八格象棋命盤
+              八字四柱 × 32 顆象棋終生命書
               <span className="block text-sm font-normal text-zinc-300 mt-1">
                 先天八字大運結合 32 顆全盤象棋（總格至 80 歲），把生命劇情一次寫清楚
               </span>
@@ -444,7 +444,7 @@ export default function App() {
 
         <div className="grid grid-cols-2 gap-2.5">
           {[
-            { num: '第一章', title: '真實底牌 × 總格＆學習格', desc: '四柱盤＋32 顆八格全盤總覽', img: '/images/ch1-essence.jpg' },
+            { num: '第一章', title: '真實底牌 × 總格＆學習格', desc: '四柱盤＋32 顆象棋全盤總覽', img: '/images/ch1-essence.jpg' },
             { num: '第二章', title: '財富大運 × 事業格(31-40)', desc: '事業戰場與收穫付出比', img: '/images/ch2-wealth.jpg' },
             { num: '第三章', title: '正緣檔案 × 情感格(21-30)', desc: '夫妻宮與正偏桃花貴人', img: '/images/ch3-love.jpg' },
             { num: '第四章', title: '41–80 歲流年 × 開運處方', desc: '完整 80 歲劇本與用神藥方', img: '/images/ch4-destiny.jpg' },

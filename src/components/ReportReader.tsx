@@ -70,14 +70,14 @@ export const ReportReader: React.FC<ReportReaderProps> = ({
 
   const pages: ReaderPage[] = useMemo(() => {
     if (previewMode) {
-      const sBazi = report.chapters[0]?.sections[0]; // 原第 3 頁：四柱＋32 顆八格總盤
+      const sBazi = report.chapters[0]?.sections[0]; // 原第 3 頁：四柱＋32 顆象棋總盤
       const sLove = report.chapters[2]?.sections[0]; // 原第 11 頁：正緣檔案
       const sAction = report.chapters[3]?.sections[2]; // 原第 17 頁：行動清單與開運處方
       const list: ReaderPage[] = [{ kind: 'cover', label: '雙修範例封面', chapterNum: 0 }];
       if (sBazi) {
         list.push({
           kind: 'section',
-          label: '四柱八字 × 32 顆八格總盤',
+          label: '四柱八字 × 32 顆象棋總盤',
           chapterNum: 1,
           section: sBazi,
         });
@@ -364,7 +364,7 @@ export const ReportReader: React.FC<ReportReaderProps> = ({
 
               <p className="text-sm text-zinc-100 leading-relaxed">
                 {previewMode
-                  ? '先用 5 頁精選預覽看看「四柱八字 × 32 顆八格象棋」如何雙盤合參；看完點「排我的命書」，就會依你的真實生辰與親手落子排出完整終生命書。'
+                  ? '先用 5 頁精選預覽看看「八字四柱 × 32 顆象棋終生命書」如何雙盤合參；看完點「排我的命書」，就會依你的真實生辰與親手落子排出完整終生命書。'
                   : `「${displayTitle.name}，進了這道門就別裝鎮定。四柱八字與 32 顆象棋已經排好，今天仙姑不說好聽話，只講能救你的真話。」`}
               </p>
 
@@ -725,7 +725,7 @@ export const ReportReader: React.FC<ReportReaderProps> = ({
                   ✦ 看完 5 頁範例了——輪到排你自己的 18 頁終生命書
                 </p>
                 <p className="text-xs text-zinc-200 leading-relaxed">
-                  輸入你的真實出生日期與時辰，親手洗牌並落子 32 顆八格象棋，立即開啟專屬完整 <span className="text-[#F3D57C] font-bold">18 頁</span>四大章節命書（含總格、事業格、情感格與 1–80 歲流年）。
+                  輸入你的真實出生日期與時辰，親手洗牌並落子 32 顆象棋命盤，立即開啟專屬完整 <span className="text-[#F3D57C] font-bold">18 頁</span>四大章節命書（含總格、事業格、情感格與 1–80 歲流年）。
                 </p>
                 <div className="flex items-center justify-between bg-black/40 border border-[#D4AF37]/30 rounded-xl px-3.5 py-2 text-xs">
                   <span className="text-zinc-300">
@@ -955,7 +955,7 @@ export const ReportReader: React.FC<ReportReaderProps> = ({
 
                 const cardDesc =
                   p.kind === 'cover'
-                    ? `${report.chart.dayMaster}${report.chart.dayMasterWuxing}日主（${report.chart.strength}）× 32 顆八格`
+                    ? `${report.chart.dayMaster}${report.chart.dayMasterWuxing}日主（${report.chart.strength}）× 32 顆象棋`
                     : p.kind === 'chapter_intro'
                     ? p.chapter.previewBullets.map((b) => b.text).join('；')
                     : p.kind === 'section'

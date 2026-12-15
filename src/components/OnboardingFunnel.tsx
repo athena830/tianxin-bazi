@@ -291,7 +291,7 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
       {
         image: '/images/ch1-essence.jpg',
         quote:
-          '好，記住規矩：排自己或幫別人排都可以，但替他人排盤前一定要先經過本人同意，且以具血緣關係的親屬為佳。接下來報上生辰、洗牌落定 32 顆八格終生命盤，今天我把從總格到 80 歲的劇本一次說清楚。',
+          '好，記住規矩：排自己或幫別人排都可以，但替他人排盤前一定要先經過本人同意，且以具血緣關係的親屬為佳。接下來報上生辰、洗牌落定 32 顆象棋終生命盤，今天我把從總格到 80 歲的劇本一次說清楚。',
         choices: ['明白，開始雙盤定局'],
       },
     ];
@@ -364,7 +364,7 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
               天心仙姑正在封印 {name || '善信'} 的終生命書…
             </h2>
             <p className="text-xs text-zinc-400">
-              正在校正 {birthCity} 真太陽時、解析 32 顆八格象棋格局與 80 歲生命劇本
+              正在校正 {birthCity} 真太陽時、解析 32 顆象棋格局與 80 歲生命劇本
             </p>
           </div>
         </div>
@@ -389,7 +389,7 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
     '幾點出生的？時柱決定晚年財庫與歸宿，真的忘記也能選不知道。',
     '在哪裡出生的？我幫你套用真太陽時校正，排盤才夠精準。',
     '現在心裡最卡關的是哪一塊？有什麼想偷偷問的也可以寫下來。',
-    '關鍵儀式：洗牌並定下你一生一次的「32 顆八格象棋命盤」（總格至 80 歲）！',
+    '關鍵儀式：洗牌並定下你一生一次的「32 顆象棋終生命盤」（總格至 80 歲）！',
     '最後一步：留個 Email 方便你之後在「報告收藏庫」隨時回來翻（可選填）。',
   ];
 
@@ -724,7 +724,7 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
           <div className="space-y-4">
             <div className="flex items-center justify-between">
               <h2 className="font-serif-tc text-lg font-black text-white">
-                32 顆八格象棋命盤（總格至 80 歲）
+                32 顆象棋終生命盤（總格至 80 歲）
               </h2>
               <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#C81E3A]/25 text-[#FF9BB0] font-bold">
                 一生一次
@@ -948,7 +948,7 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
                 · {birthCity}
               </p>
               <p className="text-[#FF9BB0]">
-                ✓ 已定盤 32 顆八格象棋命盤（一生一次永久封印）
+                ✓ 已定盤 32 顆象棋終生命盤（一生一次永久封印）
               </p>
             </div>
 
