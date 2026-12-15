@@ -1,5 +1,5 @@
 import type { BaziChart, Wuxing } from '../types/bazi';
-import type { ChessLifeStage, ChessPiece, ChessPieceType } from './chessEngine';
+import type { ChessLifeStage, ChessPiece, ChessPieceType, CrossAnalysis } from './chessEngine';
 
 interface PieceStoryRole {
   centerPersona: string;
@@ -302,5 +302,196 @@ export function weaveStageStory(
     warnings: Array.from(new Set(warnings)).slice(0, 4),
     remedies: Array.from(new Set(remedies)).slice(0, 4),
     balanceSummary,
+  };
+}
+
+// ==================== QUICK CHESS 3-LAYER DEEP READING ====================
+
+export interface QuickChessDeepReading {
+  situationHeadline: string;
+  situationParagraphs: string[];
+  icebergTitle: string;
+  icebergParagraphs: string[];
+  remedySteps: { stepLabel: string; text: string }[];
+}
+
+const PIECE_ICEBERG: Record<
+  ChessPieceType,
+  { hiddenFear: string; unlockStep: string; action14Days: string }
+> = {
+  general: {
+    hiddenFear: '你表面在問「這件事會不會成」，其實冰山下真正折磨你的，是「害怕失去主導權、害怕做錯決定讓身邊的人看輕自己」。你太習慣一個人扛住整個場子，連脆弱都不敢露出來。',
+    unlockStep: '先承認「這件事不需要你一個人硬撐到底」——把必須由你拍板的核心留著，其餘雜務與情緒包袱立刻放手，你的視野反而會瞬間清晰。',
+    action14Days: '列出這件事裡「最關鍵的 1 個底線條件」，跟相關的人直接攤牌對齊，別再私下猜測對方心意。',
+  },
+  advisor: {
+    hiddenFear: '你問的雖然是眼前選擇，但冰山下藏著的是「過度顧慮別人感受、總怕自己不夠周全而被人責怪」的深層緊繃。你一直在腦海裡反覆模擬最壞劇本，還沒出手就先把自己消耗光了。',
+    unlockStep: '停止替還沒發生的事提前焦慮，也停止替別人的情緒買單——允許自己只做到 70 分就先推進，不完美依然值得被尊重。',
+    action14Days: '把這件事的決定期限壓在 72 小時內，時間一到就照你內心第一個直覺走，別再回頭翻案。',
+  },
+  elephant: {
+    hiddenFear: '你看似理性地來占這一卦，其實冰山下壓著一團「忍了很久卻一直沒說出口的委屈與不甘」。你不是不知道答案，你只是心裡還過不去那道情緒坎。',
+    unlockStep: '先把「情緒」跟「局勢」分開處理：承認自己其實很在意、甚至有點委屈，把話講開或找出口釋放，別讓憋著的火氣替你做決定。',
+    action14Days: '找一個不被打擾的晚上，把你對這件事最真實的顧慮寫成三句大白話，寫完你就知道該留還是該放。',
+  },
+  chariot: {
+    hiddenFear: '你現在心裡其實已經急到想立刻衝了，冰山下真正推著你走的不是信心，而是「怕再慢一步就被淘汰、怕空等一場」的急躁感。',
+    unlockStep: '先把油門收三分——真正贏大局的人不是衝最快的那個，而是看準暗礁再加速的那個；放慢半拍反而能避開冤枉路。',
+    action14Days: '行動前先問一個立場客觀、敢說真話的旁觀者：「如果我是你，這步最大的盲點在哪？」聽完再出手。',
+  },
+  horse: {
+    hiddenFear: '你腦中其實同時有兩三個念頭在打架，冰山下的真正卡點是「既想要 A 的安全感、又捨不得 B 的可能性」，加上心軟怕得罪人，結果把心力全分散掉了。',
+    unlockStep: '承認「這個階段不能什麼都要」——主動放棄那個次要選項，把 100% 的火力收束回你最在意的主目標上。',
+    action14Days: '未來兩週刻意拒絕至少一個「看起來不錯但會分心」的邀約或雜事，專心把這件事推進到下一個里程碑。',
+  },
+  cannon: {
+    hiddenFear: '你內心其實對現狀已經很不安，冰山下藏著一股「好想快點翻盤、最好能有省力捷徑一次解決」的焦慮，反而讓你不敢踏實面對眼前的細碎步驟。',
+    unlockStep: '放下「一夕翻盤」的幻想，改用「借力打力」——先盤點你手上已經有的人脈、資源與籌碼，找對能撐起你的「炮架」再出手。',
+    action14Days: '主動聯繫一位在這個領域比你資深的人請教實務經驗，你缺的不是努力，是一個能幫你少走彎路的槓桿。',
+  },
+  soldier: {
+    hiddenFear: '你一直在等一個「完全確定會成功」的訊號，冰山下真正困住你的是「把自己看太小、害怕一跨出去就沒有退路」的自我懷疑。',
+    unlockStep: '別再把自己當成只能被動配合的小角色——你早就具備過河的實力，只是缺一個「先踏出第一步」的勇氣。',
+    action14Days: '把這件事拆成一個今天就能完成、成本最低的小測試（發一封訊、約一次談、做一版草稿），先動起來，答案馬上浮現。',
+  },
+};
+
+function detectQuestionTheme(topic: string): {
+  themeLabel: string;
+  gainContext: string;
+  lossContext: string;
+  balanceContext: string;
+  practicalMove: string;
+} {
+  const t = topic.toLowerCase();
+  if (t.includes('感') || t.includes('愛') || t.includes('他') || t.includes('她') || t.includes('復合') || t.includes('婚') || t.includes('曖昧') || t.includes('桃花') || t.includes('對象')) {
+    return {
+      themeLabel: '感情與關係',
+      gainContext: '對方或這段關係其實對你釋出著正面引力，只要你不再刻意端著防備或反覆試探，關係有機會明顯往前推進。',
+      lossContext: '你在這段關係裡投入的情緒、等待與遷就，明顯高過對方實際給你的回應——小心不知不覺淪為單方面消耗。',
+      balanceContext: '這段關係目前處在「你給多少、對方回多少」的試探平衡期，還沒到徹底定案，接下來的互動方式會直接決定走向。',
+      practicalMove: '把「猜對方怎麼想」改成「看對方實際做了什麼」——給出一次清楚的球，對方若接住就繼續，若閃躲就直接止損。',
+    };
+  }
+  if (t.includes('工作') || t.includes('轉職') || t.includes('離職') || t.includes('事業') || t.includes('創業') || t.includes('公司') || t.includes('升') || t.includes('面試')) {
+    return {
+      themeLabel: '事業與職涯',
+      gainContext: '這個職涯方向對你有利，你的實力與表現有機會被看見並換回實質舞台，適合主動爭取更高籌碼。',
+      lossContext: '目前的處境容易讓你「扛最多的責、背最多的鍋，卻沒拿到對等的回報或尊重」，繼續用老方式硬撐只會更倦怠。',
+      balanceContext: '目前這份工作或選項處於穩健但突破有限的狀態，適合邊累積作品與籌碼、邊佈局下一個跳板。',
+      practicalMove: '先談清楚權責、資源與具體回報標準，不要只聽口頭畫大餅；手上握有備案與數據，你談判才有底氣。',
+    };
+  }
+  if (t.includes('錢') || t.includes('財') || t.includes('投資') || t.includes('合作') || t.includes('買') || t.includes('賺') || t.includes('副業')) {
+    return {
+      themeLabel: '財運與合作',
+      gainContext: '這筆機會具備實質進帳潛力，只要控好節奏、別在順風時貪心加碼，有機會穩穩把獲利放進口袋。',
+      lossContext: '這件事暗藏漏財、隱性成本或「你出錢出力卻被別人分走利潤」的風險，千萬別因人情壓力或怕錯過而衝動簽字。',
+      balanceContext: '投入與回報大致打平，屬於「練兵與累積口碑」的局，短期別期待暴利，長線看合作對象是否靠譜。',
+      practicalMove: '所有金錢往來與分潤條件一律白紙黑字、先設好停損線；寧可少賺一點，也絕不把本金押在沒透明度的局上。',
+    };
+  }
+  return {
+    themeLabel: '眼前抉擇',
+    gainContext: '整體局勢站在你這邊，只要看準方向果斷出手、別自己先退縮，這件事能替你換回實質收穫。',
+    lossContext: '這件事目前對你是「付出大於回收」的消耗局，若不調整做法或設下界線，很容易忙到最後一場空。',
+    balanceContext: '目前局面處於拉鋸與平衡點，沒有絕對的好壞，關鍵在於你接下來選擇主動破局還是被動等待。',
+    practicalMove: '先釐清這件事「對你真正的好處是什麼」，把不必要的顧慮與人情壓力剝掉，照著最務實的路徑推進。',
+  };
+}
+
+/**
+ * Generates the 3-layer deep reading for Quick Chess Divination:
+ * 1. 直斷現況 (directly tailored to the user's question + 5 pieces + score)
+ * 2. 冰山下的問題 (subconscious root hidden beneath the surface question)
+ * 3. 天心破解之法 (explicitly resolves the iceberg root + practical next steps)
+ */
+export function weaveQuickChessReading(
+  topic: string,
+  analysis: CrossAnalysis
+): QuickChessDeepReading {
+  const qLabel = topic.trim() || '你心中所問之事';
+  const center = analysis.pieces[0];
+  const left = analysis.pieces[1];
+  const right = analysis.pieces[2];
+  const up = analysis.pieces[3];
+  const down = analysis.pieces[4];
+  const centerRole = PIECE_STORY_ROLES[center.type];
+  const icebergBase = PIECE_ICEBERG[center.type];
+  const theme = detectQuestionTheme(qLabel);
+
+  const uniqueFormations = Array.from(new Set(analysis.formations.map((f) => f.name)));
+  const cmp = analysis.gains > analysis.losses ? '>' : analysis.gains < analysis.losses ? '<' : '=';
+
+  const balanceLine =
+    analysis.gains > analysis.losses
+      ? theme.gainContext
+      : analysis.gains < analysis.losses
+      ? theme.lossContext
+      : theme.balanceContext;
+
+  const situationHeadline = `針對「${qLabel}」：中央「${center.isRed ? '紅' : '黑'}${center.character}」坐鎮（收獲 ${analysis.gains} ${cmp} 付出 ${analysis.losses}）`;
+
+  const situationParagraphs: string[] = [
+    `針對你問的「${qLabel}」（${theme.themeLabel}），盤面中央落下「${center.isRed ? '紅' : '黑'}${center.character}」，直接點出你此刻在這件事裡的狀態——${centerRole.centerPersona}。`,
+    `看你周圍的四顆棋：左右「${left.character}、${right.character}」代表眼前最直接影響你的人際與拉扯；上位「${up.character}」是外在大環境或關鍵人物的態度；下位「${down.character}」則是這件事暗中累積的根基與走向。整體算下來「收獲 ${analysis.gains} 分 ${cmp} 付出 ${analysis.losses} 分」——${balanceLine}`,
+  ];
+
+  // Add formation-specific situational sharpness if present
+  if (uniqueFormations.length > 0) {
+    const primaryInsight = getFormationInsight(uniqueFormations[0], '火', '水');
+    situationParagraphs.push(
+      `再加上本卦直接浮現【${uniqueFormations.join(' × ')}】的能量訊號：${primaryInsight.scene}`
+    );
+  }
+
+  // Layer 2: 冰山下的真正問題
+  const icebergParagraphs: string[] = [icebergBase.hiddenFear];
+
+  if (analysis.losses > analysis.gains) {
+    icebergParagraphs.push(
+      `更扎心的一點是，這卦「付出（${analysis.losses}）大於收獲（${analysis.gains}）」揭露了你心底另一個沒說出口的信念——你潛意識裡總覺得「我必須再多忍一點、多給一點，才配得上被留住、被認可」，結果反而讓對方或環境把你的付出當成理所當然。`
+    );
+  } else if (uniqueFormations.some((n) => n.includes('消耗') || n.includes('鬱卒') || n.includes('困擾') || n.includes('黑傘'))) {
+    icebergParagraphs.push(
+      `同時盤面藏著明顯的「內耗與防禦暗流」：真正卡住你的其實已經不是外面有多難，而是你心裡對「失控、被否定、或好運會消失」的隱形恐懼，讓你明明手上有牌卻不敢好好打。`
+    );
+  } else if (uniqueFormations.some((n) => n.includes('分離') || n.includes('破壞') || n.includes('偏桃花'))) {
+    icebergParagraphs.push(
+      `盤面也照出你內心深處的矛盾：你明知道這件事裡有不對等的拉扯或雜音，卻因為放不下過去投入的沉沒成本，一直在「想走」跟「再給一次機會」之間反覆內耗。`
+    );
+  } else {
+    icebergParagraphs.push(
+      `這卦其實沒有致命死局，冰山下真正需要你正視的，是「你到底是在為自己真正想要的未來做選擇，還是只是在回應別人的期待？」想透這句，局立刻就開了。`
+    );
+  }
+
+  // Layer 3: 破解之法（直接對準冰山下的問題！）
+  const primaryRemedy =
+    uniqueFormations.length > 0
+      ? getFormationInsight(uniqueFormations[0], '火', '水').remedy
+      : theme.practicalMove;
+
+  const remedySteps = [
+    {
+      stepLabel: '第一步｜先破冰山下的心結',
+      text: icebergBase.unlockStep,
+    },
+    {
+      stepLabel: `第二步｜針對「${qLabel}」的實戰破解`,
+      text: `${theme.practicalMove} ${primaryRemedy}`,
+    },
+    {
+      stepLabel: '第三步｜未來 14 天立刻可做的破局行動',
+      text: icebergBase.action14Days,
+    },
+  ];
+
+  return {
+    situationHeadline,
+    situationParagraphs,
+    icebergTitle: '冰山下的真正問題（你沒說出口的卡點）',
+    icebergParagraphs,
+    remedySteps,
   };
 }

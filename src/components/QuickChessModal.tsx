@@ -7,6 +7,7 @@ import {
   type CrossAnalysis,
 } from '../lib/chessEngine';
 import type { SavedQuickChess } from '../lib/storage';
+import { weaveQuickChessReading } from '../lib/storyWeaver';
 
 interface QuickChessModalProps {
   open: boolean;
@@ -233,32 +234,72 @@ export const QuickChessModal: React.FC<QuickChessModalProps> = ({
                     </div>
                   </div>
 
-                  {/* Direct Situation + Warning + Countermove (no textbook dump) */}
-                  <div className="space-y-2.5">
-                    <div className="rounded-xl bg-[#1A141E] border border-white/10 p-3.5 space-y-1.5">
-                      <p className="text-xs font-bold text-[#F3D57C]">✦ 天心仙姑直斷現況</p>
-                      <p className="text-xs text-zinc-200 leading-relaxed">
-                        本卦由「{analysis.mySideIsRed ? '紅' : '黑'}{analysis.pieces[0].character}」坐鎮中央，外圍環繞「
-                        {analysis.pieces.slice(1).map((p) => p.character).join('、')}」。
-                        {analysis.gains > analysis.losses
-                          ? `目前局勢呈現「收獲（${analysis.gains}）大於付出（${analysis.losses}）」——這件事對你有利，只要主動出手、別自己先退縮，就能拿到實質回報。`
-                          : analysis.gains < analysis.losses
-                          ? `目前局勢呈現「付出（${analysis.losses}）大於收獲（${analysis.gains}）」——你現在投入的心力比回收多，小心替別人扛太多責任或一時心軟吃暗虧。`
-                          : `目前收獲與付出呈現平衡（${analysis.gains} = ${analysis.losses}）——一分耕耘換一分結果，適合穩紮穩打，不急著賭一把。`}
-                      </p>
-                    </div>
+                  {/* 3-Layer Deep Reading: 直斷現況 → 冰山下的問題 → 對症破解之法 */}
+                  {(() => {
+                    const reading = weaveQuickChessReading(topic, analysis);
+                    return (
+                      <div className="space-y-3">
+                        {/* Layer 1: 針對問題直斷現況 */}
+                        <div className="rounded-2xl bg-[#1A141E] border border-[#D4AF37]/30 p-4 space-y-2">
+                          <p className="text-xs font-bold text-[#F3D57C]">
+                            ✦ 天心仙姑直斷現況
+                          </p>
+                          <p className="text-[11px] font-bold text-[#FF9BB0]">
+                            {reading.situationHeadline}
+                          </p>
+                          <div className="space-y-2">
+                            {reading.situationParagraphs.map((para, idx) => (
+                              <p
+                                key={idx}
+                                className="text-xs text-zinc-200 leading-[1.8]"
+                              >
+                                {para}
+                              </p>
+                            ))}
+                          </div>
+                        </div>
 
-                    <div className="rounded-xl bg-[#C81E3A]/12 border border-[#C81E3A]/40 p-3.5 space-y-1">
-                      <p className="text-xs font-bold text-[#FF9BB0]">⚠️ 注意事項與破解之法</p>
-                      <p className="text-xs text-zinc-200 leading-relaxed">
-                        {analysis.formations.some((f) =>
-                          f.name.includes('消耗') || f.name.includes('破壞') || f.name.includes('鬱卒') || f.name.includes('分離')
-                        )
-                          ? '盤中帶有情緒消耗或拉扯訊號：切忌在氣頭上做決定、也別把委屈憋著不說。先停 24 小時釐清真正底線，把消耗你的雜事與人情砍掉，局勢立刻轉明。'
-                          : '目前盤面有支撐力道：別在臨門一腳自我懷疑或觀望太久，鎖定最核心的那一步果斷推進，必要時大方借力身邊貴人，勝率最高。'}
-                      </p>
-                    </div>
-                  </div>
+                        {/* Layer 2: 冰山下的真正問題 */}
+                        <div className="rounded-2xl bg-gradient-to-b from-[#16192B] to-[#11121D] border border-sky-400/30 p-4 space-y-2">
+                          <p className="text-xs font-bold text-sky-300">
+                            🧊 {reading.icebergTitle}
+                          </p>
+                          <div className="space-y-2">
+                            {reading.icebergParagraphs.map((para, idx) => (
+                              <p
+                                key={idx}
+                                className="text-xs text-zinc-200 leading-[1.8]"
+                              >
+                                {para}
+                              </p>
+                            ))}
+                          </div>
+                        </div>
+
+                        {/* Layer 3: 針對冰山下的破解之法 */}
+                        <div className="rounded-2xl bg-gradient-to-b from-[#2A1019] to-[#160F15] border border-[#C81E3A]/45 p-4 space-y-2.5">
+                          <p className="text-xs font-bold text-[#F3D57C]">
+                            🗡️ 天心破解之法（對準冰山根源拆局）
+                          </p>
+                          <div className="space-y-2.5">
+                            {reading.remedySteps.map((st, idx) => (
+                              <div
+                                key={idx}
+                                className="rounded-xl bg-black/35 border border-white/10 p-3 space-y-1"
+                              >
+                                <p className="text-[11px] font-bold text-[#FF9BB0]">
+                                  {st.stepLabel}
+                                </p>
+                                <p className="text-xs text-zinc-200 leading-[1.75]">
+                                  {st.text}
+                                </p>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })()}
 
                   <div className="space-y-2 pt-1">
                     <button
