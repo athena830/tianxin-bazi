@@ -1,5 +1,15 @@
 import React, { useEffect, useState } from 'react';
-import { CheckCircle2, ExternalLink, RotateCcw, Sparkles, X } from 'lucide-react';
+import {
+  Bookmark,
+  BookmarkCheck,
+  CheckCircle2,
+  Download,
+  ExternalLink,
+  RotateCcw,
+  Share2,
+  Sparkles,
+  X,
+} from 'lucide-react';
 import {
   analyzeFivePieceCross,
   draw5QuickPieces,
@@ -13,24 +23,34 @@ interface QuickChessModalProps {
   open: boolean;
   initialSaved?: SavedQuickChess | null;
   onSaved?: (item: SavedQuickChess) => Promise<boolean> | void;
+  onUnsaved?: (id: string) => void;
   onClose: () => void;
 }
+
+const STEP_LABELS = ['中・代表自己', '左・眼前人際', '右・直接互動', '上・外在大勢', '下・根基後路'];
 
 export const QuickChessModal: React.FC<QuickChessModalProps> = ({
   open,
   initialSaved,
   onSaved,
+  onUnsaved,
   onClose,
 }) => {
   const [topic, setTopic] = useState('');
-  const [phase, setPhase] = useState<'setup' | 'flipping' | 'result'>('setup');
+  const [phase, setPhase] = useState<'setup' | 'shuffling' | 'picking' | 'result'>('setup');
   const [pieces, setPieces] = useState<ChessPiece[]>([]);
   const [revealedCount, setRevealedCount] = useState(0);
   const [analysis, setAnalysis] = useState<CrossAnalysis | null>(null);
   const [aiReading, setAiReading] = useState<QuickChessDeepReading | null>(null);
   const [aiPowered, setAiPowered] = useState(false);
   const [aiLoading, setAiLoading] = useState(false);
-  const [saveStatus, setSaveStatus] = useState<'none' | 'cloud' | 'local'>('none');
+
+  // User-controlled bookmarking
+  const [currentId, setCurrentId] = useState<string>('');
+  const [createdAt, setCreatedAt] = useState<string>('');
+  const [isBookmarked, setIsBookmarked] = useState(false);
+  const [saveHint, setSaveHint] = useState<string | null>(null);
+  const [confirmRedraw, setConfirmRedraw] = useState(false);
 
   useEffect(() => {
     if (!open) {
@@ -42,7 +62,11 @@ export const QuickChessModal: React.FC<QuickChessModalProps> = ({
       setAiPowered(false);
       setAiLoading(false);
       setTopic('');
-      setSaveStatus('none');
+      setCurrentId('');
+      setCreatedAt('');
+      setIsBookmarked(false);
+      setSaveHint(null);
+      setConfirmRedraw(false);
       return;
     }
     if (initialSaved) {
@@ -53,176 +77,371 @@ export const QuickChessModal: React.FC<QuickChessModalProps> = ({
       setAiReading(initialSaved.aiReading || null);
       setAiPowered(Boolean(initialSaved.aiPowered));
       setAiLoading(false);
+      setCurrentId(initialSaved.id);
+      setCreatedAt(initialSaved.createdAt);
+      setIsBookmarked(true);
+      setSaveHint(null);
+      setConfirmRedraw(false);
       setPhase('result');
-      setSaveStatus('none');
     }
   }, [open, initialSaved]);
 
   if (!open) return null;
 
-  const handleDraw = () => {
+  const showTempHint = (msg: string) => {
+    setSaveHint(msg);
+    setTimeout(() => setSaveHint(null), 2600);
+  };
+
+  // Start ritual: shuffle briefly, then lay 5 face-down tiles for the user to tap in order
+  const handleStartShuffle = () => {
     const drawn = draw5QuickPieces();
-    const labelTopic = topic.trim() || '即時象棋單卦';
     setPieces(drawn);
     setRevealedCount(0);
+    setAnalysis(null);
     setAiReading(null);
     setAiPowered(false);
     setAiLoading(false);
-    setSaveStatus('none');
-    setPhase('flipping');
+    setCurrentId(`quick_chess_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`);
+    setCreatedAt(new Date().toISOString());
+    setIsBookmarked(false);
+    setConfirmRedraw(false);
+    setPhase('shuffling');
 
-    // Exact PDF Section 03 flip sequence: 中(0)→左(1)→右(2)→上(3)→下(4)
-    [1, 2, 3, 4, 5].forEach((step) => {
+    setTimeout(() => {
+      setPhase('picking');
+    }, 850);
+  };
+
+  const finalizeReading = async (drawn: ChessPiece[]) => {
+    const labelTopic = topic.trim() || '即時象棋單卦';
+    const result = analyzeFivePieceCross(drawn);
+    setAnalysis(result);
+    setPhase('result');
+    setAiLoading(true);
+
+    try {
+      const res = await fetch('/api/ai/quick-chess', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          topic: labelTopic,
+          pieces: drawn.map((p) => ({ character: p.character, isRed: p.isRed })),
+          gains: result.gains,
+          losses: result.losses,
+          mySideIsRed: result.mySideIsRed,
+          formations: result.formations,
+        }),
+      });
+      if (res.ok) {
+        const data = (await res.json()) as { ok?: boolean; reading?: QuickChessDeepReading };
+        if (data.ok && data.reading?.situationParagraphs?.length) {
+          setAiReading(data.reading);
+          setAiPowered(true);
+        }
+      }
+    } catch {
+      // Graceful fallback to local storyWeaver
+    } finally {
+      setAiLoading(false);
+    }
+  };
+
+  const handleTapTile = (posIdx: number) => {
+    if (phase !== 'picking') return;
+    // Enforce exact ritual sequence: 中(0) → 左(1) → 右(2) → 上(3) → 下(4)
+    if (posIdx !== revealedCount) return;
+    const next = revealedCount + 1;
+    setRevealedCount(next);
+    if (next === 5) {
       setTimeout(() => {
-        setRevealedCount(step);
-      }, step * 500);
+        void finalizeReading(pieces);
+      }, 320);
+    }
+  };
+
+  const activeReading = analysis ? aiReading || weaveQuickChessReading(topic, analysis) : null;
+
+  const handleToggleBookmark = async () => {
+    if (!analysis || pieces.length < 5) return;
+    if (isBookmarked) {
+      onUnsaved?.(currentId);
+      setIsBookmarked(false);
+      showTempHint('已取消收藏此卦');
+      return;
+    }
+    const labelTopic = topic.trim() || '即時象棋單卦';
+    const item: SavedQuickChess = {
+      id: currentId || `quick_chess_${Date.now()}`,
+      createdAt: createdAt || new Date().toISOString(),
+      topic: labelTopic,
+      pieces,
+      analysis,
+      aiReading: aiReading || undefined,
+      aiPowered,
+    };
+    const syncedToCloud = await onSaved?.(item);
+    setIsBookmarked(true);
+    showTempHint(
+      syncedToCloud ? '✓ 已收藏至 LINE 雲端收藏庫' : '✓ 已收藏至本機收藏庫（登入 LINE 可雲端同步）'
+    );
+  };
+
+  const handleCopyShare = async () => {
+    if (!analysis || !activeReading) return;
+    const labelTopic = topic.trim() || '即時象棋單卦';
+    const text = [
+      `【天心仙姑・象棋單卦快占】`,
+      `問題：${labelTopic}`,
+      `${activeReading.situationHeadline}`,
+      `五顆十字：中「${pieces[0]?.character}」/ 左「${pieces[1]?.character}」/ 右「${pieces[2]?.character}」/ 上「${pieces[3]?.character}」/ 下「${pieces[4]?.character}」`,
+      `收穫 ${analysis.gains} 分 vs 付出 ${analysis.losses} 分`,
+      `立即測你的專屬卦象：https://bazi.yuhuang.site`,
+    ].join('\n');
+    try {
+      await navigator.clipboard.writeText(text);
+      showTempHint('✓ 已複製結果文案與連結');
+    } catch {
+      showTempHint('文案已備妥，可手動複製');
+    }
+  };
+
+  const handleDownloadResultImage = () => {
+    if (!analysis || !activeReading || pieces.length < 5) return;
+    const canvas = document.createElement('canvas');
+    canvas.width = 720;
+    canvas.height = 960;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    // Background gradient
+    const bg = ctx.createLinearGradient(0, 0, 0, 960);
+    bg.addColorStop(0, '#1D0F18');
+    bg.addColorStop(1, '#0C0B10');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, 720, 960);
+
+    // Gold border
+    ctx.strokeStyle = 'rgba(212, 175, 55, 0.55)';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(24, 24, 672, 912);
+
+    // Header
+    ctx.fillStyle = '#F3D57C';
+    ctx.font = 'bold 24px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('天心仙姑・象棋單卦快占', 360, 82);
+
+    const qText = `問題：${(topic.trim() || '即時象棋單卦').slice(0, 26)}`;
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = 'bold 28px sans-serif';
+    ctx.fillText(qText, 360, 134);
+
+    // Draw 5 pieces cross
+    const coords: Array<[number, number, string]> = [
+      [360, 285, '中'],
+      [250, 285, '左'],
+      [470, 285, '右'],
+      [360, 195, '上'],
+      [360, 375, '下'],
+    ];
+    coords.forEach(([x, y], idx) => {
+      const pc = pieces[idx];
+      ctx.beginPath();
+      ctx.arc(x, y, 36, 0, Math.PI * 2);
+      ctx.fillStyle = '#FFF7E8';
+      ctx.fill();
+      ctx.lineWidth = idx === 0 ? 4 : 2.5;
+      ctx.strokeStyle = idx === 0 ? '#D4AF37' : '#C81E3A';
+      ctx.stroke();
+
+      ctx.fillStyle = pc.isRed ? '#C81E3A' : '#141418';
+      ctx.font = 'bold 34px serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(pc.character, x, y + 2);
     });
 
-    setTimeout(async () => {
-      const result = analyzeFivePieceCross(drawn);
-      setAnalysis(result);
-      setPhase('result');
-      setAiLoading(true);
+    ctx.textBaseline = 'alphabetic';
+    const cmp = analysis.gains > analysis.losses ? '>' : analysis.gains < analysis.losses ? '<' : '=';
+    ctx.fillStyle = '#F3D57C';
+    ctx.font = 'bold 26px sans-serif';
+    ctx.fillText(
+      `我方（${analysis.mySideIsRed ? '紅方' : '黑方'}）｜收穫 ${analysis.gains} 分 ${cmp} 付出 ${analysis.losses} 分`,
+      360,
+      462
+    );
 
-      let finalReading: QuickChessDeepReading | undefined;
-      let isAi = false;
-      try {
-        const res = await fetch('/api/ai/quick-chess', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            topic: labelTopic,
-            pieces: drawn.map((p) => ({ character: p.character, isRed: p.isRed })),
-            gains: result.gains,
-            losses: result.losses,
-            mySideIsRed: result.mySideIsRed,
-            formations: result.formations,
-          }),
-        });
-        if (res.ok) {
-          const data = (await res.json()) as { ok?: boolean; reading?: QuickChessDeepReading };
-          if (data.ok && data.reading?.situationParagraphs?.length) {
-            finalReading = data.reading;
-            isAi = true;
-          }
+    // Wrap verdict text
+    const wrapLines = (text: string, maxChars: number): string[] => {
+      const out: string[] = [];
+      let line = '';
+      for (const ch of text) {
+        line += ch;
+        if (line.length >= maxChars) {
+          out.push(line);
+          line = '';
         }
-      } catch {
-        // graceful fallback to local storyWeaver
-      } finally {
-        setAiLoading(false);
       }
+      if (line) out.push(line);
+      return out;
+    };
 
-      if (finalReading) {
-        setAiReading(finalReading);
-        setAiPowered(true);
-      }
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#FF9BB0';
+    ctx.font = 'bold 22px sans-serif';
+    let yCursor = 520;
+    for (const ln of wrapLines(activeReading.situationHeadline, 26).slice(0, 2)) {
+      ctx.fillText(ln, 56, yCursor);
+      yCursor += 34;
+    }
 
-      const savedItem: SavedQuickChess = {
-        id: `quick_chess_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-        createdAt: new Date().toISOString(),
-        topic: labelTopic,
-        pieces: drawn,
-        analysis: result,
-        aiReading: finalReading,
-        aiPowered: isAi,
-      };
-      const syncedToCloud = await onSaved?.(savedItem);
-      setSaveStatus(syncedToCloud ? 'cloud' : 'local');
-    }, 5 * 500 + 300);
+    ctx.fillStyle = '#F2EDE6';
+    ctx.font = '20px sans-serif';
+    yCursor += 10;
+    for (const ln of wrapLines(activeReading.situationParagraphs[0] || '', 28).slice(0, 8)) {
+      ctx.fillText(ln, 56, yCursor);
+      yCursor += 32;
+    }
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#D4AF37';
+    ctx.font = '18px sans-serif';
+    ctx.fillText('bazi.yuhuang.site｜看見因，走出局', 360, 902);
+
+    const url = canvas.toDataURL('image/png');
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `天心仙姑單卦_${Date.now()}.png`;
+    a.click();
+    showTempHint('✓ 已下載單卦結果圖 (.png)');
   };
 
   const renderTile = (posIdx: number, label: string) => {
     const piece = pieces[posIdx];
     const revealed = posIdx < revealedCount;
+    const isNextToTap = phase === 'picking' && posIdx === revealedCount;
+
     return (
       <div className="flex flex-col items-center gap-1">
-        <div
+        <button
+          type="button"
+          onClick={() => handleTapTile(posIdx)}
+          disabled={phase !== 'picking' || !isNextToTap}
           className={`w-14 h-14 rounded-full flex items-center justify-center font-serif-tc text-2xl font-black border-2 transition-all duration-300 ${
             revealed && piece
-              ? `bg-[#FFF7E8] ${
+              ? `bg-[#FFF7E8] animate-flip-reveal ${
                   posIdx === 0
-                    ? 'border-[#D4AF37] shadow-[0_0_20px_rgba(212,175,55,0.7)]'
-                    : 'border-[#C81E3A]/80 shadow-lg'
+                    ? 'border-[#D4AF37] shadow-[0_0_20px_rgba(212,175,55,0.75)]'
+                    : 'border-[#C81E3A]/85 shadow-lg'
                 } ${piece.isRed ? 'text-[#C81E3A]' : 'text-[#141418]'}`
-              : 'bg-gradient-to-br from-[#2B151D] to-[#120D14] border-[#D4AF37]/35 text-[#D4AF37]/50'
+              : isNextToTap
+              ? 'bg-gradient-to-br from-[#4D1627] to-[#210D16] border-[#F3D57C] text-[#F3D57C] shadow-[0_0_18px_rgba(243,213,124,0.65)] scale-105 cursor-pointer animate-pulse'
+              : 'bg-gradient-to-br from-[#2B151D] to-[#120D14] border-[#D4AF37]/30 text-[#D4AF37]/50'
           }`}
         >
-          {revealed && piece ? piece.character : '棋'}
-        </div>
-        <span className="text-[10px] text-zinc-400">{label}</span>
+          {revealed && piece ? piece.character : isNextToTap ? '點' : '棋'}
+        </button>
+        <span
+          className={`text-[10px] font-medium ${
+            isNextToTap ? 'text-[#F3D57C] font-bold' : 'text-zinc-300'
+          }`}
+        >
+          {label}
+        </span>
       </div>
     );
   };
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/80 backdrop-blur-sm">
-      <div className="w-full max-w-[430px] max-h-[88vh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-[#121017] border border-[#D4AF37]/35 overflow-hidden shadow-2xl">
+      <div className="w-full max-w-[430px] max-h-[90vh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-[#121017] border border-[#D4AF37]/35 overflow-hidden shadow-2xl">
         {/* Header */}
-        <div className="flex items-center justify-between px-5 py-4 bg-[#19131C] border-b border-white/10">
+        <div className="flex items-center justify-between px-5 py-3.5 bg-[#19131C] border-b border-white/10 shrink-0">
           <div>
             <h3 className="font-serif-tc text-base font-black text-white">天心仙姑・象棋單卦快占</h3>
-            <p className="text-[11px] text-[#E8C96D]">看見因，走出局（自動歸檔至報告收藏庫）</p>
+            <p className="text-[11px] text-[#E8C96D]">看見因，走出局｜一卦一事直斷結論</p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-full text-zinc-400 hover:text-white hover:bg-white/10"
+            className="flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs text-zinc-200 hover:text-white bg-white/10"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" /> 關閉
           </button>
         </div>
 
+        {/* Scrollable Body */}
         <div className="flex-1 overflow-y-auto p-5 space-y-5">
           {phase === 'setup' && (
             <div className="space-y-4">
-              <div className="rounded-2xl bg-[#1A141E] border border-white/10 p-4 text-xs text-zinc-300 leading-relaxed space-y-1.5">
-                <p className="text-[#F3D57C] font-bold">✦ 一卦一事・心念共振</p>
+              <div className="rounded-2xl bg-[#1A141E] border border-white/12 p-4 text-xs text-zinc-200 leading-relaxed space-y-1.5">
+                <p className="text-[#F3D57C] font-bold">✦ 一卦一事・親手翻開五顆十字</p>
                 <p>
-                  適合針對單一具體問題（例如：「這三個月轉職到新公司好嗎？」「我和這個人接下來三個月互動走向？」）抽取五顆十字棋局，結果會自動存入「報告收藏庫」方便隨時回顧。
+                  請輸入一個具體問題（含時間點更準，例如：「我明年適合換工作嗎？」「這段關係未來三個月走向？」），按下洗牌後，由你親手依序點選五顆蓋牌翻開。
                 </p>
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs text-zinc-400">想占卜的具體問題（選填）</label>
+                <label className="text-xs text-zinc-200 font-medium">
+                  想占卜的具體問題
+                </label>
                 <input
                   type="text"
                   value={topic}
                   onChange={(e) => setTopic(e.target.value)}
-                  placeholder="例如：未來三個月這份新合作會順利嗎？"
-                  className="w-full px-4 py-3 rounded-xl bg-white/5 border border-white/15 text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-[#C81E3A]"
+                  placeholder="例如：我明年適合換工作嗎？"
+                  className="w-full px-4 py-3 rounded-xl bg-white/8 border border-white/20 text-sm text-white placeholder:text-zinc-400 focus:outline-none focus:border-[#C81E3A]"
                 />
+              </div>
+
+              <div className="rounded-xl bg-white/[0.04] border border-white/10 px-3.5 py-2.5 text-[11px] text-zinc-300 leading-relaxed">
+                🔒 保存說明：抽卦後由你自行決定是否點擊「收藏此卦」。若選擇收藏，問題文字與卦象結果會保存於收藏庫（登入 LINE 可雲端同步），隨時可取消或刪除。
               </div>
 
               <button
                 type="button"
-                onClick={handleDraw}
+                onClick={handleStartShuffle}
                 className="w-full py-3.5 rounded-xl bg-gradient-to-r from-[#C81E3A] to-[#9E142C] text-white font-black text-sm crimson-glow hover:brightness-110 transition flex items-center justify-center gap-2"
               >
-                <Sparkles className="w-4 h-4 text-[#F3D57C]" /> 誠心默念・開始抽五顆棋
+                <Sparkles className="w-4 h-4 text-[#F3D57C]" /> 誠心默念・洗牌並排出五顆蓋牌
               </button>
             </div>
           )}
 
-          {(phase === 'flipping' || phase === 'result') && (
-            <div className="space-y-5">
+          {phase === 'shuffling' && (
+            <div className="py-14 text-center space-y-4">
+              <div className="flex items-center justify-center gap-3">
+                {[0, 1, 2].map((i) => (
+                  <div
+                    key={i}
+                    className="w-14 h-14 rounded-full bg-gradient-to-br from-[#3D1522] to-[#150D14] border-2 border-[#D4AF37]/60 flex items-center justify-center font-serif-tc text-xl font-black text-[#F3D57C] animate-shuffle"
+                  >
+                    棋
+                  </div>
+                ))}
+              </div>
+              <p className="font-serif-tc text-sm font-bold text-[#F3D57C]">
+                正在洗牌中，請在心裡默念你的問題…
+              </p>
+            </div>
+          )}
+
+          {(phase === 'picking' || phase === 'result') && (
+            <div className="space-y-4">
               <div className="text-center space-y-1">
                 {topic.trim() && (
                   <p className="text-xs text-[#F3D57C] font-bold">【{topic.trim()}】</p>
                 )}
-                {saveStatus === 'cloud' && (
-                  <span className="inline-flex items-center gap-1 text-[10px] px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-emerald-300">
-                    <CheckCircle2 className="w-3 h-3" /> 已同步存入 LINE 個人雲端收藏庫
-                  </span>
-                )}
-                {saveStatus === 'local' && (
-                  <span className="inline-flex items-center gap-1 text-[10px] px-2.5 py-0.5 rounded-full bg-[#D4AF37]/15 border border-[#D4AF37]/35 text-[#F3D57C]">
-                    <CheckCircle2 className="w-3 h-3" /> 已暫存本機收藏庫（登入 LINE 可雲端保存）
+                {saveHint && (
+                  <span className="inline-flex items-center gap-1 text-[11px] px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-emerald-200 font-medium">
+                    <CheckCircle2 className="w-3.5 h-3.5" /> {saveHint}
                   </span>
                 )}
               </div>
 
               {/* Cross Layout: 上(3) / 左(1) 中(0) 右(2) / 下(4) */}
-              <div className="rounded-2xl bg-black/45 border border-[#D4AF37]/25 py-5 flex flex-col items-center gap-2.5">
+              <div className="rounded-2xl bg-black/45 border border-[#D4AF37]/30 py-5 flex flex-col items-center gap-2.5">
                 {renderTile(3, '上')}
                 <div className="flex items-center gap-5">
                   {renderTile(1, '左')}
@@ -232,34 +451,64 @@ export const QuickChessModal: React.FC<QuickChessModalProps> = ({
                 {renderTile(4, '下')}
               </div>
 
-              {phase === 'flipping' && (
-                <p className="text-center text-xs text-[#E8C96D] animate-pulse">
-                  依序翻牌中：中 → 左 → 右 → 上 → 下…
-                </p>
+              {phase === 'picking' && (
+                <div className="rounded-xl bg-[#24131D] border border-[#D4AF37]/40 p-3.5 text-center space-y-1">
+                  <p className="text-xs font-bold text-[#F3D57C]">
+                    請親手點選發光蓋牌（第 {revealedCount + 1} / 5 顆：{STEP_LABELS[revealedCount]}）
+                  </p>
+                  <p className="text-[11px] text-zinc-300">
+                    翻牌順序：中 → 左 → 右 → 上 → 下，五顆全開即刻解卦
+                  </p>
+                </div>
               )}
 
               {phase === 'result' && analysis && (
                 <div className="space-y-4">
-                  <div className="rounded-2xl bg-[#1E141C] border border-[#C81E3A]/40 p-4 flex items-center justify-between">
-                    <div>
-                      <p className="text-[11px] text-zinc-400">
-                        我方為{analysis.mySideIsRed ? '紅方' : '黑方'}（中央「{analysis.pieces[0].character}」）
-                      </p>
-                      <p className="text-base font-black text-white mt-0.5">
-                        收獲 <span className="text-[#F3D57C]">{analysis.gains}</span> 分{' '}
-                        {analysis.gains > analysis.losses
-                          ? '>'
-                          : analysis.gains < analysis.losses
-                          ? '<'
-                          : '='}{' '}
-                        付出 <span className="text-[#FF8CA6]">{analysis.losses}</span> 分
-                      </p>
+                  {/* Score + Color Legend + Calculation Rule */}
+                  <div className="rounded-2xl bg-[#1E141C] border border-[#C81E3A]/45 p-4 space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <p className="text-[11px] text-zinc-300">
+                          我方為
+                          <span
+                            className={`font-bold mx-1 ${
+                              analysis.mySideIsRed ? 'text-[#FF8CA6]' : 'text-white'
+                            }`}
+                          >
+                            {analysis.mySideIsRed ? '紅方' : '黑方'}
+                          </span>
+                          （以中央「{analysis.pieces[0].character}」為準）
+                        </p>
+                        <p className="text-base font-black text-white mt-0.5">
+                          收穫 <span className="text-[#F3D57C]">{analysis.gains}</span> 分{' '}
+                          {analysis.gains > analysis.losses
+                            ? '>'
+                            : analysis.gains < analysis.losses
+                            ? '<'
+                            : '='}{' '}
+                          付出 <span className="text-[#FF9BB0]">{analysis.losses}</span> 分
+                        </p>
+                      </div>
+                      {analysis.hasGoodFriendHalf && (
+                        <span className="text-[10px] px-2 py-1 rounded-lg bg-[#D4AF37]/20 text-[#F3D57C] font-bold shrink-0">
+                          好朋友減半
+                        </span>
+                      )}
                     </div>
-                    {analysis.hasGoodFriendHalf && (
-                      <span className="text-[10px] px-2 py-1 rounded-lg bg-[#D4AF37]/15 text-[#F3D57C]">
-                        好朋友減半
+
+                    {/* Color Legend */}
+                    <div className="flex flex-wrap items-center gap-2 text-[11px] pt-2 border-t border-white/10">
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#C81E3A]/20 text-[#FF9BB0] border border-[#C81E3A]/40">
+                        ● 紅棋：{analysis.mySideIsRed ? '我方（帥仕相俥傌炮兵）' : '外在／對方'}
                       </span>
-                    )}
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-white/10 text-zinc-200 border border-white/20">
+                        ● 黑棋：{analysis.mySideIsRed ? '外在／對方' : '我方（將士象車馬包卒）'}
+                      </span>
+                    </div>
+
+                    <p className="text-[11px] text-zinc-300 leading-relaxed">
+                      算法說明：我方棋子能吃掉敵方計「收穫」、被敵方吃掉計「付出」（大吃小、兵卒吃將帥）。收穫＞付出代表順勢有回報；付出＞收穫代表容易白忙或須先談清條件。
+                    </p>
                   </div>
 
                   {/* Clean Formation Name Badges ONLY */}
@@ -267,14 +516,14 @@ export const QuickChessModal: React.FC<QuickChessModalProps> = ({
                     <p className="text-xs font-bold text-[#F3D57C]">本卦格局</p>
                     <div className="flex flex-wrap gap-1.5">
                       {analysis.formations.length === 0 ? (
-                        <span className="text-xs px-3 py-1 rounded-full bg-white/5 border border-white/10 text-zinc-300">
+                        <span className="text-xs px-3 py-1 rounded-full bg-white/8 border border-white/15 text-zinc-200">
                           穩健平局
                         </span>
                       ) : (
                         Array.from(new Set(analysis.formations.map((f) => f.name))).map((fname) => (
                           <span
                             key={fname}
-                            className="text-xs px-3 py-1 rounded-full bg-[#C81E3A]/20 border border-[#C81E3A]/45 text-[#FFD0DB] font-bold"
+                            className="text-xs px-3 py-1 rounded-full bg-[#C81E3A]/25 border border-[#C81E3A]/50 text-[#FFD0DB] font-bold"
                           >
                             ✦ {fname}
                           </span>
@@ -283,118 +532,183 @@ export const QuickChessModal: React.FC<QuickChessModalProps> = ({
                     </div>
                   </div>
 
-                  {/* 3-Layer Deep Reading: 直斷現況 → 冰山下的問題 → 對症破解之法 */}
+                  {/* 3-Layer Deep Reading: Direct Verdict First → Iceberg → Remedies */}
                   {aiLoading ? (
                     <div className="rounded-2xl bg-[#1A141E] border border-[#D4AF37]/35 p-6 text-center space-y-2.5">
                       <Sparkles className="w-6 h-6 text-[#F3D57C] mx-auto animate-pulse" />
                       <p className="font-serif-tc text-sm font-bold text-[#F3D57C]">
-                        天心仙姑正在針對你的問題親批解卦…
+                        天心仙姑正在針對你的問題親批結論…
                       </p>
-                      <p className="text-[11px] text-zinc-400">
-                        正在結合五顆棋象與格局深挖冰山下的真正卡點
+                      <p className="text-[11px] text-zinc-300">
+                        正在結合五顆棋象與格局給出明確結論、時機與破解之法
                       </p>
                     </div>
                   ) : (
-                    (() => {
-                      const reading = aiReading || weaveQuickChessReading(topic, analysis);
-                      return (
-                        <div className="space-y-3">
-                          {/* Layer 1: 針對問題直斷現況 */}
-                          <div className="rounded-2xl bg-[#1A141E] border border-[#D4AF37]/30 p-4 space-y-2">
-                            <div className="flex items-center justify-between gap-2">
-                              <p className="text-xs font-bold text-[#F3D57C]">
-                                ✦ 天心仙姑直斷現況
-                              </p>
-                              {aiPowered && (
-                                <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#D4AF37]/15 border border-[#D4AF37]/40 text-[#F3D57C] font-bold">
-                                  AI 親批
-                                </span>
-                              )}
-                            </div>
-                            <p className="text-[11px] font-bold text-[#FF9BB0]">
-                              {reading.situationHeadline}
-                            </p>
-                            <div className="space-y-2">
-                              {reading.situationParagraphs.map((para, idx) => (
-                                <p
-                                  key={idx}
-                                  className="text-xs text-zinc-200 leading-[1.8]"
-                                >
-                                  {para}
-                                </p>
-                              ))}
-                            </div>
-                          </div>
-
-                          {/* Layer 2: 冰山下的真正問題 */}
-                          <div className="rounded-2xl bg-gradient-to-b from-[#16192B] to-[#11121D] border border-sky-400/30 p-4 space-y-2">
-                            <p className="text-xs font-bold text-sky-300">
-                              🧊 {reading.icebergTitle}
-                            </p>
-                            <div className="space-y-2">
-                              {reading.icebergParagraphs.map((para, idx) => (
-                                <p
-                                  key={idx}
-                                  className="text-xs text-zinc-200 leading-[1.8]"
-                                >
-                                  {para}
-                                </p>
-                              ))}
-                            </div>
-                          </div>
-
-                          {/* Layer 3: 針對冰山下的破解之法 */}
-                          <div className="rounded-2xl bg-gradient-to-b from-[#2A1019] to-[#160F15] border border-[#C81E3A]/45 p-4 space-y-2.5">
+                    activeReading && (
+                      <div className="space-y-3">
+                        {/* Layer 1: Direct Conclusion + Situation */}
+                        <div className="rounded-2xl bg-[#1A141E] border border-[#D4AF37]/35 p-4 space-y-2.5">
+                          <div className="flex items-center justify-between gap-2">
                             <p className="text-xs font-bold text-[#F3D57C]">
-                              🗡️ 天心破解之法（對準冰山根源拆局）
+                              ✦ 天心仙姑直斷結論與現況
                             </p>
-                            <div className="space-y-2.5">
-                              {reading.remedySteps.map((st, idx) => (
-                                <div
-                                  key={idx}
-                                  className="rounded-xl bg-black/35 border border-white/10 p-3 space-y-1"
-                                >
-                                  <p className="text-[11px] font-bold text-[#FF9BB0]">
-                                    {st.stepLabel}
-                                  </p>
-                                  <p className="text-xs text-zinc-200 leading-[1.75]">
-                                    {st.text}
-                                  </p>
-                                </div>
-                              ))}
-                            </div>
+                            {aiPowered && (
+                              <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#D4AF37]/20 border border-[#D4AF37]/45 text-[#F3D57C] font-bold">
+                                AI 親批
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-xs font-black text-[#FF9BB0] leading-snug">
+                            {activeReading.situationHeadline}
+                          </p>
+                          <div className="space-y-2">
+                            {activeReading.situationParagraphs.map((para, idx) => (
+                              <p
+                                key={idx}
+                                className={`text-xs leading-[1.8] ${
+                                  idx === 0
+                                    ? 'text-white font-medium bg-black/30 rounded-xl p-3 border border-[#D4AF37]/25'
+                                    : 'text-zinc-200'
+                                }`}
+                              >
+                                {para}
+                              </p>
+                            ))}
                           </div>
                         </div>
-                      );
-                    })()
-                  )}
 
-                  <div className="space-y-2 pt-1">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setPhase('setup');
-                        setTopic('');
-                        setSaveStatus('none');
-                      }}
-                      className="w-full py-3 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition"
-                    >
-                      <RotateCcw className="w-3.5 h-3.5" /> 再抽一卦
-                    </button>
-                    <a
-                      href="https://lin.ee/Y32sNpjt"
-                      target="_blank"
-                      rel="noreferrer"
-                      className="w-full py-3 rounded-xl bg-[#06C755]/20 border border-[#06C755]/50 text-[#7CF0A6] text-xs font-bold flex items-center justify-center gap-1.5 hover:bg-[#06C755]/30 transition"
-                    >
-                      想深入了解卦象？加入天心仙姑 LINE 官方帳號 <ExternalLink className="w-3.5 h-3.5" />
-                    </a>
-                  </div>
+                        {/* Layer 2: Iceberg */}
+                        <div className="rounded-2xl bg-gradient-to-b from-[#16192B] to-[#11121D] border border-sky-400/35 p-4 space-y-2">
+                          <p className="text-xs font-bold text-sky-300">
+                            🧊 {activeReading.icebergTitle}
+                          </p>
+                          <div className="space-y-2">
+                            {activeReading.icebergParagraphs.map((para, idx) => (
+                              <p key={idx} className="text-xs text-zinc-100 leading-[1.8]">
+                                {para}
+                              </p>
+                            ))}
+                          </div>
+                        </div>
+
+                        {/* Layer 3: Remedies */}
+                        <div className="rounded-2xl bg-gradient-to-b from-[#2A1019] to-[#160F15] border border-[#C81E3A]/45 p-4 space-y-2.5">
+                          <p className="text-xs font-bold text-[#F3D57C]">
+                            🗡️ 天心破解之法（對準冰山根源拆局）
+                          </p>
+                          <div className="space-y-2.5">
+                            {activeReading.remedySteps.map((st, idx) => (
+                              <div
+                                key={idx}
+                                className="rounded-xl bg-black/35 border border-white/12 p-3 space-y-1"
+                              >
+                                <p className="text-[11px] font-bold text-[#FF9BB0]">
+                                  {st.stepLabel}
+                                </p>
+                                <p className="text-xs text-zinc-100 leading-[1.75]">{st.text}</p>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+
+                        <a
+                          href="https://lin.ee/Y32sNpjt"
+                          target="_blank"
+                          rel="noreferrer"
+                          className="w-full py-3 rounded-xl bg-[#06C755]/20 border border-[#06C755]/50 text-[#7CF0A6] text-xs font-bold flex items-center justify-center gap-1.5 hover:bg-[#06C755]/30 transition"
+                        >
+                          想深入了解卦象？加入天心仙姑 LINE 官方帳號{' '}
+                          <ExternalLink className="w-3.5 h-3.5" />
+                        </a>
+                      </div>
+                    )
+                  )}
                 </div>
               )}
             </div>
           )}
         </div>
+
+        {/* Fixed Bottom Action Bar (Always visible in Result phase without scrolling!) */}
+        {phase === 'result' && analysis && (
+          <div className="shrink-0 px-4 py-3 bg-[#19131C] border-t border-white/12 space-y-2">
+            {confirmRedraw ? (
+              <div className="flex items-center justify-between gap-2 bg-black/45 border border-[#C81E3A]/50 rounded-xl px-3 py-2">
+                <span className="text-xs text-zinc-100 font-medium">
+                  確定清空目前卦象、重新抽一卦？
+                </span>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setConfirmRedraw(false)}
+                    className="px-2.5 py-1.5 rounded-lg bg-white/10 text-zinc-200 text-xs font-medium"
+                  >
+                    取消
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setConfirmRedraw(false);
+                      setPhase('setup');
+                      setTopic('');
+                      setIsBookmarked(false);
+                      setSaveHint(null);
+                    }}
+                    className="px-2.5 py-1.5 rounded-lg bg-[#C81E3A] text-white text-xs font-bold"
+                  >
+                    確定重抽
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="grid grid-cols-4 gap-1.5">
+                <button
+                  type="button"
+                  onClick={handleToggleBookmark}
+                  className={`py-2.5 px-1.5 rounded-xl text-[11px] font-bold flex items-center justify-center gap-1 border transition ${
+                    isBookmarked
+                      ? 'bg-[#D4AF37]/20 border-[#D4AF37]/60 text-[#F3D57C]'
+                      : 'bg-white/8 border-white/15 text-white hover:border-[#D4AF37]/50'
+                  }`}
+                >
+                  {isBookmarked ? (
+                    <>
+                      <BookmarkCheck className="w-3.5 h-3.5 shrink-0" /> 已收藏
+                    </>
+                  ) : (
+                    <>
+                      <Bookmark className="w-3.5 h-3.5 shrink-0" /> 收藏
+                    </>
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleCopyShare}
+                  className="py-2.5 px-1.5 rounded-xl bg-white/8 border border-white/15 text-white text-[11px] font-bold flex items-center justify-center gap-1 hover:bg-white/15 transition"
+                >
+                  <Share2 className="w-3.5 h-3.5 shrink-0" /> 複製連結
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleDownloadResultImage}
+                  className="py-2.5 px-1.5 rounded-xl bg-white/8 border border-white/15 text-white text-[11px] font-bold flex items-center justify-center gap-1 hover:bg-white/15 transition"
+                >
+                  <Download className="w-3.5 h-3.5 shrink-0" /> 結果圖
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setConfirmRedraw(true)}
+                  className="py-2.5 px-1.5 rounded-xl bg-[#C81E3A]/25 border border-[#C81E3A]/50 text-[#FFB4C4] text-[11px] font-bold flex items-center justify-center gap-1 hover:bg-[#C81E3A]/40 transition"
+                >
+                  <RotateCcw className="w-3.5 h-3.5 shrink-0" /> 重抽
+                </button>
+              </div>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );

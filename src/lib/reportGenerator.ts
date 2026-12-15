@@ -189,47 +189,128 @@ const SPOUSE_PALACE_PROFILES: Record<
 
 const WUXING_PRESCRIPTION: Record<
   Wuxing,
-  { direction: string; color: string; env: string; item: string; avoid: string }
+  {
+    direction: string;
+    color: string;
+    env: string;
+    item: string;
+    avoidDirection: string;
+    avoidColor: string;
+    avoidEnv: string;
+    avoidHabit: string;
+  }
 > = {
   木: {
     direction: '東方、東南方（靠窗採光或有綠意處）',
     color: '墨綠、翠青、橄欖綠、原木色',
-    env: '多親近公園森林、木質調咖啡廳、早晨散步',
-    item: '木質手串、綠幽靈/東陵玉、桌上小盆栽、書本筆記',
-    avoid: '長期悶在陰暗密閉空間、過度壓抑委屈不表達',
+    env: '親近公園森林、木質調咖啡廳、早晨散步',
+    item: '木質手串、綠幽靈／東陵玉、桌上小盆栽、書本筆記',
+    avoidDirection: '長期背對東方或久待陰暗無採光角落',
+    avoidColor: '整身過多深沉墨綠配雜亂色塊造成視覺壓迫',
+    avoidEnv: '長期悶在潮濕不通風、堆滿舊雜物的空間',
+    avoidHabit: '過度壓抑委屈不表達、把所有情緒悶在心裡',
   },
   火: {
     direction: '南方（明亮、陽光充足、高樓層）',
     color: '硃砂紅、酒紅、暖橘、暗紫、香檳金',
-    env: '多曬太陽、保持室內暖光、參與熱鬧有能量的社交與舞台',
-    item: '紅繩/硃砂飾品、香氛蠟燭、暖色桌燈、亮眼配件',
-    avoid: '長期熬夜晝夜顛倒、把自己關在冰冷孤立的情緒裡',
+    env: '白天適度曬太陽、保持室內暖光、參與有正向能量的交流',
+    item: '紅繩／硃砂飾品、香氛蠟燭、暖色桌燈、亮眼配件',
+    avoidDirection: '長期處於悶熱西曬或強光刺眼的煩躁位置',
+    avoidColor: '大面積高飽和螢光紅／橘引發急躁衝動',
+    avoidEnv: '長期熬夜、在吵雜高壓且情緒對立的場合久留',
+    avoidHabit: '在情緒上頭、睡眠不足時倉促做重大決定',
   },
   土: {
     direction: '中央、西南方、東北方（穩固安靜的空間）',
     color: '琥珀黃、大地棕、米杏、焦糖色、陶土色',
     env: '定期整理房間斷捨離、親近山林步道、建立規律作息',
-    item: '黃水晶/琥珀、陶瓷茶具、厚實筆記本、質感皮件',
-    avoid: '同時開太多戰線分心、生活作息混亂無根感',
+    item: '黃水晶／琥珀、陶瓷茶具、厚實筆記本、質感皮件',
+    avoidDirection: '長期處於動線混亂、堆滿雜物的中央走道或地下室',
+    avoidColor: '全身暗沉土灰或過度沉重色系讓節奏變遲滯',
+    avoidEnv: '環境一成不變、長期封閉社交而失去外界資訊',
+    avoidHabit: '同時開太多戰線分心，或因固執己見拒絕調整計畫',
   },
   金: {
     direction: '西方、西北方（極簡俐落、通風乾爽處）',
     color: '玄白、鉑金、銀灰、香檳金、俐落黑白配',
-    env: '保持桌面極簡乾淨、定期做重訓或結構化規劃、親近高階專業圈',
-    item: '金屬腕錶、白水晶/銀飾、俐落金屬鋼筆、極簡質感包',
-    avoid: '拖泥帶水不設界線、陷入情緒化內耗與無效人情',
+    env: '保持桌面極簡乾淨、定期做重訓或結構化規劃、親近專業圈',
+    item: '金屬腕錶、白水晶／銀飾、俐落金屬鋼筆、極簡質感包',
+    avoidDirection: '長期坐在冷氣直吹、尖角對沖或冰冷空曠的位置',
+    avoidColor: '整身冰冷純白／死灰且毫無暖色點綴，顯得過於疏離',
+    avoidEnv: '過度內捲、只講輸贏與批判的高壓競爭環境',
+    avoidHabit: '拖泥帶水不設界線，或語氣過硬傷到原本挺你的盟友',
   },
   水: {
-    direction: '北方（靠水、流暢開闊、有夜景或流動感處）',
+    direction: '北方（靠水、流暢開闊、通風良好處）',
     color: '玄黑、午夜藍、深海靛、煙燻灰',
-    env: '多去海邊/河岸散心、泡澡排壓、保持跨界學習與旅行流動',
-    item: '黑曜石/海藍寶、保溫隨行杯、深藍絲巾或低調黑金飾品',
-    avoid: '死守舊規則不知變通、在焦躁高壓下衝動做決定',
+    env: '適度親近水岸散心、泡澡舒壓、保持跨界學習與流動感',
+    item: '黑曜石／海藍寶、保溫隨行杯、深藍絲巾或低調黑金飾品',
+    avoidDirection: '長期久待陰冷潮濕的北方角落或背水無靠之處',
+    avoidColor: '大面積全黑、暗藍配陰沉色調，容易放大情緒低潮',
+    avoidEnv: '長期日夜顛倒、獨自困在潮濕陰暗環境裡反覆胡思亂想',
+    avoidHabit: '思慮過度卻遲遲不落地行動，或被不安情緒帶著跑',
+  },
+};
+
+const DAYUN_SHISHEN_WEALTH: Record<string, { fav: string; unfav: string; neutral: string }> = {
+  比肩: {
+    fav: '「比肩」助身扛大局，適合靠個人招牌、獨立接案或帶隊衝業績，實力直接換回現金流。',
+    unfav: '「比肩」分財考驗期，合夥與借貸最易生爭議；守住個人核心技能、帳目白紙黑字最穩。',
+    neutral: '「比肩」穩紮穩打期，適合拉高專業壁壘與口碑，為下一階段談判累積籌碼。',
+  },
+  劫財: {
+    fav: '「劫財」引動跨界人脈與大波段機會，適合資源整合與市場拓荒，但獲利後記得先鎖住本金。',
+    unfav: '「劫財」易有人情破財、跟風投資或衝動花費；務必設好停損線與強迫儲蓄帳戶。',
+    neutral: '「劫財」變動轉換期，人脈進出快，篩選能互利共贏的夥伴比盲目擴張更重要。',
+  },
+  食神: {
+    fav: '「食神生財」黃金期！把作品、專業內容、審美或好口碑產品化，能打造穩定的長尾收入。',
+    unfav: '「食神」過鬆易拖延或因過度追求舒適錯過窗口，需替自己設明確業績與產出期限。',
+    neutral: '「食神」累積作品期，正財平穩，適合慢慢打磨副業與個人品牌資產。',
+  },
+  傷官: {
+    fav: '「傷官」創意與突破力全開！適合跳脫舊框架、做高客單專業顧問、轉型或自創事業。',
+    unfav: '「傷官」易因直言得罪主管或衝動裸辭；先備妥新舞台再換跑道，把鋒芒用在作品上。',
+    neutral: '「傷官」技能升級期，適合學習新工具與跨領域能力，拉開與同齡人的差異化。',
+  },
+  正財: {
+    fav: '「正財」到位！本業升遷、調薪與穩定投資複利同步放大，是累積實體資產的好窗口。',
+    unfav: '「正財」偏緊期，賺的是辛苦錢，切忌高槓桿投機，守好緊急預備金與穩定現金流。',
+    neutral: '「正財」踏實進帳期，收入可預期，適合做長期資產配置與財務健檢。',
+  },
+  偏財: {
+    fav: '「偏財」開庫！獎金、分紅、商業合作與跨界副業機會大增，敢談籌碼就能讓收入跳階。',
+    unfav: '「偏財」波動大，提防高報酬話術與過度擴張，資金控管比追高更關鍵。',
+    neutral: '「偏財」試水溫期，可撥小額預算測試新商機，有正回饋再逐步加碼。',
+  },
+  正官: {
+    fav: '「正官」名利雙收！適合考取權威資格、進大平台、升任管理職，信譽會直接轉成高薪。',
+    unfav: '「正官」壓力偏重，易扛過多責任卻回報延遲；先談清權責與績效標準再接重擔。',
+    neutral: '「正官」建立秩序期，規律累積資歷與信用，中後期自然迎來位置升級。',
+  },
+  七殺: {
+    fav: '「七殺」轉化為破局魄力！敢接高難度專案或開疆闢土，能拿到遠超同儕的權力與分紅。',
+    unfav: '「七殺」高壓考驗期，職場競爭激烈且易過勞；先穩住健康與退路，不打沒勝算的硬仗。',
+    neutral: '「七殺」磨練實戰期，壓力雖在但成長極快，適合把危機處理練成你的核心籌碼。',
+  },
+  正印: {
+    fav: '「正印」貴人護航！長輩、前輩或平台資源主動補位，適合靠知識、證照與顧問變現。',
+    unfav: '「正印」過重易想太多而猶豫不決，錯失市場節奏；減少空想、先做小步驗證。',
+    neutral: '「正印」沉澱進修期，適合充電、拿關鍵證照與重整長期職涯藍圖。',
+  },
+  偏印: {
+    fav: '「偏印」洞察力變現！冷門專業、策略分析、研究設計與高階顧問能幫你賺到超額利潤。',
+    unfav: '「偏印」易陷入孤軍奮戰或過度懷疑，記得多跟業界實務派交流、避免閉門造車。',
+    neutral: '「偏印」深度打磨期，適合專注研究高門檻技能，打造難以被取代的專業護城河。',
   },
 };
 
 function formatBulletList(items: string[]): string {
-  return items.map((line, i) => `${i + 1}. ${line}`).join('\n');
+  return items
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((line, i) => `${i + 1}. ${line}`)
+    .join('\n');
 }
 
 export function generateTianxinReport(
@@ -238,6 +319,7 @@ export function generateTianxinReport(
   chessLifeChart: ChessLifeChart
 ): GeneratedReport {
   const name = input.name.trim() || '善信';
+  const isDemo = input.id === 'order_tianxin_demo_001';
   const dm = chart.dayMaster;
   const dmWx = chart.dayMasterWuxing;
   const dmProfile = DAY_MASTER_PROFILES[dm] || DAY_MASTER_PROFILES['丙'];
@@ -247,6 +329,7 @@ export function generateTianxinReport(
   const fav1 = chart.favorableElements[0] || '火';
   const fav2 = chart.favorableElements[1] || '木';
   const unfav1 = chart.unfavorableElements[0] || '水';
+  const favLabel = `喜用神「${fav1}、${fav2}」`;
   const favRx = WUXING_PRESCRIPTION[fav1];
   const unfavRx = WUXING_PRESCRIPTION[unfav1];
 
@@ -262,45 +345,69 @@ export function generateTianxinReport(
 
   const s2 = chessLifeChart.stages[2]; // 情感格
 
-  // Build real DaYun wealth table rows
+  // Build real DaYun wealth table rows — every row tailored to its Ten God (never repeating the same template!)
   const activeIdx = Math.max(
     0,
     chart.daYun.findIndex((d) => chart.currentAge <= d.endAge)
   );
   const selectedDaYuns = chart.daYun.slice(Math.max(0, activeIdx - 1), Math.max(0, activeIdx - 1) + 4);
-  const wealthRows = selectedDaYuns.map((dy) => {
+  const wealthRows = selectedDaYuns.map((dy, rowIdx) => {
     const isFav = chart.favorableElements.includes(dy.ganWuxing) || chart.favorableElements.includes(dy.zhiWuxing);
     const isUnfav = chart.unfavorableElements.includes(dy.ganWuxing) && chart.unfavorableElements.includes(dy.zhiWuxing);
     const tag =
       chart.currentAge >= dy.startAge && chart.currentAge <= dy.endAge ? '（當前大運）' : '';
-    let desc = '';
-    if (isFav) {
-      desc = `用神到位！「${dy.shishen}」引動財庫，適合放大事業規模、談薪升遷或抓住副業紅利，財富明顯跳階。`;
-    } else if (isUnfav) {
-      desc = `「${dy.shishen}」考驗期，易有人情破財或誤判風險。守住現金流、深耕核心專業，反而是下一波大賺的蓄力期。`;
-    } else {
-      desc = `「${dy.shishen}」平穩轉換期，正財穩定進帳，適合佈局新技能、累積人脈與調整資產配置。`;
-    }
+    const ssCopy = DAYUN_SHISHEN_WEALTH[dy.shishen] || DAYUN_SHISHEN_WEALTH['正財'];
+    const baseDesc = isFav
+      ? `喜用神到位！${ssCopy.fav}`
+      : isUnfav
+      ? `忌神壓力期：${ssCopy.unfav}`
+      : `平穩轉換期：${ssCopy.neutral}`;
+    const elementNote = `（大運五行：${dy.ganWuxing}${dy.zhiWuxing}，第 ${rowIdx + 1} 段檢視）`;
     return [
-      `${dy.startAge}–${dy.endAge}歲\n(${dy.startYear}–${dy.endYear})`,
-      `${dy.ganZhi}大運\n${dy.shishen}${tag}`,
-      desc,
+      `${dy.startAge}–${dy.endAge} 歲（虛歲）\n${dy.startYear}–${dy.endYear} 年`,
+      `${dy.ganZhi}大運 · ${dy.shishen}${tag}`,
+      `${baseDesc}${elementNote}`,
     ];
   });
 
-  // 80-year full life script table combining all 8 Chess Stages + Bazi DaYun
+  // 80-year full life script table combining all 8 Chess Stages + exact overlapping Bazi DaYun ages/years
+  const stageBounds: Array<[number, number] | null> = [
+    null,
+    [11, 20],
+    [21, 30],
+    [31, 40],
+    [41, 50],
+    [51, 60],
+    [61, 70],
+    [71, 80],
+  ];
   const life80Rows = chessLifeChart.stages.map((st, idx) => {
-    const midAges = [chart.currentAge, 15, 25, 35, 45, 55, 65, 75];
-    const matchedDy =
-      idx === 0
-        ? chart.currentDaYun || chart.daYun[0]
-        : chart.daYun.find((d) => midAges[idx] >= d.startAge && midAges[idx] <= d.endAge) ||
-          chart.daYun[Math.min(idx - 1, chart.daYun.length - 1)];
+    const bounds = stageBounds[idx];
+    let dyText = '流轉期';
+    if (!bounds) {
+      const cur = chart.currentDaYun || chart.daYun[0];
+      dyText = cur
+        ? `現走 ${cur.ganZhi}大運（${cur.shishen}）\n${cur.startAge}–${cur.endAge} 歲 · ${cur.startYear}–${cur.endYear}`
+        : '全盤底色';
+    } else {
+      const [sStart, sEnd] = bounds;
+      const overlapping = chart.daYun.filter((d) => d.endAge >= sStart && d.startAge <= sEnd);
+      if (overlapping.length > 0) {
+        dyText = overlapping
+          .map((d) => `${d.ganZhi}（${d.shishen}｜${d.startAge}–${d.endAge}歲・${d.startYear}–${d.endYear}）`)
+          .join('\n');
+      } else {
+        const fallbackDy = chart.daYun[Math.min(idx - 1, chart.daYun.length - 1)];
+        dyText = fallbackDy
+          ? `${fallbackDy.ganZhi}（${fallbackDy.shishen}｜${fallbackDy.startAge}–${fallbackDy.endAge}歲・${fallbackDy.startYear}–${fallbackDy.endYear}）`
+          : '流轉期';
+      }
+    }
     const forms = Array.from(new Set(st.analysis.formations.map((f) => f.name))).join('、') || '穩健平局';
     return [
-      `${st.shortLabel}\n(${st.ageRange})`,
-      matchedDy ? `${matchedDy.ganZhi}大運\n(${matchedDy.shishen})` : '流轉期',
-      `中央「${st.analysis.pieces[0].character}」\n收獲 ${st.analysis.gains} / 付出 ${st.analysis.losses}\n${forms}`,
+      `${st.shortLabel}（${st.ageRange}）`,
+      dyText,
+      `中央「${st.analysis.pieces[0].character}」｜收穫 ${st.analysis.gains} / 付出 ${st.analysis.losses}\n格局：${forms}`,
     ];
   });
 
@@ -318,11 +425,15 @@ export function generateTianxinReport(
           type: 'callout',
           label: '⚠️ 特別揭露｜感情關卡與人生大劫破解法',
           tone: 'crimson',
-          text: `依你勾選願意面對完整真相，仙姑把最該防的兩道關卡直接講明：\n\n1. 感情與婚姻防線：${
+          text: `${
+            isDemo
+              ? '以下示範完整命書中「關卡與化解」的呈現方式，把最該留意預防的兩道關卡直接講明：'
+              : '依你選擇願意面對完整真相，仙姑把最該防的兩道關卡直接講明：'
+          }\n\n1. 感情與婚姻防線：${
             s2.analysis.formations.some((f) => f.name.includes('分離') || f.name.includes('破壞') || f.name.includes('偏桃花'))
-              ? `你情感格落出「${w2.formationTags.join('、')}」，疊加八字忌神「${unfav1}」流年時，極容易因為誤解、冷戰或外來干擾讓關係瞬間結冰。破解法：絕對不冷戰隔夜、重大財務各自透明、吵架不把第三人（親友／閨蜜）拉進來當裁判。`
-              : `你情感格沒有致命破局，真正的危機是你「把委屈憋到極限突然斷聯」。破解法：不開心 24 小時內用平靜語氣講出口，別等心死了才攤牌。`
-          }\n\n2. 身心與健康警訊：32 顆全盤總付出達 ${chessLifeChart.totalLosses} 分，逢忌神「${unfav1}」過旺的年份特別要注意過勞、睡眠與情緒急躁引發的意外。破解法：每年固定健檢、保留規律排汗運動，並照第四章用神「${fav1}」調頻，就能大事化小、化險為夷。`,
+              ? `情感格落出「${w2.formationTags.join('、')}」，疊加八字忌神「${unfav1}」流年時，極容易因為誤解、冷戰或外來干擾讓關係瞬間結冰。破解法：絕對不冷戰隔夜、重大財務各自透明、吵架不把第三人（親友／閨蜜）拉進來當裁判。`
+              : `情感格沒有致命破局，真正的危機是「把委屈憋到極限突然斷聯」。破解法：不開心 24 小時內用平靜語氣講出口，別等心死了才攤牌。`
+          }\n\n2. 身心與健康警訊：32 顆全盤總付出達 ${chessLifeChart.totalLosses} 分，逢忌神「${unfav1}」過旺的年份特別要注意過勞、睡眠與情緒急躁引發的意外。破解法：每年固定健檢、保留規律排汗運動，並照第四章${favLabel}調頻，就能大事化小、穩健度過。`,
         },
       ]
     : [
@@ -342,13 +453,13 @@ export function generateTianxinReport(
       title: '雙盤掀底：你演得越體面，心裡就越孤獨',
       hook: `「${name}，坐好。別拿你在外人面前那套懂事體面敷衍我——八字照出你的骨，32 顆象棋照出你的局，今天我一句不留情，全攤開給你看。」`,
       previewBullets: [
-        { tag: '[雙盤總覽 ☯️]', text: `${dm}${dmWx}日主（${chart.strength}）× 32 顆八格終生命盤全開` },
-        { tag: '[真實處境 🎭]', text: `總格中央「${w0.centerSummary}」× 學習格「${w1.centerSummary}」揭露你反覆內耗的根源` },
-        { tag: '[注意與破解 🗡️]', text: '點破你最容易吃暗虧的性格盲點，與天心親授破解之法' },
+        { tag: '雙盤總覽 ☯️', text: `${dm}${dmWx}日主（${chart.strength}）× 32 顆八格終生命盤全開` },
+        { tag: '真實處境 🎭', text: `總格中央「${w0.centerSummary}」× 學習格「${w1.centerSummary}」揭露你反覆內耗的根源` },
+        { tag: '注意與破解 🗡️', text: '點破你最容易吃暗虧的性格盲點，與天心親授破解之法' },
       ],
       summaryCard: {
         headline: `${dm}${dmWx}（${chart.strength}）× 總格中央「${w0.centerSummary}」`,
-        takeaway: `你是「${dmProfile.archetype}」，別再替別人的情緒買單；守住界線並順著用神「${fav1}」行動，局就會開始替你轉。`,
+        takeaway: `你是「${dmProfile.archetype}」，別再替別人的情緒買單；守住界線並順著${favLabel}行動，局就會開始替你轉。`,
       },
       sections: [
         {
@@ -369,9 +480,11 @@ export function generateTianxinReport(
               ? [
                   {
                     type: 'callout' as const,
-                    label: '✦ 仙姑收下你的心事',
+                    label: isDemo ? '✦ 範例提問切入點' : '✦ 仙姑收下你的心事',
                     tone: 'crimson' as const,
-                    text: `你進壇前寫下的那句話（「${input.worryNote.trim()}」），跟你的總格棋面幾乎完全吻合——你現在卡住的點，不是你不夠努力，而是你一直在用「消耗自己」的方式打這副牌。往下看，仙姑一步步幫你拆局。`,
+                    text: isDemo
+                      ? `本範例以「${input.worryNote.trim()}」為切入點——對照總格棋面，卡住的往往不是不夠努力，而是用「消耗自己」的方式打牌。完整命書會依你的真實提問逐章拆局。`
+                      : `你進壇前寫下的那句話（「${input.worryNote.trim()}」），跟你的總格棋面幾乎完全吻合——你現在卡住的點，不是你不夠努力，而是你一直在用「消耗自己」的方式打這副牌。往下看，仙姑一步步幫你拆局。`,
                   },
                 ]
               : []),
@@ -433,13 +546,13 @@ export function generateTianxinReport(
       title: '財富與事業戰場：為什麼你拚命扛，錢卻總在最後溜走？',
       hook: `「談錢不俗氣，白忙才委屈。八字看你天生財庫多大，象棋『事業格』直接照出你在職場與財運上，到底是自己贏局，還是替別人做嫁衣。」`,
       previewBullets: [
-        { tag: '[事業格直擊 ♟️]', text: `事業格中央「${w3.centerSummary}」× ${w3.balanceSummary}` },
-        { tag: '[大運財運表 📈]', text: '真實十年大運轉折時間軸——何時該梭哈、何時該鎖財' },
-        { tag: '[漏財與破解 💰]', text: '職場小人、破財死穴與讓收入翻階的天心破局法' },
+        { tag: '事業格直擊 ♟️', text: `事業格中央「${w3.centerSummary}」× ${w3.balanceSummary}` },
+        { tag: '大運財運表 📈', text: '真實十年大運轉折時間軸——何時該放大佈局、何時該鎖財' },
+        { tag: '漏財與破解 💰', text: '職場小人、破財死穴與讓收入翻階的天心破局法' },
       ],
       summaryCard: {
-        headline: `喜「${fav1}、${fav2}」生財｜事業格 ${w3.balanceSummary}`,
-        takeaway: `${tgProfile.wealthAngle}`,
+        headline: `${favLabel}生財｜事業格 ${w3.balanceSummary}`,
+        takeaway: `順著${favLabel}放大核心籌碼，避開忌神「${unfav1}」流年的人情破財，財務節奏就能站穩。`,
       },
       sections: [
         {
@@ -520,9 +633,9 @@ export function generateTianxinReport(
       title: '感情婚姻與正緣劇本：你愛上的到底是人，還是執念？',
       hook: `「嘴巴說想單身或寧缺勿濫，我聽過太多遍了。八字夫妻宮畫出你靈魂深處渴望的那個人，象棋『情感格』直接照出你們相愛相殺的真實劇情。」`,
       previewBullets: [
-        { tag: '[正緣檔案 📮]', text: `八字夫妻宮「${chart.pillars.day.zhi}」揭露另一半的外貌、職業與相遇畫面` },
-        { tag: '[情感格實境 ♟️]', text: `情感格中央「${w2.centerSummary}」× ${w2.balanceSummary}` },
-        { tag: '[斬雷與破解 💘]', text: '拆解你的戀愛鬼打牆模式，給你最狠也最護短的破解心法' },
+        { tag: '正緣檔案 📮', text: `八字夫妻宮「${chart.pillars.day.zhi}」揭露另一半的外貌、職業與相遇畫面` },
+        { tag: '情感格實境 ♟️', text: `情感格中央「${w2.centerSummary}」× ${w2.balanceSummary}` },
+        { tag: '斬雷與破解 💘', text: '拆解你的戀愛鬼打牆模式，給你最直接也最護短的破解心法' },
       ],
       summaryCard: {
         headline: `夫妻宮「${chart.pillars.day.zhi}」× 情感格「${w2.centerSummary}」`,
@@ -609,12 +722,12 @@ export function generateTianxinReport(
       title: '41–80 歲後半生大局：熬過卡關後，真正屬於你的翻身劇本',
       hook: `「把視野拉到 80 歲，你就會明白——現在讓你睡不著的那道關卡，不過是整場大戲裡逼你升級的轉場。來看看你的後半生怎麼越走越穩。」`,
       previewBullets: [
-        { tag: '[80 歲全景表 ⏳]', text: '八字十年大運 × 32 顆八格 1–80 歲生命劇本一次攤開' },
-        { tag: '[41–80 歲實戰 🌿]', text: '中年轉折、熟成收割、晚年福祿與健康警訊逐段拆解' },
-        { tag: '[用神處方 💊]', text: `天心仙姑親開：用神「${fav1}」日常改運指南 × 忌神「${unfav1}」避雷表` },
+        { tag: '80 歲全景表 ⏳', text: '八字十年大運 × 32 顆八格 1–80 歲生命劇本一次攤開' },
+        { tag: '41–80 歲實戰 🌿', text: '中年轉折、熟成收割、晚年福祿與健康警訊逐段拆解' },
+        { tag: '用神處方 💊', text: `天心仙姑親開：${favLabel}日常調頻指南 × 忌神「${unfav1}」避雷表` },
       ],
       summaryCard: {
-        headline: `用神「${fav1}、${fav2}」｜忌神「${unfav1}」`,
+        headline: `${favLabel}｜忌神「${unfav1}」`,
         takeaway: `往「${favRx.direction.slice(0, 6)}」與「${favRx.color.slice(0, 8)}」調頻，順著黃金大運把後半生走成最自在的大局。`,
       },
       sections: [
@@ -628,14 +741,14 @@ export function generateTianxinReport(
           blocks: [
             {
               type: 'table',
-              caption: `📜 ${name} 1–80 歲雙修生命劇本總覽（八字大運 × 32 顆八格）`,
-              headers: ['生命階段', '八字大運', '象棋盤勢與格局'],
+              caption: `📜 ${name} 1–80 歲雙修生命劇本總覽（註：八字大運依節氣起運採虛歲，與象棋每十年一格為交錯疊合對應）`,
+              headers: ['象棋生命階段', '重疊八字大運（虛歲・西元年）', '象棋盤勢與格局'],
               rows: life80Rows,
             },
-            { type: 'heading', text: `你現在站在「${curDy?.ganZhi || '轉換'}大運」（${curDy?.startAge}–${curDy?.endAge}歲）` },
+            { type: 'heading', text: `你現在站在「${curDy?.ganZhi || '轉換'}大運」（${curDy?.startAge}–${curDy?.endAge} 歲・${curDy?.startYear}–${curDy?.endYear}）` },
             {
               type: 'paragraph',
-              text: `今年 ${chart.currentAge} 歲，正走「${curDy?.ganZhi || ''}」大運（${curDy?.startYear}–${curDy?.endYear}年），天干引動「${curDy?.shishen || ''}」。接下來最關鍵的黃金加速窗落在 ${bestFutureDy?.startYear}–${bestFutureDy?.endYear} 年（${bestFutureDy?.ganZhi}大運），屆時喜用神「${fav1}／${fav2}」全面點燃，過去積累的實力與人脈將一次變現。`,
+              text: `今年虛歲 ${chart.currentAge} 歲，正走「${curDy?.ganZhi || ''}」大運（${curDy?.startYear}–${curDy?.endYear} 年），天干引動「${curDy?.shishen || ''}」。接下來最關鍵的黃金加速窗落在 ${bestFutureDy?.startYear}–${bestFutureDy?.endYear} 年（${bestFutureDy?.ganZhi}大運，${bestFutureDy?.startAge}–${bestFutureDy?.endAge} 歲），屆時${favLabel}全面到位，過去積累的實力與人脈將迎來變現期。`,
             },
           ],
         },
@@ -647,34 +760,46 @@ export function generateTianxinReport(
           speechBubble: '人生下半場拼的不是蠻力，是眼界、底氣跟把身體顧好。',
           image: '/images/ch4-destiny.jpg',
           blocks: [
-            { type: 'heading', text: `1. 41–50 歲（中央「${w4.centerSummary}」｜${w4.balanceSummary}）` },
-            { type: 'paragraph', text: `${w4.storyParagraphs[2] || w4.storyParagraphs[0]} 注意：${w4.warnings[0]} 破解：${w4.remedies[0]}` },
-            { type: 'heading', text: `2. 51–60 歲（中央「${w5.centerSummary}」｜${w5.balanceSummary}）` },
-            { type: 'paragraph', text: `${w5.storyParagraphs[2] || w5.storyParagraphs[0]} 注意：${w5.warnings[0]} 破解：${w5.remedies[0]}` },
-            { type: 'heading', text: `3. 61–70 歲（中央「${w6.centerSummary}」｜${w6.balanceSummary}）` },
-            { type: 'paragraph', text: `${w6.storyParagraphs[2] || w6.storyParagraphs[0]} 注意：${w6.warnings[0]} 破解：${w6.remedies[0]}` },
-            { type: 'heading', text: `4. 71–80 歲（中央「${w7.centerSummary}」｜${w7.balanceSummary}）` },
-            { type: 'paragraph', text: `${w7.storyParagraphs[2] || w7.storyParagraphs[0]} 注意：${w7.warnings[0]} 破解：${w7.remedies[0]}` },
+            { type: 'heading', text: `1. 41–50 歲・中年轉折定位（中央「${w4.centerSummary}」｜${w4.balanceSummary}）` },
+            {
+              type: 'paragraph',
+              text: `進入 41–50 歲事業與家庭雙重轉折期，外圍由「${w4.surroundSummary}」牽動。${w4.storyParagraphs[2] || w4.storyParagraphs[0]} 本段最該防：${w4.warnings[0]} 破解行動：${w4.remedies[3] || w4.remedies[0]}`,
+            },
+            { type: 'heading', text: `2. 51–60 歲・熟成收割期（中央「${w5.centerSummary}」｜${w5.balanceSummary}）` },
+            {
+              type: 'paragraph',
+              text: `走到 51–60 歲資源整合與成果收割段，盤面呈現「${w5.formationTags.join('、') || '穩健積累局'}」。${w5.storyParagraphs[1]} 本段提醒：${w5.warnings[1] || w5.warnings[0]} 穩局關鍵：${w5.remedies[1] || w5.remedies[0]}`,
+            },
+            { type: 'heading', text: `3. 61–70 歲・穩健傳承期（中央「${w6.centerSummary}」｜${w6.balanceSummary}）` },
+            {
+              type: 'paragraph',
+              text: `來到 61–70 歲由衝刺轉向守成與傳承，中央「${w6.centerSummary}」搭配外圍「${w6.surroundSummary}」。${w6.storyParagraphs[2] || w6.storyParagraphs[1]} 健康與心態注意：減少替晚輩或他人過度操心，把體力與現金流留給自己；順著${favLabel}維持規律作息。`,
+            },
+            { type: 'heading', text: `4. 71–80 歲・自在享福期（中央「${w7.centerSummary}」｜${w7.balanceSummary}）` },
+            {
+              type: 'paragraph',
+              text: `步入 71–80 歲晚年福祿段，本格以「${w7.centerSummary}」收尾（${w7.formationTags.join('、') || '平穩安和局'}）。把前半生的得失完全放下，保持固定健檢、輕度活動與好心情，就是晚年最穩的福氣。`,
+            },
           ],
         },
         {
           id: 'ch4-s3',
           chapterNum: 4,
           sectionNum: 3,
-          title: `天心仙姑親開：用神「${fav1}」開運處方 × 忌神「${unfav1}」避雷表`,
-          speechBubble: '看見因，走出局。把這張處方落實到生活裡，三個月內氣場就會轉順。',
+          title: `開運行動清單：${favLabel}調頻處方 × 忌神「${unfav1}」避雷表`,
+          speechBubble: '看見因，走出局。把這張行動處方落實到日常裡，從今天起穩步調整你的節奏。',
           image: '/images/ch4-destiny.jpg',
           blocks: [
             {
               type: 'table',
-              caption: `💊 ${name} 專屬：用神調頻處方 × 忌神迴避表`,
-              headers: ['生活維度', `用神「${fav1}」（多做開運）`, `忌神「${unfav1}」（盡量迴避）`],
+              caption: `💊 ${name} 專屬：${favLabel}開運處方 × 忌神「${unfav1}」避雷表`,
+              headers: ['生活維度', `主用神「${fav1}」（多做加分）`, `忌神「${unfav1}」（明確避雷）`],
               rows: [
-                ['開運方位', favRx.direction, `長期背對或久待「${unfavRx.direction.slice(0, 6)}」`],
-                ['幸運色彩', favRx.color, `大面積穿戴「${unfavRx.color.slice(0, 10)}」`],
-                ['加分環境', favRx.env, `過度停留在「${unfavRx.env.slice(0, 14)}」`],
-                ['隨身開運物', favRx.item, '堆積雜物、破損舊物或讓自己煩躁的物件'],
-                ['行動與心法', `順著${fav1}與${fav2}節奏果斷出手`, favRx.avoid],
+                ['方位與座位', favRx.direction, unfavRx.avoidDirection],
+                ['穿搭與色彩', favRx.color, unfavRx.avoidColor],
+                ['日常環境', favRx.env, unfavRx.avoidEnv],
+                ['隨身物品', favRx.item, '堆積破損舊物、雜亂無章的桌面或讓自己煩躁的物件'],
+                ['行動心法', `順著${favLabel}節奏建立每週固定行動`, unfavRx.avoidHabit],
               ],
             },
             {
@@ -685,9 +810,9 @@ export function generateTianxinReport(
             },
             {
               type: 'callout',
-              label: '🗡️ 天心仙姑終極破解之法（對準冰山根源 × 用神調頻）',
+              label: '🗡️ 天心仙姑行動破解清單（對準冰山根源 × 用神調頻）',
               tone: 'gold',
-              text: `${formatBulletList(w4.remedies)}\n\n${name}，你的 32 顆終生命盤總收獲 ${chessLifeChart.totalGains} 分、總付出 ${chessLifeChart.totalLosses} 分——把冰山下的執念放下、順著用神「${fav1}／${fav2}」出手，天心仙姑陪你走出屬於自己的好局。`,
+              text: `${formatBulletList(w4.remedies)}\n\n${name}，32 顆終生命盤總收穫 ${chessLifeChart.totalGains} 分、總付出 ${chessLifeChart.totalLosses} 分——把冰山下的執念放下、順著${favLabel}踏實執行，天心仙姑陪你走出屬於自己的好局。`,
             },
           ],
         },
@@ -757,7 +882,7 @@ export async function enhanceReportWithBackendAI(
         const forms = s.analysis.formations
           .map((f) => `${f.name}（${f.description.slice(0, 80)}…）`)
           .join('；');
-        return `${s.title}(${s.ageRange}): 中${p[0].character}/左${p[1].character}/右${p[2].character}/上${p[3].character}${p[4] ? `/下${p[4].character}` : ''}，收獲${s.analysis.gains} vs 付出${s.analysis.losses}，格局：${forms || '無特殊格局'}`;
+        return `${s.title}(${s.ageRange}): 中${p[0].character}/左${p[1].character}/右${p[2].character}/上${p[3].character}${p[4] ? `/下${p[4].character}` : ''}，收穫${s.analysis.gains} vs 付出${s.analysis.losses}，格局：${forms || '無特殊格局'}`;
       })
       .join('\n');
 

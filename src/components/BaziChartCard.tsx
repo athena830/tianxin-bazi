@@ -64,14 +64,25 @@ export const BaziChartCard: React.FC<BaziChartCardProps> = ({ input, chart, onSe
                 屬{chart.zodiac}
               </span>
             </div>
-            <p className="text-[11px] text-zinc-400 mt-0.5">{chart.solarDateStr}</p>
-            <p className="text-[10px] text-zinc-500">
+            <p className="text-[11px] text-zinc-300 mt-0.5">{chart.solarDateStr}</p>
+            <p className="text-[11px] text-zinc-300">
               {chart.lunarDateStr}
               {chart.trueSolarOffsetMin !== 0 &&
                 ` · ${input.birthCity}真太陽時 ${chart.trueSolarOffsetMin > 0 ? '+' : ''}${chart.trueSolarOffsetMin}分`}
             </p>
           </div>
         </div>
+      </div>
+
+      {/* Beginner Reading Guide */}
+      <div className="rounded-xl bg-[#1F1726]/90 border border-[#D4AF37]/30 px-3.5 py-2.5 text-[11px] text-zinc-200 leading-relaxed space-y-1">
+        <p className="font-bold text-[#F3D57C]">📖 新手 30 秒看懂四柱盤</p>
+        <p>
+          • <span className="text-white font-semibold">閱讀順序由右至左</span>：從最右邊「年柱」往左看到「時柱」（年→月→日→時）。
+        </p>
+        <p>
+          • <span className="text-white font-semibold">日主</span>是日柱天干，代表「你自己」；<span className="text-white font-semibold">喜用神</span>是能幫你加分平衡的五行，<span className="text-white font-semibold">忌神</span>則是容易消耗你的五行。
+        </p>
       </div>
 
       {/* Four Pillars 4-Column Grid */}
@@ -163,16 +174,16 @@ export const BaziChartCard: React.FC<BaziChartCardProps> = ({ input, chart, onSe
           ))}
         </div>
 
-        <p className="text-center text-[11px] text-zinc-400 mt-3">
+        <p className="text-center text-[11px] text-zinc-300 mt-3">
           👆 點選命盤上任意文字，即可開啟「天心命理辭典」白話解說
         </p>
       </div>
 
       {/* Five Elements Bar & Strength/Use-God Pills */}
       <div className="pt-3 border-t border-white/10 space-y-3">
-        <div className="flex items-center justify-between text-xs">
-          <span className="text-zinc-400">五行能量分布</span>
-          <div className="flex items-center gap-1.5">
+        <div className="flex items-center justify-between gap-2 flex-wrap text-xs">
+          <span className="text-zinc-300">五行能量分布</span>
+          <div className="flex items-center gap-1.5 flex-wrap">
             <button
               type="button"
               onClick={() => onSelectTerm(chart.strength === '中和' ? '日主' : chart.strength)}
@@ -183,16 +194,16 @@ export const BaziChartCard: React.FC<BaziChartCardProps> = ({ input, chart, onSe
             <button
               type="button"
               onClick={() => onSelectTerm('用神')}
-              className="px-2 py-0.5 rounded-full bg-[#D4AF37]/20 text-[#F3D57C] border border-[#D4AF37]/30 font-medium text-[11px]"
+              className="px-2 py-0.5 rounded-full bg-[#D4AF37]/20 text-[#F3D57C] border border-[#D4AF37]/35 font-medium text-[11px]"
             >
-              喜用：{chart.favorableElements.join('、')}
+              喜用神：{chart.favorableElements.join('、')}
             </button>
             <button
               type="button"
               onClick={() => onSelectTerm('忌神')}
-              className="px-2 py-0.5 rounded-full bg-[#C81E3A]/20 text-[#FF8CA6] border border-[#C81E3A]/30 font-medium text-[11px]"
+              className="px-2 py-0.5 rounded-full bg-[#C81E3A]/20 text-[#FF9BB0] border border-[#C81E3A]/35 font-medium text-[11px]"
             >
-              忌：{chart.unfavorableElements[0]}
+              忌神：{chart.unfavorableElements[0]}
             </button>
           </div>
         </div>

@@ -64,7 +64,12 @@ interface FormationActionInsight {
  * into sharp, story-driven user narrative + warnings + concrete remedies.
  * Raw encyclopedia descriptions are NEVER shown verbatim to the user.
  */
-function getFormationInsight(formationName: string, favElement: Wuxing, unfavElement: Wuxing): FormationActionInsight {
+function getFormationInsight(
+  formationName: string,
+  favElement: Wuxing,
+  unfavElement: Wuxing,
+  domain: StoryDomain = 'essence'
+): FormationActionInsight {
   if (formationName.includes('雨傘格（黑傘）')) {
     return {
       scene: '你這一段路其實一直有「暗中擋雨的傘」在護著你，很多險關最後都驚險過關；但你內心偏偏最不敢相信自己配得上好運，事情越順你反而越焦慮「是不是等一下要出事？」',
@@ -129,6 +134,13 @@ function getFormationInsight(formationName: string, favElement: Wuxing, unfavEle
     };
   }
   if (formationName.includes('正桃花')) {
+    if (domain === 'career') {
+      return {
+        scene: '你的事業與客戶場出現了極為難得的「正貴人頻率」——會遇到真正欣賞你專業、願意長期合作且講誠意的伯樂、主管或優質客戶。',
+        warning: '別因為過度防備或不好意思主動提案，把原本願意挺你的關鍵合作方推到門外。',
+        remedy: '主動把代表作與合作方案端上檯面，針對節奏穩、說到做到的合作對象深耕長期關係。',
+      };
+    }
     return {
       scene: '你的感情場出現了極為難得的「正緣頻率」——對方不是來玩票或消耗你的，而是真正能跟你談未來、講誠意、越相處越安心的人。',
       warning: '別因為過去受過傷就故意端著冷漠、反覆測試對方的底線，那只會把真心想靠近你的人推走。',
@@ -136,6 +148,13 @@ function getFormationInsight(formationName: string, favElement: Wuxing, unfavEle
     };
   }
   if (formationName.includes('偏桃花')) {
+    if (domain === 'career') {
+      return {
+        scene: '這段職場或財運期容易出現「表面條件很誘人、其實風險與變數極高」的短線合作、副業邀約或高薪畫大餅機會。',
+        warning: '千萬別被一時的口頭承諾沖昏頭，更別在還沒看清合約與現金流結構前就倉促投入資金或轉職。',
+        remedy: '把界線畫清楚：只看白紙黑字與實際資源，三個月內看不到具體兌現條件的合作直接止損。',
+      };
+    }
     return {
       scene: '這段時期身邊容易出現「一眼就讓你心跳加速、卻怎麼也抓不穩」的高張力曖昧對象——吸引力極強，但也伴隨滿滿的拉扯與不確定。',
       warning: '千萬別被一時的激情沖昏頭，更別陷入「明知道他給不了承諾，卻還是捨不得放手」的內耗漩渦。',
@@ -143,6 +162,13 @@ function getFormationInsight(formationName: string, favElement: Wuxing, unfavEle
     };
   }
   if (formationName.includes('分離格')) {
+    if (domain === 'career') {
+      return {
+        scene: '職場與合作上出現「各走各的路」的訊號——你和團隊、主管或合夥人明明都想把事做好，卻因為理念與權責認知不同而越做越疏離。',
+        warning: '最容易出事的是「悶頭各做各的、不把分工與分潤講白」，最後累積成難以挽回的拆夥或離職導火線。',
+        remedy: '把期待與權責直接寫成書面共識；若核心目標已明顯背道而馳，提早佈局轉型反而能全身而退。',
+      };
+    }
     return {
       scene: '兩顆本該相呼應的棋子卻各站兩端——翻成生活劇情，就是你跟重要的人「明明心裡都在乎，說出口的話卻總是針鋒相對、越解釋越遠」。',
       warning: '最致命的毒藥是「冷戰」與「覺得你應該懂我」，每一次賭氣沉默都在替彼此築高牆。',
@@ -407,23 +433,23 @@ export function weaveStageStory(
   const outerRole = PIECE_STORY_ROLES[strongestOuter.type];
 
   const cmp = analysis.gains > analysis.losses ? '>' : analysis.gains < analysis.losses ? '<' : '=';
-  const balanceSummary = `收獲 ${analysis.gains} 分 ${cmp} 付出 ${analysis.losses} 分`;
+  const balanceSummary = `收穫 ${analysis.gains} 分 ${cmp} 付出 ${analysis.losses} 分`;
 
   // Balance narrative woven with Bazi strength
   let balanceDrama = '';
   if (analysis.gains > analysis.losses) {
-    balanceDrama = `從攻守算盤來看，這一格呈現「收獲 ${analysis.gains} > 付出 ${analysis.losses}」的順風態勢——搭配你${dm}（${chart.strength}）的底盤，這代表你只要敢主動出擊、別自己先退縮，你投入的心力都能實打實換回成果與回報。`;
+    balanceDrama = `從攻守算盤來看，這一格呈現「收穫 ${analysis.gains} > 付出 ${analysis.losses}」（我方吃敵棋計收穫、被吃計付出）的順風態勢——搭配你${dm}（${chart.strength}）的底盤，代表只要主動出擊、不先自我退縮，投入的心力都能實打實換回成果與回報。`;
   } else if (analysis.gains < analysis.losses) {
-    balanceDrama = `但仙姑必須拉你一把：這一格出現了「付出 ${analysis.losses} > 收獲 ${analysis.gains}」的失衡警訊。翻成你日常的委屈就是——你明明出錢出力、扛得比誰都多，功勞或甜頭卻常常沒先落到你頭上；加上你八字「${chart.dominantTenGod}」的性格慣性，更容易在這種時候悶頭硬扛。`;
+    balanceDrama = `但仙姑必須拉你一把：這一格出現了「付出 ${analysis.losses} > 收穫 ${analysis.gains}」（被敵棋牽制分數高於我方進攻分數）的失衡警訊。翻成你日常的委屈就是——你明明出錢出力、扛得比誰都多，功勞或甜頭卻常常沒先落到你頭上；加上你八字「${chart.dominantTenGod}」的性格慣性，更容易在這種時候悶頭硬扛。`;
   } else {
-    balanceDrama = `這一格落在「收獲 ${analysis.gains} = 付出 ${analysis.losses}」的精準平衡線上——老天爺對你非常公平，一分耕耘換一分實得，沒有天上掉下來的白吃午餐，但也絕不會白白辜負你的每一步累積。`;
+    balanceDrama = `這一格落在「收穫 ${analysis.gains} = 付出 ${analysis.losses}」的精準平衡線上——一分耕耘換一分實得，沒有天上掉下來的白吃午餐，但也絕不會白白辜負你的每一步累積。`;
   }
 
   // Synthesize formation stories (up to 3 unique formations so it's rich yet focused)
   const insights =
     uniqueFormationNames.length > 0
-      ? uniqueFormationNames.slice(0, 3).map((fn) => getFormationInsight(fn, fav1, unfav1))
-      : [getFormationInsight('default', fav1, unfav1)];
+      ? uniqueFormationNames.slice(0, 3).map((fn) => getFormationInsight(fn, fav1, unfav1, domain))
+      : [getFormationInsight('default', fav1, unfav1, domain)];
 
   const formationTagLine =
     uniqueFormationNames.length > 0
@@ -459,7 +485,7 @@ export function weaveStageStory(
   ];
   if (analysis.losses > analysis.gains) {
     icebergParagraphs.push(
-      `再加上這格呈現「付出 ${analysis.losses} > 收獲 ${analysis.gains}」，疊合你八字「${dm} × ${chart.dominantTenGod}」，正好印證你在「${domainLabelMap[domain]}」裡常陷入過度承擔卻不甘心的暗流。`
+      `再加上這格呈現「付出 ${analysis.losses} > 收穫 ${analysis.gains}」，疊合你八字「${dm} × ${chart.dominantTenGod}」，正好印證你在「${domainLabelMap[domain]}」裡常陷入過度承擔卻不甘心的暗流。`
     );
   } else if (
     uniqueFormationNames.some(
@@ -479,7 +505,7 @@ export function weaveStageStory(
     `【直破冰山心結】針對上面點出的「${domainLabelMap[domain]}」深層卡點：${domainIceberg.unlock}`,
     `【對症改寫劇本】${
       analysis.losses > analysis.gains
-        ? `針對這格「付出大於收獲」的失衡，先替自己劃出明確底線與回報標準，不再為沒有回音的人事繼續透支。`
+        ? `針對這格「付出大於收穫」的失衡，先替自己劃出明確底線與回報標準，不再為沒有回音的人事繼續透支。`
         : insights[0]?.remedy || centerRole.remedy
     }`,
     `【八字用神「${fav1}」調頻破局】在「${domainLabelMap[domain]}」的關鍵選擇上，優先往喜用神「${fav1}」對應的環境、節奏與人脈靠攏，把外圍「${strongestOuter.character}」的張力轉成助力。`,
@@ -599,6 +625,68 @@ function detectQuestionTheme(topic: string): {
  * 2. 冰山下的問題 (subconscious root hidden beneath the surface question)
  * 3. 天心破解之法 (explicitly resolves the iceberg root + practical next steps)
  */
+function extractTimeCue(topic: string): string {
+  const nowYear = new Date().getFullYear();
+  if (topic.includes('明年')) return `明年（${nowYear + 1} 年）`;
+  if (topic.includes('今年')) return `今年（${nowYear} 年）`;
+  if (topic.includes('下半年')) return '今年下半年';
+  if (topic.includes('上半年')) return '上半年';
+  if (topic.includes('下個月') || topic.includes('下月')) return '下個月';
+  if (topic.includes('三個月') || topic.includes('3個月') || topic.includes('3 個月')) return '未來三個月內';
+  if (topic.includes('半年')) return '未來半年內';
+  if (topic.includes('年底')) return '今年底前';
+  return '接下來這個階段';
+}
+
+function buildDirectVerdict(
+  topic: string,
+  analysis: CrossAnalysis,
+  themeLabel: string,
+  uniqueFormations: string[]
+): { headline: string; firstParagraph: string } {
+  const timeCue = extractTimeCue(topic);
+  const qClean = topic.trim() || '你心中所問之事';
+  const hasPositiveForm = uniqueFormations.some(
+    (f) =>
+      f.includes('勝利') ||
+      f.includes('事業') ||
+      f.includes('富貴') ||
+      f.includes('天助') ||
+      f.includes('紅傘') ||
+      f.includes('同心') ||
+      f.includes('正桃花')
+  );
+  const hasCautionForm = uniqueFormations.some(
+    (f) =>
+      f.includes('破壞') ||
+      f.includes('分離') ||
+      f.includes('消耗') ||
+      f.includes('鬱卒') ||
+      f.includes('困擾')
+  );
+
+  let verdictTag = '';
+  let timingCondition = '';
+  if (analysis.gains > analysis.losses && !hasCautionForm) {
+    verdictTag = '適合推進・順勢可行';
+    timingCondition = `${timeCue}整體對你有利（收穫 ${analysis.gains} > 付出 ${analysis.losses}），適合主動出擊；關鍵條件是「先談清具體待遇／權責與退路」，一旦條件達標就果斷執行，不必再觀望。`;
+  } else if (analysis.gains > analysis.losses || hasPositiveForm) {
+    verdictTag = '有條件適合・先穩再動';
+    timingCondition = `${timeCue}有機會轉好，但盤面同時藏有變數（收穫 ${analysis.gains} vs 付出 ${analysis.losses}）；建議不要衝動裸辭或一次押滿，等手上握有具體備案、明確承諾或到${timeCue}中後段條件成熟再出手，勝率最高。`;
+  } else if (analysis.losses > analysis.gains) {
+    verdictTag = '現階段不建議盲動・先止損備籌碼';
+    timingCondition = `${timeCue}若直接硬衝，容易出現「付出 ${analysis.losses} 大於收穫 ${analysis.gains}」的白忙與消耗；判斷標準是「新選項是否能給出比現狀高 20% 以上的實質回報與界線」，若還沒看到這組條件，先按兵不動、把實力與退路備齊再換局。`;
+  } else {
+    verdictTag = '持平可觀望・看條件決定';
+    timingCondition = `${timeCue}屬於「收穫 ${analysis.gains} = 付出 ${analysis.losses}」的平盤局，換與不換差異不在運氣，而在你談到的條件；建議先進行小規模試水溫（面試／試談／比價），有明顯升級再動，平換就不必多此一舉。`;
+  }
+
+  return {
+    headline: `【直接結論】${timeCue}「${qClean}」：${verdictTag}`,
+    firstParagraph: `【一句話直斷】針對你問的「${qClean}」（${themeLabel}），仙姑直接給結論：${verdictTag}。${timingCondition}`,
+  };
+}
+
 export function weaveQuickChessReading(
   topic: string,
   analysis: CrossAnalysis
@@ -615,6 +703,12 @@ export function weaveQuickChessReading(
 
   const uniqueFormations = Array.from(new Set(analysis.formations.map((f) => f.name)));
   const cmp = analysis.gains > analysis.losses ? '>' : analysis.gains < analysis.losses ? '<' : '=';
+  const domainForTheme: StoryDomain =
+    theme.themeLabel === '事業與職涯'
+      ? 'career'
+      : theme.themeLabel === '感情與關係'
+      ? 'love'
+      : 'essence';
 
   const balanceLine =
     analysis.gains > analysis.losses
@@ -623,18 +717,19 @@ export function weaveQuickChessReading(
       ? theme.lossContext
       : theme.balanceContext;
 
-  const situationHeadline = `針對「${qLabel}」：中央「${center.isRed ? '紅' : '黑'}${center.character}」坐鎮（收獲 ${analysis.gains} ${cmp} 付出 ${analysis.losses}）`;
+  const direct = buildDirectVerdict(qLabel, analysis, theme.themeLabel, uniqueFormations);
+  const situationHeadline = direct.headline;
 
   const situationParagraphs: string[] = [
-    `針對你問的「${qLabel}」（${theme.themeLabel}），盤面中央落下「${center.isRed ? '紅' : '黑'}${center.character}」，直接點出你此刻在這件事裡的狀態——${centerRole.centerPersona}。`,
-    `看你周圍的四顆棋：左右「${left.character}、${right.character}」代表眼前最直接影響你的人際與拉扯；上位「${up.character}」是外在大環境或關鍵人物的態度；下位「${down.character}」則是這件事暗中累積的根基與走向。整體算下來「收獲 ${analysis.gains} 分 ${cmp} 付出 ${analysis.losses} 分」——${balanceLine}`,
+    direct.firstParagraph,
+    `【棋局理由】中央由「${center.isRed ? '紅' : '黑'}${center.character}」坐鎮，照出你面對這件事的核心狀態——${centerRole.centerPersona}。左右「${left.character}、${right.character}」是眼前直接牽動你的人際與協商，上位「${up.character}」代表大環境與決策方態度，下位「${down.character}」代表你手上的底氣與後路；整體「收穫 ${analysis.gains} 分 ${cmp} 付出 ${analysis.losses} 分」——${balanceLine}`,
   ];
 
   // Add formation-specific situational sharpness if present
   if (uniqueFormations.length > 0) {
-    const primaryInsight = getFormationInsight(uniqueFormations[0], '火', '水');
+    const primaryInsight = getFormationInsight(uniqueFormations[0], '火', '水', domainForTheme);
     situationParagraphs.push(
-      `再加上本卦直接浮現【${uniqueFormations.join(' × ')}】的能量訊號：${primaryInsight.scene}`
+      `再加上本卦浮現【${uniqueFormations.join(' × ')}】的能量訊號：${primaryInsight.scene}`
     );
   }
 
@@ -643,7 +738,7 @@ export function weaveQuickChessReading(
 
   if (analysis.losses > analysis.gains) {
     icebergParagraphs.push(
-      `更扎心的一點是，這卦「付出（${analysis.losses}）大於收獲（${analysis.gains}）」揭露了你心底另一個沒說出口的信念——你潛意識裡總覺得「我必須再多忍一點、多給一點，才配得上被留住、被認可」，結果反而讓對方或環境把你的付出當成理所當然。`
+      `更扎心的一點是，這卦「付出（${analysis.losses}）大於收穫（${analysis.gains}）」揭露了你心底另一個沒說出口的信念——你潛意識裡總覺得「我必須再多忍一點、多給一點，才配得上被留住、被認可」，結果反而讓對方或環境把你的付出當成理所當然。`
     );
   } else if (uniqueFormations.some((n) => n.includes('消耗') || n.includes('鬱卒') || n.includes('困擾') || n.includes('黑傘'))) {
     icebergParagraphs.push(
@@ -662,7 +757,7 @@ export function weaveQuickChessReading(
   // Layer 3: 破解之法（直接對準冰山下的問題！）
   const primaryRemedy =
     uniqueFormations.length > 0
-      ? getFormationInsight(uniqueFormations[0], '火', '水').remedy
+      ? getFormationInsight(uniqueFormations[0], '火', '水', domainForTheme).remedy
       : theme.practicalMove;
 
   const remedySteps = [

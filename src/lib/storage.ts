@@ -76,7 +76,7 @@ function createSampleReport(): GeneratedReport {
     id: 'order_tianxin_demo_001',
     createdAt: new Date(Date.now() - 1000 * 60 * 60 * 3).toISOString(),
     targetRelation: '我自己（限本人排盤）',
-    name: '林沐晴（32顆雙修範例）',
+    name: '林沐晴',
     gender: 'female',
     calendarType: 'solar',
     year: 1995,
@@ -86,8 +86,8 @@ function createSampleReport(): GeneratedReport {
     minute: 30,
     birthCity: '台北市',
     focusArea: 'wealth',
-    worryNote: '今年想換跑道又怕踩雷，想知道財運、正緣與到 80 歲的完整生命劇情。',
-    email: 'demo@tianxin.tw',
+    worryNote: '想換跑道又怕踩雷，想知道財運、正緣與到 80 歲的完整生命劇情。',
+    email: '',
     revealSensitiveWarnings: true,
   };
   const chart = calculateBaziChart(sampleInput);
@@ -121,7 +121,11 @@ export function loadReports(): GeneratedReport[] {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(seeded));
       return seeded;
     }
-    return parsed;
+    // Always keep the demo sample fresh while preserving all user-generated reports
+    const refreshed = parsed.map((r) =>
+      r.id === 'order_tianxin_demo_001' ? createSampleReport() : r
+    );
+    return refreshed;
   } catch {
     return [createSampleReport()];
   }

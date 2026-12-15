@@ -720,7 +720,7 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
                             <Lock className="w-3.5 h-3.5" /> {sc.ownerName} 的終生命盤
                           </span>
                           <span className="text-[10px] text-zinc-400">
-                            收獲 {sc.totalGains} / 付出 {sc.totalLosses}
+                            收穫 {sc.totalGains} / 付出 {sc.totalLosses}
                           </span>
                         </div>
                         <div className="flex flex-wrap gap-1">

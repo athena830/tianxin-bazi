@@ -24,12 +24,12 @@ type LibraryTab = 'all' | 'life' | 'quick';
 function formatDateTime(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '';
-  const yy = String(d.getFullYear()).slice(2);
+  const yyyy = String(d.getFullYear());
   const mm = String(d.getMonth() + 1).padStart(2, '0');
   const dd = String(d.getDate()).padStart(2, '0');
   const hh = String(d.getHours()).padStart(2, '0');
   const mi = String(d.getMinutes()).padStart(2, '0');
-  return `${yy}. ${mm}. ${dd}. ${hh}:${mi}`;
+  return `${yyyy}/${mm}/${dd} ${hh}:${mi}`;
 }
 
 export const ReportLibrary: React.FC<ReportLibraryProps> = ({
@@ -198,7 +198,7 @@ export const ReportLibrary: React.FC<ReportLibraryProps> = ({
                 setEmailQuery(e.target.value);
                 if (!e.target.value.trim()) setAppliedFilter('');
               }}
-              placeholder="輸入 Email、姓名、占卜問題或格局查詢"
+              placeholder="搜尋姓名、問題或格局"
               className="flex-1 bg-transparent text-xs text-white placeholder:text-zinc-500 focus:outline-none"
             />
             <button
@@ -244,49 +244,60 @@ export const ReportLibrary: React.FC<ReportLibraryProps> = ({
           ) : (
             <>
               {/* Dual Bazi + 32-Piece Life Reports */}
-              {visibleReports.map((r) => (
-                <div
-                  key={r.id}
-                  onClick={() => onOpenReport(r)}
-                  className="group flex items-center gap-3.5 p-3 rounded-2xl bg-[#14131A] border border-white/10 hover:border-[#C81E3A]/60 transition cursor-pointer"
-                >
-                  <img
-                    src="/images/cover-xiangu.jpg"
-                    alt="天心仙姑命書"
-                    className="w-16 h-16 rounded-xl object-cover object-top border border-[#D4AF37]/30 shrink-0"
-                  />
-                  <div className="flex-1 min-w-0 space-y-1">
-                    <h3 className="font-serif-tc text-sm font-bold text-white truncate">
-                      天心仙姑・{r.input.name}
-                    </h3>
-                    <p className="text-[11px] text-[#E8C96D]">
-                      {r.chart.dayMaster}
-                      {r.chart.dayMasterWuxing}日主 · {r.chart.dominantTenGod} · 32顆八格
-                    </p>
-                    <p className="text-[10px] text-zinc-500">
-                      {formatDateTime(r.createdAt)}
-                      {r.input.email ? ` · ${r.input.email}` : ''}
-                    </p>
-                  </div>
+              {visibleReports.map((r) => {
+                const isDemo = r.id === 'order_tianxin_demo_001';
+                const cleanName = r.input.name
+                  .replace(/（32顆雙修範例）|（32 顆象棋・雙修範例）|\(32顆雙修範例\)/g, '')
+                  .trim();
+                const displayEmail =
+                  !isDemo && r.input.email && !r.input.email.includes('demo@')
+                    ? r.input.email
+                    : '';
 
-                  <div className="flex flex-col items-end gap-2 shrink-0">
-                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#D4AF37]/15 text-[#F3D57C] border border-[#D4AF37]/30">
-                      終生命書
-                    </span>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onDeleteReport(r.id);
-                      }}
-                      className="p-1 text-zinc-600 hover:text-rose-400 transition"
-                      title="移除報告"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
+                return (
+                  <div
+                    key={r.id}
+                    onClick={() => onOpenReport(r)}
+                    className="group flex items-start gap-3 p-3.5 rounded-2xl bg-[#14131A] border border-white/12 hover:border-[#C81E3A]/60 transition cursor-pointer"
+                  >
+                    <img
+                      src="/images/cover-xiangu.jpg"
+                      alt="天心仙姑命書"
+                      className="w-16 h-16 rounded-xl object-cover object-top border border-[#D4AF37]/30 shrink-0 bg-[#2B1018]"
+                    />
+                    <div className="flex-1 min-w-0 space-y-1">
+                      <h3 className="font-serif-tc text-sm font-bold text-white leading-snug break-words">
+                        天心仙姑・{cleanName}
+                        {isDemo ? '（雙修範例）' : ''}
+                      </h3>
+                      <p className="text-[11px] text-[#E8C96D]">
+                        {r.chart.dayMaster}
+                        {r.chart.dayMasterWuxing}日主 · {r.chart.dominantTenGod} · 32顆八格
+                      </p>
+                      <p className="text-[11px] text-zinc-300">
+                        {formatDateTime(r.createdAt)}
+                        {displayEmail ? ` · ${displayEmail}` : ''}
+                      </p>
+                    </div>
+
+                    <div className="flex flex-col items-end gap-2 shrink-0">
+                      <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#D4AF37]/15 text-[#F3D57C] border border-[#D4AF37]/35">
+                        {isDemo ? '5頁範例' : '終生命書'}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onDeleteReport(r.id);
+                        }}
+                        className="flex items-center gap-1 px-2 py-1 rounded-lg bg-white/[0.05] text-[11px] text-zinc-300 hover:text-rose-300 hover:bg-rose-500/15 transition"
+                      >
+                        <Trash2 className="w-3 h-3" /> 刪除
+                      </button>
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
 
               {/* Saved Quick Chess Divinations */}
               {visibleQuick.map((q) => {
@@ -303,7 +314,7 @@ export const ReportLibrary: React.FC<ReportLibraryProps> = ({
                   <div
                     key={q.id}
                     onClick={() => onOpenQuickChess(q)}
-                    className="group flex items-center gap-3.5 p-3 rounded-2xl bg-[#161221] border border-[#D4AF37]/20 hover:border-[#D4AF37]/60 transition cursor-pointer"
+                    className="group flex items-start gap-3 p-3.5 rounded-2xl bg-[#161221] border border-[#D4AF37]/25 hover:border-[#D4AF37]/60 transition cursor-pointer"
                   >
                     {/* Mini 5-piece preview icon */}
                     <div className="w-16 h-16 rounded-xl bg-black/50 border border-[#D4AF37]/30 flex flex-col items-center justify-center shrink-0">
@@ -320,13 +331,13 @@ export const ReportLibrary: React.FC<ReportLibraryProps> = ({
                     </div>
 
                     <div className="flex-1 min-w-0 space-y-1">
-                      <h3 className="font-serif-tc text-sm font-bold text-white truncate">
+                      <h3 className="font-serif-tc text-sm font-bold text-white leading-snug break-words">
                         ♟️ {q.topic}
                       </h3>
-                      <p className="text-[11px] text-[#FF9BB0] truncate">
+                      <p className="text-[11px] text-[#FF9BB0] leading-snug">
                         {formTags}
                       </p>
-                      <p className="text-[10px] text-zinc-500">
+                      <p className="text-[11px] text-zinc-300">
                         {formatDateTime(q.createdAt)} · 五顆十字：
                         {q.pieces.map((p) => p.character).join(' ')}
                       </p>
@@ -342,10 +353,9 @@ export const ReportLibrary: React.FC<ReportLibraryProps> = ({
                           e.stopPropagation();
                           onDeleteQuickChess(q.id);
                         }}
-                        className="p-1 text-zinc-600 hover:text-rose-400 transition"
-                        title="移除單卦紀錄"
+                        className="flex items-center gap-1 px-2 py-1 rounded-lg bg-white/[0.05] text-[11px] text-zinc-300 hover:text-rose-300 hover:bg-rose-500/15 transition"
                       >
-                        <Trash2 className="w-3.5 h-3.5" />
+                        <Trash2 className="w-3 h-3" /> 刪除
                       </button>
                     </div>
                   </div>

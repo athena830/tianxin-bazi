@@ -29,6 +29,7 @@ import { ONBOARDING_DRAFT_KEY, OnboardingFunnel } from './components/OnboardingF
 import { ReportReader } from './components/ReportReader';
 import { ReportLibrary } from './components/ReportLibrary';
 import { QuickChessModal } from './components/QuickChessModal';
+import { SafeImage } from './components/SafeImage';
 
 type ViewMode = 'home' | 'onboarding' | 'reader' | 'library';
 
@@ -37,13 +38,13 @@ const REVIEWS = [
     dayMaster: '丙火日干🔥 × 眾星拱月格',
     user: '台北・陳**',
     repeat: '第 4 次請示',
-    text: '把八字跟五連十字象棋命盤合起來看真的太狂！八字看出我這幾年大運轉換，象棋第二局直接點破我「付出比收獲多」的盲點，看完馬上決定轉型！',
+    text: '把八字跟象棋命盤合起來看真的太準！八字看出我這幾年大運轉換，象棋事業格直接點破我「付出比收穫多」的盲點，看完馬上決定調整方向！',
   },
   {
     dayMaster: '癸水日干💧 × 十字天助格',
     user: '台中・林**',
     repeat: '第 3 次請示',
-    text: '一生只能排一次的 21 顆五連十字超有儀式感！而且四柱上的字跟術語點了就有白話辭典，連 80 歲生命劇本都整理得清清楚楚。',
+    text: '一生只能排一次的 32 顆八格象棋超有儀式感！而且四柱上的字跟術語點了就有白話辭典，連 80 歲生命劇本都整理得清清楚楚。',
   },
   {
     dayMaster: '庚金日干⚔️ × 事業格',
@@ -66,6 +67,7 @@ export default function App() {
     loadQuickChessList()
   );
   const [activeReport, setActiveReport] = useState<GeneratedReport | null>(null);
+  const [readerPreviewMode, setReaderPreviewMode] = useState(false);
   const [quickChessOpen, setQuickChessOpen] = useState(false);
   const [viewingQuickChess, setViewingQuickChess] = useState<SavedQuickChess | null>(null);
   const [lineUser, setLineUser] = useState<LineUser | null>(null);
@@ -138,11 +140,19 @@ export default function App() {
     setReports(updated);
     void pushReportToCloud(finalReport);
     setActiveReport(finalReport);
+    setReaderPreviewMode(false);
     setView('reader');
   };
 
   const handleOpenReport = (report: GeneratedReport) => {
     setActiveReport(report);
+    setReaderPreviewMode(report.id === 'order_tianxin_demo_001');
+    setView('reader');
+  };
+
+  const handleOpenDemoPreview = (report: GeneratedReport) => {
+    setActiveReport(report);
+    setReaderPreviewMode(true);
     setView('reader');
   };
 
@@ -189,6 +199,11 @@ export default function App() {
     return (
       <ReportReader
         report={activeReport}
+        previewMode={readerPreviewMode}
+        onStartOwnReport={() => {
+          setReaderPreviewMode(false);
+          setView('onboarding');
+        }}
         onBackHome={() => setView('home')}
         onOpenLibrary={() => setView('library')}
       />
@@ -223,6 +238,7 @@ export default function App() {
           open={quickChessOpen}
           initialSaved={viewingQuickChess}
           onSaved={handleSaveQuickChess}
+          onUnsaved={handleDeleteQuickChess}
           onClose={() => {
             setQuickChessOpen(false);
             setViewingQuickChess(null);
@@ -233,7 +249,8 @@ export default function App() {
   }
 
   // HOME SHRINE LANDING
-  const demoReport = reports[0];
+  const demoReport =
+    reports.find((r) => r.id === 'order_tianxin_demo_001') || reports[0];
 
   return (
     <div className="min-h-screen w-full max-w-[430px] mx-auto shrine-bg border-x border-white/5 pb-28 relative overflow-hidden">
@@ -295,12 +312,14 @@ export default function App() {
       {/* Hero Full-Impact Character Poster */}
       <section className="px-4 pt-5">
         <div className="relative rounded-3xl overflow-hidden border border-[#D4AF37]/35 shadow-2xl">
-          <img
+          <SafeImage
             src="/images/cover-xiangu.jpg"
             alt="天心仙姑主視覺"
-            className="w-full aspect-[3/4] object-cover object-top"
+            fallbackTitle="天心仙姑｜八字 × 32 顆象棋命盤"
+            className="w-full aspect-[3/4]"
+            imgClassName="w-full h-full object-cover object-top"
           />
-          <div className="absolute inset-0 bg-gradient-to-t from-[#0B0B0E] via-[#0B0B0E]/50 to-black/20" />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#0B0B0E] via-[#0B0B0E]/45 to-black/15" />
 
           {/* Live active counter pill */}
           <div className="absolute top-3.5 left-3.5 right-3.5 flex items-center justify-between">
@@ -338,10 +357,10 @@ export default function App() {
                 {demoReport && (
                   <button
                     type="button"
-                    onClick={() => handleOpenReport(demoReport)}
-                    className="py-2.5 px-2 rounded-xl bg-black/60 backdrop-blur-md border border-[#D4AF37]/35 text-[#F3D57C] text-xs font-bold hover:bg-black/80 transition"
+                    onClick={() => handleOpenDemoPreview(demoReport)}
+                    className="py-2.5 px-2 rounded-xl bg-black/65 backdrop-blur-md border border-[#D4AF37]/40 text-[#F3D57C] text-xs font-bold hover:bg-black/80 transition"
                   >
-                    偷看雙修範例 ›
+                    偷看雙修範例（5頁）›
                   </button>
                 )}
                 <button
@@ -361,31 +380,37 @@ export default function App() {
       <section className="px-4 pt-7 space-y-3">
         <div className="flex items-center justify-between">
           <h2 className="font-serif-tc text-base font-bold text-white">雙盤合參・四大生命章節</h2>
-          <span className="text-[11px] text-[#E8C96D]">八字 × 17 大象棋格局</span>
+          <span className="text-[11px] text-[#E8C96D] whitespace-nowrap shrink-0">八字 × 17 大格局</span>
         </div>
 
         <div className="grid grid-cols-2 gap-2.5">
           {[
             { num: '第一章', title: '真實底牌 × 總格＆學習格', desc: '四柱盤＋32 顆八格全盤總覽', img: '/images/ch1-essence.jpg' },
-            { num: '第二章', title: '財富大運 × 事業格(31-40)', desc: '事業戰場與收獲付出比', img: '/images/ch2-wealth.jpg' },
+            { num: '第二章', title: '財富大運 × 事業格(31-40)', desc: '事業戰場與收穫付出比', img: '/images/ch2-wealth.jpg' },
             { num: '第三章', title: '正緣檔案 × 情感格(21-30)', desc: '夫妻宮與正偏桃花貴人', img: '/images/ch3-love.jpg' },
             { num: '第四章', title: '41–80 歲流年 × 開運處方', desc: '完整 80 歲劇本與用神藥方', img: '/images/ch4-destiny.jpg' },
           ].map((c) => (
             <div
               key={c.num}
               onClick={() => setView('onboarding')}
-              className="rounded-2xl overflow-hidden bg-[#15131B] border border-white/10 hover:border-[#C81E3A]/60 transition cursor-pointer"
+              className="rounded-2xl overflow-hidden bg-[#15131B] border border-white/12 hover:border-[#C81E3A]/60 transition cursor-pointer"
             >
               <div className="relative h-24">
-                <img src={c.img} alt={c.title} className="w-full h-full object-cover" />
+                <SafeImage
+                  src={c.img}
+                  alt={c.title}
+                  fallbackTitle={c.title}
+                  className="w-full h-full"
+                  imgClassName="w-full h-full object-cover object-top"
+                />
                 <div className="absolute inset-0 bg-gradient-to-t from-[#15131B] via-transparent to-transparent" />
-                <span className="absolute top-2 left-2 text-[10px] px-2 py-0.5 rounded bg-black/70 text-[#F3D57C] font-bold">
+                <span className="absolute top-2 left-2 text-[10px] px-2 py-0.5 rounded bg-black/75 text-[#F3D57C] font-bold">
                   {c.num}
                 </span>
               </div>
               <div className="p-2.5 space-y-0.5">
                 <p className="font-serif-tc text-xs font-bold text-white">{c.title}</p>
-                <p className="text-[11px] text-zinc-400">{c.desc}</p>
+                <p className="text-[11px] text-zinc-300">{c.desc}</p>
               </div>
             </div>
           ))}
@@ -445,6 +470,7 @@ export default function App() {
         open={quickChessOpen}
         initialSaved={viewingQuickChess}
         onSaved={handleSaveQuickChess}
+        onUnsaved={handleDeleteQuickChess}
         onClose={() => {
           setQuickChessOpen(false);
           setViewingQuickChess(null);

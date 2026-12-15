@@ -30,7 +30,7 @@ export async function askTianxinXiangu(
   const chessSummary = chessLifeChart.stages
     .map(
       (s) =>
-        `${s.title}(${s.ageRange}): 中${s.analysis.pieces[0].character}/左${s.analysis.pieces[1].character}/右${s.analysis.pieces[2].character}/上${s.analysis.pieces[3].character}${s.analysis.pieces[4] ? `/下${s.analysis.pieces[4].character}` : ''}，收獲${s.analysis.gains} vs 付出${s.analysis.losses}，格局：${
+        `${s.title}(${s.ageRange}): 中${s.analysis.pieces[0].character}/左${s.analysis.pieces[1].character}/右${s.analysis.pieces[2].character}/上${s.analysis.pieces[3].character}${s.analysis.pieces[4] ? `/下${s.analysis.pieces[4].character}` : ''}，收穫${s.analysis.gains} vs 付出${s.analysis.losses}，格局：${
           s.analysis.formations.map((f) => f.name).join('、') || '平穩無特殊格局'
         }`
     )
@@ -47,7 +47,7 @@ export async function askTianxinXiangu(
 - 喜用神：${chart.favorableElements.join('、')}；忌神：${chart.unfavorableElements.join('、')}
 - 當前大運：${chart.currentDaYun ? `${chart.currentDaYun.ganZhi}（${chart.currentDaYun.startAge}-${chart.currentDaYun.endAge}歲，${chart.currentDaYun.shishen}）` : '未知'}
 
-善信一生一次・象棋五連十字命盤（總收獲 ${chessLifeChart.totalGains} vs 總付出 ${chessLifeChart.totalLosses}）：
+善信一生一次・象棋五連十字命盤（總收穫 ${chessLifeChart.totalGains} vs 總付出 ${chessLifeChart.totalLosses}）：
 ${chessSummary}`;
 
       const res = await fetch(
@@ -85,24 +85,24 @@ ${chessSummary}`;
   if (q.includes('感') || q.includes('愛') || q.includes('桃花') || q.includes('婚') || q.includes('對象')) {
     return {
       source: 'engine',
-      reply: `${name}，雙盤一起看最準——你的八字夫妻宮坐「${chart.pillars.day.zhi}」，對應象棋命盤「情感格（21–30 歲）」落出「${s3Forms}」，收獲 ${sLove.analysis.gains} 分 vs 付出 ${sLove.analysis.losses} 分。\n\n看見因，才能走出局：你不是沒有緣分，而是容易在情緒消耗裡模糊了自己的界線。現在走${curDy}，多往喜用神「${fav}」旺的場合互動，遇到消耗型對象直接止損，正緣自然會靠岸。\n\n想針對特定對象看這段時間的即時走向，也可以用首頁的「象棋單卦快占」抽五顆棋，或直接加 LINE 找仙姑一對一解卦。`,
+      reply: `${name}，雙盤一起看最準——你的八字夫妻宮坐「${chart.pillars.day.zhi}」，對應象棋命盤「情感格（21–30 歲）」落出「${s3Forms}」，收穫 ${sLove.analysis.gains} 分 vs 付出 ${sLove.analysis.losses} 分。\n\n看見因，才能走出局：你不是沒有緣分，而是容易在情緒消耗裡模糊了自己的界線。現在走${curDy}，多往喜用神「${fav}」旺的場合互動，遇到消耗型對象直接止損，正緣自然會靠岸。\n\n想針對特定對象看這段時間的即時走向，也可以用首頁的「象棋單卦快占」抽五顆棋，或直接加 LINE 找仙姑一對一解卦。`,
     };
   }
 
   if (q.includes('錢') || q.includes('財') || q.includes('工作') || q.includes('轉職') || q.includes('事業')) {
     return {
       source: 'engine',
-      reply: `${name}，看你的八字「${dm}（${chart.strength}）× ${chart.dominantTenGod}」，再對照象棋命盤「事業格（31–40 歲）」的「${s2Forms}」（收獲 ${sCareer.analysis.gains} 分 vs 付出 ${sCareer.analysis.losses} 分），答案其實非常清楚。\n\n${
+      reply: `${name}，看你的八字「${dm}（${chart.strength}）× ${chart.dominantTenGod}」，再對照象棋命盤「事業格（31–40 歲）」的「${s2Forms}」（收穫 ${sCareer.analysis.gains} 分 vs 付出 ${sCareer.analysis.losses} 分），答案其實非常清楚。\n\n${
         sCareer.analysis.gains >= sCareer.analysis.losses
-          ? '你的棋局屬於「付出能換回實質收獲」的結構，現在走' + curDy + '，順著喜用神「' + fav + '」大膽爭取更大舞台就對了！'
-          : '這局顯示你容易「付出比收獲多、替別人扛太多責任」，在' + curDy + '千萬別用忌神「' + unfav + '」的方式硬撐，先談清楚回報機制再投入。'
+          ? '你的棋局屬於「付出能換回實質收穫」的結構，現在走' + curDy + '，順著喜用神「' + fav + '」大膽爭取更大舞台就對了！'
+          : '這局顯示你容易「付出比收穫多、替別人扛太多責任」，在' + curDy + '千萬別用忌神「' + unfav + '」的方式硬撐，先談清楚回報機制再投入。'
       }\n\n若想針對具體職缺或合作案比較選項，點右上角鑰匙填入 Gemini API Key，或到首頁用「象棋單卦快占」各抽一卦最精準。`,
     };
   }
 
   return {
     source: 'engine',
-    reply: `${name}，把你的八字（${dm}・${chart.strength}）和一生一次的五連十字象棋命盤（總收獲 ${chessLifeChart.totalGains} vs 總付出 ${chessLifeChart.totalLosses}）合在一起看，你目前的生命劇本正走到${curDy}的關鍵轉場。\n\n你命盤裡出現的關鍵格局「${
+    reply: `${name}，把你的八字（${dm}・${chart.strength}）和一生一次的五連十字象棋命盤（總收穫 ${chessLifeChart.totalGains} vs 總付出 ${chessLifeChart.totalLosses}）合在一起看，你目前的生命劇本正走到${curDy}的關鍵轉場。\n\n你命盤裡出現的關鍵格局「${
       chessLifeChart.allFormationNames.slice(0, 4).join('、') || '穩健平局'
     }」，其實都在提醒你同一件事：別再被忌神「${unfav}」的慣性牽著走，把能量調回喜用神「${fav}」，該斷的消耗果斷放手。\n\n「看見因，走出局」——棋局與八字只是幫你亮起燈塔，真正改寫劇情的永遠是你接下來的每一步選擇。`,
   };

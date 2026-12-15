@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Lock, Sparkles } from 'lucide-react';
 import { STAGE_META, type ChessLifeChart, type ChessPiece } from '../lib/chessEngine';
 
@@ -39,6 +39,10 @@ export const ChessLifeChartCard: React.FC<ChessLifeChartCardProps> = ({
 }) => {
   const [activeStage, setActiveStage] = useState(initialStage);
 
+  useEffect(() => {
+    setActiveStage(initialStage);
+  }, [initialStage]);
+
   const stage = chart.stages[activeStage] || chart.stages[0];
   const { analysis } = stage;
   const p = chart.pieces32;
@@ -61,15 +65,21 @@ export const ChessLifeChartCard: React.FC<ChessLifeChartCardProps> = ({
           <span className="text-[11px] font-bold text-[#F3D57C] flex items-center gap-1">
             <Lock className="w-3 h-3" /> 一生一次・32 顆八格象棋命盤
           </span>
-          <p className="text-[11px] text-zinc-400 mt-0.5">
-            總格至 80 歲全盤｜總收獲{' '}
+          <p className="text-[11px] text-zinc-300 mt-0.5">
+            總格至 80 歲全盤｜總收穫{' '}
             <span className="text-[#F3D57C] font-bold">{chart.totalGains}</span> vs 總付出{' '}
-            <span className="text-[#FF8CA6] font-bold">{chart.totalLosses}</span>
+            <span className="text-[#FF9BB0] font-bold">{chart.totalLosses}</span>
           </p>
         </div>
         <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#C81E3A]/20 border border-[#C81E3A]/40 text-[#FF9BB0] shrink-0">
           32顆封印
         </span>
+      </div>
+
+      {/* Beginner Note for 總格 & 收穫/付出 */}
+      <div className="rounded-xl bg-black/35 border border-white/10 px-3 py-2 text-[11px] text-zinc-300 leading-relaxed">
+        <span className="text-[#F3D57C] font-bold">白話說明：</span>
+        最上方第一組「總格」看一生底色，往下每十年一格。以中央棋顏色為我方，吃掉周圍敵棋計「收穫」、被吃計「付出」（大吃小、兵卒吃將帥）；收穫＞付出代表順風有回報，付出＞收穫代表容易過度承擔。
       </div>
 
       {/* 8-Stage Selector Pills */}
@@ -136,7 +146,7 @@ export const ChessLifeChartCard: React.FC<ChessLifeChartCardProps> = ({
                   </div>
                   <span
                     className={`pl-1 text-[9px] font-bold whitespace-nowrap truncate ${
-                      activeStage === k ? 'text-[#F3D57C]' : 'text-zinc-500'
+                      activeStage === k ? 'text-[#F3D57C]' : 'text-zinc-300'
                     }`}
                   >
                     {meta.shortLabel}
@@ -166,17 +176,24 @@ export const ChessLifeChartCard: React.FC<ChessLifeChartCardProps> = ({
             </p>
           </div>
 
-          <div className="rounded-xl bg-[#1E141B] border border-[#C81E3A]/35 p-3">
-            <p className="text-[10px] text-zinc-400 mb-1">本格計分（收獲 vs 付出）</p>
+          <div className="rounded-xl bg-[#1E141B] border border-[#C81E3A]/35 p-3 space-y-1.5">
+            <p className="text-[10px] text-zinc-300">本格計分（收穫 vs 付出）</p>
             <div className="flex items-center justify-between text-sm font-black">
               <div className="text-[#F3D57C]">
-                收獲 <span className="text-lg">{analysis.gains}</span>
+                收穫 <span className="text-lg">{analysis.gains}</span>
               </div>
-              <span className="text-zinc-400 font-bold">{cmp}</span>
-              <div className="text-[#FF8CA6]">
+              <span className="text-zinc-300 font-bold">{cmp}</span>
+              <div className="text-[#FF9BB0]">
                 付出 <span className="text-lg">{analysis.losses}</span>
               </div>
             </div>
+            <p className="text-[10px] text-zinc-300 leading-relaxed">
+              {analysis.gains > analysis.losses
+                ? '代表這段時期回報大於消耗，順勢出手容易看到成果。'
+                : analysis.gains < analysis.losses
+                ? '代表這段時期容易投入多於回報，須先設好界線再承擔。'
+                : '代表投入與回報持平，一分耕耘換一分實得。'}
+            </p>
             {(analysis.hasGoodFriendHalf || analysis.protectedColor) && (
               <div className="flex flex-wrap gap-1 mt-2 pt-2 border-t border-white/10">
                 {analysis.hasGoodFriendHalf && (
@@ -213,14 +230,14 @@ export const ChessLifeChartCard: React.FC<ChessLifeChartCardProps> = ({
                 ))}
               </div>
             )}
-            <p className="text-[10px] text-zinc-500 leading-relaxed">
+            <p className="text-[10px] text-zinc-300 leading-relaxed">
               完整情境劇情、注意事項與天心破解之法詳見下方命書內文
             </p>
           </div>
         </div>
       </div>
 
-      <p className="text-center text-[10px] text-zinc-500">
+      <p className="text-center text-[10px] text-zinc-300">
         👆 點擊左側 32 顆命盤或上方「總格～71-80歲」按鈕，可切換檢視每一段生命棋局
       </p>
     </div>
