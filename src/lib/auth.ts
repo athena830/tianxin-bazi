@@ -8,22 +8,38 @@ export interface AuthState {
   authenticated: boolean;
   user: LineUser | null;
   lineConfigured: boolean;
+  tickets: number;
+  isAdmin: boolean;
 }
 
 export async function fetchAuthState(): Promise<AuthState> {
   try {
     const res = await fetch('/api/auth/me', { credentials: 'include' });
     if (!res.ok) {
-      return { authenticated: false, user: null, lineConfigured: false };
+      return {
+        authenticated: false,
+        user: null,
+        lineConfigured: false,
+        tickets: 0,
+        isAdmin: false,
+      };
     }
-    const data = (await res.json()) as AuthState;
+    const data = (await res.json()) as Partial<AuthState>;
     return {
       authenticated: Boolean(data.authenticated && data.user),
       user: data.user || null,
       lineConfigured: Boolean(data.lineConfigured),
+      tickets: typeof data.tickets === 'number' ? data.tickets : 0,
+      isAdmin: Boolean(data.isAdmin),
     };
   } catch {
-    return { authenticated: false, user: null, lineConfigured: false };
+    return {
+      authenticated: false,
+      user: null,
+      lineConfigured: false,
+      tickets: 0,
+      isAdmin: false,
+    };
   }
 }
 

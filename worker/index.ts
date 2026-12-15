@@ -5,6 +5,18 @@ export interface Env {
   LINE_CHANNEL_SECRET?: string;
   SESSION_SECRET?: string;
   GEMINI_API_KEY?: string;
+  ADMIN_LINE_USER_IDS?: string;
+}
+
+const DEFAULT_ADMIN_LINE_IDS = ['U764aef8b9529ab525363445bdec4b1e7'];
+
+function isAdminUser(userId: string, env: Env): boolean {
+  const configured = (env.ADMIN_LINE_USER_IDS || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const allowed = configured.length > 0 ? configured : DEFAULT_ADMIN_LINE_IDS;
+  return allowed.includes(userId);
 }
 
 interface SessionUser {
@@ -307,13 +319,72 @@ ${body.chessStagesSummary}
         return jsonResponse({ ok: true, narrative: aiNarrative });
       }
 
+      // === PUBLIC REVIEWS (Latest 10 approved reviews for Home landing) ===
+      if (pathname === '/api/reviews' && request.method === 'GET') {
+        try {
+          const rows = await env.DB.prepare(
+            `SELECT id, display_name_masked, city, day_master_tag, source_type, rating, content, created_at, reviewed_at
+             FROM reviews
+             WHERE status = 'approved'
+             ORDER BY COALESCE(NULLIF(reviewed_at, ''), created_at) DESC
+             LIMIT 10`
+          ).all<{
+            id: string;
+            display_name_masked: string;
+            city: string;
+            day_master_tag: string;
+            source_type: string;
+            rating: number;
+            content: string;
+            created_at: string;
+            reviewed_at: string;
+          }>();
+
+          const countRow = await env.DB.prepare(
+            `SELECT COUNT(*) AS cnt, AVG(rating) AS avg_rating FROM reviews WHERE status = 'approved'`
+          ).first<{ cnt: number; avg_rating: number | null }>();
+
+          return jsonResponse({
+            items: (rows.results || []).map((r) => ({
+              id: r.id,
+              displayNameMasked: r.display_name_masked,
+              city: r.city,
+              dayMasterTag: r.day_master_tag,
+              sourceType: r.source_type,
+              rating: r.rating,
+              content: r.content,
+              createdAt: r.created_at,
+            })),
+            totalApproved: countRow?.cnt ?? 0,
+            avgRating: countRow?.avg_rating ? Number(countRow.avg_rating.toFixed(1)) : 5.0,
+          });
+        } catch {
+          return jsonResponse({ items: [], totalApproved: 0, avgRating: 5.0 });
+        }
+      }
+
       // === LINE AUTH ===
       if (pathname === '/api/auth/me' && request.method === 'GET') {
         const user = await getCurrentUser(request, env);
+        let tickets = 0;
+        if (user) {
+          try {
+            const row = await env.DB.prepare(
+              `SELECT quick_chess_tickets FROM users WHERE line_user_id = ?1`
+            )
+              .bind(user.id)
+              .first<{ quick_chess_tickets: number }>();
+            tickets = row?.quick_chess_tickets ?? 0;
+          } catch {
+            tickets = 0;
+          }
+        }
         return jsonResponse({
           authenticated: Boolean(user),
           user,
           lineConfigured: Boolean(env.LINE_CHANNEL_ID && env.LINE_CHANNEL_SECRET),
+          tickets,
+          isAdmin: user ? isAdminUser(user.id, env) : false,
         });
       }
 
@@ -573,6 +644,168 @@ ${body.chessStagesSummary}
           .bind(id, user.id)
           .run();
         return jsonResponse({ ok: true, id });
+      }
+
+      // === USER REVIEW SUBMISSION (Pre-moderated; +3 quick chess tickets granted on approval) ===
+      if (pathname === '/api/reviews' && request.method === 'POST') {
+        const body = (await request.json()) as {
+          displayNameMasked?: string;
+          city?: string;
+          dayMasterTag?: string;
+          sourceType?: string;
+          sourceId?: string;
+          rating?: number;
+          content?: string;
+        };
+
+        const content = (body.content || '').trim();
+        if (content.length < 8) {
+          return jsonResponse({ error: '心得內容請至少輸入 8 個字喔！' }, 400);
+        }
+        if (content.length > 220) {
+          return jsonResponse({ error: '心得內容請精簡在 220 字以內' }, 400);
+        }
+
+        const rating = Math.max(1, Math.min(5, Math.round(Number(body.rating) || 5)));
+        const sourceType = body.sourceType === 'quick_chess' ? 'quick_chess' : 'life_report';
+        const sourceId = (body.sourceId || '').trim().slice(0, 80);
+
+        if (sourceId) {
+          const existing = await env.DB.prepare(
+            `SELECT id FROM reviews WHERE user_id = ?1 AND source_id = ?2 LIMIT 1`
+          )
+            .bind(user.id, sourceId)
+            .first<{ id: string }>();
+          if (existing) {
+            return jsonResponse({ error: '這份結果您已經送出過評價囉，感謝您的回饋！' }, 409);
+          }
+        }
+
+        const masked =
+          (body.displayNameMasked || '').trim().slice(0, 20) ||
+          `${(user.displayName || '善').slice(0, 1)}**`;
+        const city = (body.city || '').trim().slice(0, 16);
+        const dayMasterTag = (body.dayMasterTag || '雙修善信').trim().slice(0, 40);
+        const id = `rev_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+        const now = new Date().toISOString();
+
+        await env.DB.prepare(
+          `INSERT INTO reviews (id, user_id, display_name_masked, city, day_master_tag, source_type, source_id, rating, content, status, reward_granted, created_at, reviewed_at)
+           VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, 'pending', 0, ?10, '')`
+        )
+          .bind(id, user.id, masked, city, dayMasterTag, sourceType, sourceId, rating, content, now)
+          .run();
+
+        console.log(JSON.stringify({ event: 'review_submitted', id, userId: user.id, sourceType }));
+        return jsonResponse({ ok: true, id, status: 'pending' }, 201);
+      }
+
+      // === ADMIN REVIEW MODERATION (Owner LINE ID only) ===
+      if (pathname === '/api/admin/reviews' && request.method === 'GET') {
+        if (!isAdminUser(user.id, env)) {
+          return jsonResponse({ error: 'Forbidden' }, 403);
+        }
+        const rows = await env.DB.prepare(
+          `SELECT id, user_id, display_name_masked, city, day_master_tag, source_type, source_id, rating, content, status, reward_granted, created_at, reviewed_at
+           FROM reviews
+           ORDER BY CASE status WHEN 'pending' THEN 0 WHEN 'approved' THEN 1 ELSE 2 END, created_at DESC
+           LIMIT 100`
+        ).all<{
+          id: string;
+          user_id: string;
+          display_name_masked: string;
+          city: string;
+          day_master_tag: string;
+          source_type: string;
+          source_id: string;
+          rating: number;
+          content: string;
+          status: string;
+          reward_granted: number;
+          created_at: string;
+          reviewed_at: string;
+        }>();
+
+        return jsonResponse({
+          items: (rows.results || []).map((r) => ({
+            id: r.id,
+            userId: r.user_id,
+            displayNameMasked: r.display_name_masked,
+            city: r.city,
+            dayMasterTag: r.day_master_tag,
+            sourceType: r.source_type,
+            sourceId: r.source_id,
+            rating: r.rating,
+            content: r.content,
+            status: r.status,
+            rewardGranted: Boolean(r.reward_granted),
+            createdAt: r.created_at,
+            reviewedAt: r.reviewed_at,
+          })),
+        });
+      }
+
+      if (pathname.startsWith('/api/admin/reviews/') && pathname.endsWith('/moderate') && request.method === 'POST') {
+        if (!isAdminUser(user.id, env)) {
+          return jsonResponse({ error: 'Forbidden' }, 403);
+        }
+        const id = decodeURIComponent(
+          pathname.slice('/api/admin/reviews/'.length, -'/moderate'.length)
+        );
+        const body = (await request.json()) as { action?: 'approve' | 'reject' };
+        if (body.action !== 'approve' && body.action !== 'reject') {
+          return jsonResponse({ error: 'Invalid action' }, 400);
+        }
+
+        const existing = await env.DB.prepare(
+          `SELECT id, user_id, reward_granted FROM reviews WHERE id = ?1`
+        )
+          .bind(id)
+          .first<{ id: string; user_id: string; reward_granted: number }>();
+
+        if (!existing) {
+          return jsonResponse({ error: 'Review not found' }, 404);
+        }
+
+        const now = new Date().toISOString();
+        let ticketsAwarded = 0;
+
+        if (body.action === 'approve') {
+          if (existing.reward_granted === 0) {
+            await env.DB.batch([
+              env.DB.prepare(
+                `UPDATE reviews SET status = 'approved', reward_granted = 1, reviewed_at = ?1 WHERE id = ?2`
+              ).bind(now, id),
+              env.DB.prepare(
+                `UPDATE users SET quick_chess_tickets = quick_chess_tickets + 3 WHERE line_user_id = ?1`
+              ).bind(existing.user_id),
+            ]);
+            ticketsAwarded = 3;
+          } else {
+            await env.DB.prepare(
+              `UPDATE reviews SET status = 'approved', reviewed_at = ?1 WHERE id = ?2`
+            )
+              .bind(now, id)
+              .run();
+          }
+        } else {
+          await env.DB.prepare(
+            `UPDATE reviews SET status = 'rejected', reviewed_at = ?1 WHERE id = ?2`
+          )
+            .bind(now, id)
+            .run();
+        }
+
+        console.log(
+          JSON.stringify({
+            event: 'review_moderated',
+            id,
+            action: body.action,
+            ticketsAwarded,
+            targetUserId: existing.user_id,
+          })
+        );
+        return jsonResponse({ ok: true, id, status: body.action === 'approve' ? 'approved' : 'rejected', ticketsAwarded });
       }
 
       return jsonResponse({ error: 'Not Found' }, 404);

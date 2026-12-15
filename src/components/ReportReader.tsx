@@ -12,15 +12,19 @@ import {
   X,
 } from 'lucide-react';
 import type { GeneratedReport, ReportChapter, ReportSection } from '../types/bazi';
+import type { LineUser } from '../lib/auth';
 import { BaziChartCard } from './BaziChartCard';
 import { ChessLifeChartCard } from './ChessLifeChartCard';
 import { GlossaryDrawer } from './GlossaryDrawer';
 import { GlossaryText } from './GlossaryText';
+import { ReviewFormCard } from './ReviewFormCard';
 import { SafeImage } from './SafeImage';
 
 interface ReportReaderProps {
   report: GeneratedReport;
   previewMode?: boolean;
+  lineUser?: LineUser | null;
+  onLineLogin?: () => void;
   onStartOwnReport?: () => void;
   onBackHome: () => void;
   onOpenLibrary: () => void;
@@ -45,6 +49,8 @@ function splitDisplayName(rawName: string, isSample: boolean): { name: string; s
 export const ReportReader: React.FC<ReportReaderProps> = ({
   report,
   previewMode = false,
+  lineUser = null,
+  onLineLogin,
   onStartOwnReport,
   onBackHome,
   onOpenLibrary,
@@ -756,6 +762,21 @@ export const ReportReader: React.FC<ReportReaderProps> = ({
             >
               <Download className="w-4 h-4" /> 儲存各章摘要 (.txt)
             </button>
+
+            {/* Entry Point A: Real User Review Form (+3 Quick Chess Tickets on approval) */}
+            {!previewMode && onLineLogin && (
+              <ReviewFormCard
+                lineUser={lineUser}
+                onLineLogin={onLineLogin}
+                sourceType="life_report"
+                sourceId={report.id}
+                dayMasterTag={`${report.chart.dayMaster}${report.chart.dayMasterWuxing}日主 × ${
+                  report.chessLifeChart.stages[0]?.analysis.formations[0]?.name || report.chart.dominantTenGod
+                }`}
+                defaultName={displayTitle.name}
+                defaultCity={report.input.birthCity}
+              />
+            )}
 
             <a
               href="https://lin.ee/Y32sNpjt"

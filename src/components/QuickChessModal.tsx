@@ -16,12 +16,17 @@ import {
   type ChessPiece,
   type CrossAnalysis,
 } from '../lib/chessEngine';
+import type { LineUser } from '../lib/auth';
 import type { SavedQuickChess } from '../lib/storage';
 import { weaveQuickChessReading, type QuickChessDeepReading } from '../lib/storyWeaver';
+import { ReviewFormCard } from './ReviewFormCard';
 
 interface QuickChessModalProps {
   open: boolean;
   initialSaved?: SavedQuickChess | null;
+  lineUser?: LineUser | null;
+  ticketBalance?: number;
+  onLineLogin?: () => void;
   onSaved?: (item: SavedQuickChess) => Promise<boolean> | void;
   onUnsaved?: (id: string) => void;
   onClose: () => void;
@@ -32,6 +37,9 @@ const STEP_LABELS = ['中・代表自己', '左・眼前人際', '右・直接�
 export const QuickChessModal: React.FC<QuickChessModalProps> = ({
   open,
   initialSaved,
+  lineUser = null,
+  ticketBalance = 0,
+  onLineLogin,
   onSaved,
   onUnsaved,
   onClose,
@@ -375,6 +383,13 @@ export const QuickChessModal: React.FC<QuickChessModalProps> = ({
         <div className="flex-1 overflow-y-auto p-5 space-y-5">
           {phase === 'setup' && (
             <div className="space-y-4">
+              {lineUser && (
+                <div className="rounded-xl bg-[#D4AF37]/12 border border-[#D4AF37]/35 px-3.5 py-2 flex items-center justify-between text-xs">
+                  <span className="text-[#F3D57C] font-bold">🎟️ 我的象棋單卦券</span>
+                  <span className="text-white font-black">{ticketBalance} 張</span>
+                </div>
+              )}
+
               <div className="rounded-2xl bg-[#1A141E] border border-white/12 p-4 text-xs text-zinc-200 leading-relaxed space-y-1.5">
                 <p className="text-[#F3D57C] font-bold">✦ 一卦一事・親手翻開五顆十字</p>
                 <p>
@@ -610,6 +625,21 @@ export const QuickChessModal: React.FC<QuickChessModalProps> = ({
                             ))}
                           </div>
                         </div>
+
+                        {/* Entry Point B: Quick Chess Review Form (+3 Quick Chess Tickets on approval) */}
+                        {onLineLogin && (
+                          <ReviewFormCard
+                            compact
+                            lineUser={lineUser}
+                            onLineLogin={onLineLogin}
+                            sourceType="quick_chess"
+                            sourceId={currentId || `quick_${Date.now()}`}
+                            dayMasterTag={`象棋單卦 × ${
+                              analysis.formations[0]?.name || `中央${analysis.pieces[0].character}`
+                            }`}
+                            defaultName={lineUser?.displayName}
+                          />
+                        )}
 
                         <a
                           href="https://lin.ee/Y32sNpjt"

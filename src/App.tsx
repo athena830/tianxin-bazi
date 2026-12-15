@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { BookMarked, Flame, Home, Sparkles, UserCheck } from 'lucide-react';
+import { BookMarked, Flame, Home, Shield, Sparkles, Star, UserCheck } from 'lucide-react';
 import {
   fetchAuthState,
   logoutLine,
   startLineLogin,
   type LineUser,
 } from './lib/auth';
+import { fetchPublicReviews, type PublicReview } from './lib/reviews';
 import type { BirthInput, GeneratedReport } from './types/bazi';
 import type { ChessLifeChart } from './lib/chessEngine';
 import { calculateBaziChart } from './lib/baziEngine';
@@ -29,6 +30,7 @@ import { ONBOARDING_DRAFT_KEY, OnboardingFunnel } from './components/OnboardingF
 import { ReportReader } from './components/ReportReader';
 import { ReportLibrary } from './components/ReportLibrary';
 import { QuickChessModal } from './components/QuickChessModal';
+import { AdminReviewModal } from './components/AdminReviewModal';
 import { SafeImage } from './components/SafeImage';
 
 type ViewMode = 'home' | 'onboarding' | 'reader' | 'library';
@@ -71,8 +73,18 @@ export default function App() {
   const [quickChessOpen, setQuickChessOpen] = useState(false);
   const [viewingQuickChess, setViewingQuickChess] = useState<SavedQuickChess | null>(null);
   const [lineUser, setLineUser] = useState<LineUser | null>(null);
+  const [ticketBalance, setTicketBalance] = useState(0);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [adminModalOpen, setAdminModalOpen] = useState(false);
+  const [publicReviews, setPublicReviews] = useState<PublicReview[]>([]);
+  const [showAllReviews, setShowAllReviews] = useState(false);
   const [authToast, setAuthToast] = useState<string | null>(null);
   const [liveCount, setLiveCount] = useState(36);
+
+  const refreshPublicReviews = async () => {
+    const data = await fetchPublicReviews();
+    setPublicReviews(data.items);
+  };
 
   const showAuthToast = (msg: string) => {
     setAuthToast(msg);
@@ -98,8 +110,12 @@ export default function App() {
       window.history.replaceState({}, '', window.location.pathname);
     }
 
+    void refreshPublicReviews();
+
     fetchAuthState().then(async (state) => {
       setLineUser(state.user);
+      setTicketBalance(state.tickets);
+      setIsAdmin(state.isAdmin);
       if (state.authenticated) {
         const cloudReports = await syncReportsFromCloud();
         if (cloudReports) setReports(cloudReports);
@@ -127,6 +143,8 @@ export default function App() {
   const handleLineLogout = async () => {
     await logoutLine();
     setLineUser(null);
+    setTicketBalance(0);
+    setIsAdmin(false);
     setReports(loadReports());
     setQuickChessList(loadQuickChessList());
     showAuthToast('已登出 LINE 帳號');
@@ -200,6 +218,8 @@ export default function App() {
       <ReportReader
         report={activeReport}
         previewMode={readerPreviewMode}
+        lineUser={lineUser}
+        onLineLogin={startLineLogin}
         onStartOwnReport={() => {
           setReaderPreviewMode(false);
           setView('onboarding');
@@ -217,6 +237,9 @@ export default function App() {
           reports={reports}
           quickChessList={quickChessList}
           lineUser={lineUser}
+          ticketBalance={ticketBalance}
+          isAdmin={isAdmin}
+          onOpenAdmin={() => setAdminModalOpen(true)}
           onLineLogin={startLineLogin}
           onLineLogout={handleLineLogout}
           onBackHome={() => setView('home')}
@@ -237,11 +260,22 @@ export default function App() {
         <QuickChessModal
           open={quickChessOpen}
           initialSaved={viewingQuickChess}
+          lineUser={lineUser}
+          ticketBalance={ticketBalance}
+          onLineLogin={startLineLogin}
           onSaved={handleSaveQuickChess}
           onUnsaved={handleDeleteQuickChess}
           onClose={() => {
             setQuickChessOpen(false);
             setViewingQuickChess(null);
+          }}
+        />
+        <AdminReviewModal
+          open={adminModalOpen}
+          onClose={() => setAdminModalOpen(false)}
+          onApprovedChanged={() => {
+            void refreshPublicReviews();
+            void fetchAuthState().then((s) => setTicketBalance(s.tickets));
           }}
         />
       </>
@@ -417,33 +451,91 @@ export default function App() {
         </div>
       </section>
 
-      {/* Bazi + Chess Tagged Customer Reviews */}
+      {/* Bazi + Chess Tagged Customer Reviews (Real D1 up to 10; pads with fallback until >= 3 real) */}
       <section className="px-4 pt-7 space-y-3">
-        <h2 className="font-serif-tc text-base font-bold text-white">
-          壇前善信真實評價 <span className="text-[#FF5C85]">🔥</span>
-        </h2>
-
-        <div className="space-y-2.5">
-          {REVIEWS.map((rev, idx) => (
-            <div
-              key={idx}
-              className="rounded-2xl p-4 bg-[#14131A] border border-white/10 space-y-2"
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="font-serif-tc text-base font-bold text-white">
+            壇前善信真實評價 <span className="text-[#FF5C85]">🔥</span>
+          </h2>
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={() => setAdminModalOpen(true)}
+              className="text-[11px] px-2.5 py-1 rounded-full bg-[#D4AF37]/20 border border-[#D4AF37]/45 text-[#F3D57C] font-bold flex items-center gap-1"
             >
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#C81E3A]/20 text-[#FF9BB0] font-bold">
-                    {rev.dayMaster}
-                  </span>
-                  <span className="text-xs text-zinc-400">{rev.user}</span>
-                </div>
-                <span className="text-[10px] px-2 py-0.5 rounded bg-[#D4AF37]/15 text-[#F3D57C] font-medium flex items-center gap-1 shrink-0">
-                  <UserCheck className="w-3 h-3" /> {rev.repeat}
-                </span>
-              </div>
-              <p className="text-xs text-zinc-200 leading-relaxed">{rev.text}</p>
-            </div>
-          ))}
+              <Shield className="w-3 h-3" /> 審核評價
+            </button>
+          )}
         </div>
+
+        <p className="text-[11px] text-zinc-300">
+          排完完整命書或象棋單卦後留下真實心得，審核上架即贈 <span className="text-[#F3D57C] font-bold">3 張象棋單卦券</span> 🎟️
+        </p>
+
+        {(() => {
+          const realCards = publicReviews.slice(0, 10).map((r) => ({
+            id: r.id,
+            dayMaster: r.dayMasterTag,
+            user: `${r.city ? `${r.city}・` : ''}${r.displayNameMasked}`,
+            badge: r.sourceType === 'quick_chess' ? '象棋單卦實測' : '終生命書實測',
+            rating: r.rating,
+            text: r.content,
+          }));
+
+          const fallbackNeeded = Math.max(0, 3 - realCards.length);
+          const fallbackCards = REVIEWS.slice(0, fallbackNeeded).map((rev, idx) => ({
+            id: `fallback_${idx}`,
+            dayMaster: rev.dayMaster,
+            user: rev.user,
+            badge: rev.repeat,
+            rating: 5,
+            text: rev.text,
+          }));
+
+          const combined = [...realCards, ...fallbackCards].slice(0, 10);
+          const displayed = showAllReviews ? combined : combined.slice(0, 3);
+
+          return (
+            <div className="space-y-2.5">
+              {displayed.map((rev) => (
+                <div
+                  key={rev.id}
+                  className="rounded-2xl p-4 bg-[#14131A] border border-white/10 space-y-2"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#C81E3A]/20 text-[#FF9BB0] font-bold">
+                        {rev.dayMaster}
+                      </span>
+                      <span className="text-xs text-zinc-300">{rev.user}</span>
+                    </div>
+                    <span className="text-[10px] px-2 py-0.5 rounded bg-[#D4AF37]/15 text-[#F3D57C] font-medium flex items-center gap-1 shrink-0">
+                      <UserCheck className="w-3 h-3" /> {rev.badge}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-0.5">
+                    {Array.from({ length: rev.rating }).map((_, sIdx) => (
+                      <Star key={sIdx} className="w-3 h-3 text-[#F3D57C] fill-[#F3D57C]" />
+                    ))}
+                  </div>
+                  <p className="text-xs text-zinc-100 leading-relaxed">{rev.text}</p>
+                </div>
+              ))}
+
+              {combined.length > 3 && (
+                <button
+                  type="button"
+                  onClick={() => setShowAllReviews((v) => !v)}
+                  className="w-full py-2.5 rounded-xl bg-white/[0.05] border border-white/12 text-xs font-bold text-[#F3D57C] hover:bg-white/10 transition"
+                >
+                  {showAllReviews
+                    ? '收合部分評價 ▲'
+                    : `查看全部最新 ${combined.length} 則真實評價 ▼`}
+                </button>
+              )}
+            </div>
+          );
+        })()}
       </section>
 
       {/* Floating Temple Worship Shortcut Widget */}
@@ -469,11 +561,23 @@ export default function App() {
       <QuickChessModal
         open={quickChessOpen}
         initialSaved={viewingQuickChess}
+        lineUser={lineUser}
+        ticketBalance={ticketBalance}
+        onLineLogin={startLineLogin}
         onSaved={handleSaveQuickChess}
         onUnsaved={handleDeleteQuickChess}
         onClose={() => {
           setQuickChessOpen(false);
           setViewingQuickChess(null);
+        }}
+      />
+
+      <AdminReviewModal
+        open={adminModalOpen}
+        onClose={() => setAdminModalOpen(false)}
+        onApprovedChanged={() => {
+          void refreshPublicReviews();
+          void fetchAuthState().then((s) => setTicketBalance(s.tickets));
         }}
       />
     </div>
