@@ -387,8 +387,14 @@ export default function App() {
                 onClick={() => setView('onboarding')}
                 className="w-full py-3.5 rounded-xl bg-gradient-to-r from-[#C81E3A] to-[#9E142C] text-white font-black text-sm crimson-glow hover:brightness-110 active:scale-[0.99] transition flex items-center justify-center gap-2"
               >
-                <Flame className="w-4 h-4 text-[#F3D57C]" /> 排雙修終生命書（一生一次）
+                <Flame className="w-4 h-4 text-[#F3D57C]" /> 排雙修終生命書（18 頁完整版）
               </button>
+
+              <div className="flex items-center justify-center gap-2 text-[11px] bg-black/45 rounded-lg py-1.5 px-3 border border-[#D4AF37]/25">
+                <span className="text-zinc-400 line-through">原價 NT$ 2,000</span>
+                <span className="text-[#F3D57C] font-black">線上優惠 NT$ 680</span>
+                <span className="text-zinc-300">· 可輸入優惠碼折抵</span>
+              </div>
 
               <div className="grid grid-cols-2 gap-2">
                 {demoReport && (

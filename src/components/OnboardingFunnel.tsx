@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowLeft, ChevronRight, Lock, ShieldCheck, Sparkles } from 'lucide-react';
+import { ArrowLeft, ChevronRight, ExternalLink, Lock, ShieldCheck, Sparkles, Tag } from 'lucide-react';
 import type { BirthInput, CalendarType, FocusArea, Gender } from '../types/bazi';
 import type { LineUser } from '../lib/auth';
+import { redeemFreeCoupon, validateCoupon, type CouponInfo } from '../lib/reviews';
 import { CITY_LONGITUDES } from '../lib/baziEngine';
 import {
   buildChessLifeChart,
@@ -173,6 +174,52 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
       : null;
 
   const totalSteps = 8;
+
+  // Coupon & Checkout state (Original NT$2000 -> Online NT$680)
+  const [couponInput, setCouponInput] = useState('');
+  const [appliedCoupon, setAppliedCoupon] = useState<CouponInfo | null>(null);
+  const [couponChecking, setCouponChecking] = useState(false);
+  const [couponError, setCouponError] = useState<string | null>(null);
+  const [checkoutNotice, setCheckoutNotice] = useState(false);
+  const [redeeming, setRedeeming] = useState(false);
+
+  const finalPrice = appliedCoupon ? appliedCoupon.finalPrice : 680;
+
+  const handleApplyCoupon = async () => {
+    setCouponError(null);
+    setCheckoutNotice(false);
+    const code = couponInput.trim().toUpperCase();
+    if (!code) {
+      setCouponError('請先輸入優惠碼');
+      return;
+    }
+    setCouponChecking(true);
+    const res = await validateCoupon(code);
+    setCouponChecking(false);
+    if (!res.ok || !res.coupon) {
+      setAppliedCoupon(null);
+      setCouponError(res.error || '優惠碼無效或已停用');
+      return;
+    }
+    setAppliedCoupon(res.coupon);
+    setCouponInput(res.coupon.code);
+  };
+
+  const handleFinalCheckoutOrUnlock = async () => {
+    if (finalPrice === 0 && appliedCoupon) {
+      setRedeeming(true);
+      setCouponError(null);
+      const res = await redeemFreeCoupon(appliedCoupon.code);
+      setRedeeming(false);
+      if (!res.ok) {
+        setCouponError(res.error || '優惠碼核銷失敗，請重試');
+        return;
+      }
+      handleSubmitAll();
+      return;
+    }
+    setCheckoutNotice(true);
+  };
 
   const handleSubmitAll = () => {
     setPhase('calculating');
@@ -842,7 +889,7 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
             </div>
 
             <div className="rounded-xl bg-[#19141E] border border-[#D4AF37]/25 p-3.5 text-xs text-zinc-300 space-y-1">
-              <p className="text-[#F3D57C] font-bold">即將為你啟封雙修命書：</p>
+              <p className="text-[#F3D57C] font-bold">即將為你啟封 18 頁雙修終生命書：</p>
               <p>
                 {name || '善信'}（{gender === 'female' ? '女' : '男'}）·{' '}
                 {calendarType === 'solar' ? '國曆' : '農曆'} {year}/{month}/{day}{' '}
@@ -852,6 +899,101 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
               <p className="text-[#FF9BB0]">
                 ✓ 已定盤 32 顆八格象棋命盤（一生一次永久封印）
               </p>
+            </div>
+
+            {/* Pricing & Coupon Redemption Card */}
+            <div className="rounded-2xl bg-gradient-to-b from-[#23141E] to-[#15111A] border border-[#D4AF37]/45 p-4 space-y-3">
+              <div className="flex items-end justify-between gap-2">
+                <div>
+                  <p className="text-xs font-bold text-[#F3D57C]">18 頁八字 × 32 顆象棋終生命書</p>
+                  <p className="text-[11px] text-zinc-300 mt-0.5">
+                    原價 <span className="line-through text-zinc-400">NT$ 2,000</span>
+                    {appliedCoupon ? (
+                      <span className="ml-2 text-emerald-300 font-bold">
+                        已套用優惠碼折抵
+                      </span>
+                    ) : (
+                      <span className="ml-2 text-[#FF9BB0] font-bold">線上優惠 34 折</span>
+                    )}
+                  </p>
+                </div>
+                <div className="text-right shrink-0">
+                  <span className="text-[10px] text-zinc-300 block">結帳金額</span>
+                  <span className="font-serif-tc text-2xl font-black text-[#F3D57C]">
+                    NT$ {finalPrice}
+                  </span>
+                </div>
+              </div>
+
+              {/* Coupon Input */}
+              <div className="space-y-1.5 pt-2 border-t border-white/10">
+                <label className="text-[11px] text-zinc-300 flex items-center gap-1">
+                  <Tag className="w-3.5 h-3.5 text-[#D4AF37]" /> 有優惠碼嗎？輸入即刻折價
+                </label>
+                {appliedCoupon ? (
+                  <div className="flex items-center justify-between gap-2 rounded-xl bg-emerald-500/15 border border-emerald-500/40 px-3 py-2 text-xs">
+                    <div className="min-w-0">
+                      <span className="font-mono font-black text-emerald-300">
+                        {appliedCoupon.code}
+                      </span>
+                      <span className="text-zinc-200 ml-1.5 text-[11px]">
+                        （{appliedCoupon.label} · NT$ {appliedCoupon.finalPrice}）
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAppliedCoupon(null);
+                        setCouponInput('');
+                        setCheckoutNotice(false);
+                      }}
+                      className="text-[11px] text-zinc-300 hover:text-white underline shrink-0"
+                    >
+                      移除
+                    </button>
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      value={couponInput}
+                      onChange={(e) => {
+                        setCouponInput(e.target.value.toUpperCase());
+                        setCouponError(null);
+                      }}
+                      placeholder="請輸入優惠碼"
+                      className="flex-1 px-3 py-2.5 rounded-xl bg-black/40 border border-white/15 text-xs text-white font-mono placeholder:text-zinc-400 focus:outline-none focus:border-[#D4AF37]"
+                    />
+                    <button
+                      type="button"
+                      disabled={couponChecking}
+                      onClick={handleApplyCoupon}
+                      className="px-4 py-2.5 rounded-xl bg-[#D4AF37]/20 border border-[#D4AF37]/50 text-[#F3D57C] text-xs font-bold hover:bg-[#D4AF37]/30 disabled:opacity-50 shrink-0"
+                    >
+                      {couponChecking ? '驗證中…' : '套用'}
+                    </button>
+                  </div>
+                )}
+                {couponError && (
+                  <p className="text-[11px] text-rose-300 font-bold">{couponError}</p>
+                )}
+              </div>
+
+              {checkoutNotice && finalPrice > 0 && (
+                <div className="rounded-xl bg-black/45 border border-[#D4AF37]/40 p-3 space-y-2">
+                  <p className="text-[11px] text-[#F7DF94] leading-relaxed">
+                    ✦ 線上刷卡金流系統維護升級中（您目前的方案為 <strong className="text-white">NT$ {finalPrice}</strong>）。歡迎點擊下方 LINE 官方帳號由專人為您快速開通，或輸入 0 元體驗碼立即啟封！
+                  </p>
+                  <a
+                    href="https://lin.ee/Y32sNpjt"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="w-full py-2 rounded-lg bg-[#06C755]/25 border border-[#06C755]/50 text-[#7CF0A6] text-xs font-bold flex items-center justify-center gap-1.5 hover:bg-[#06C755]/35 transition"
+                  >
+                    聯繫天心仙姑 LINE 官方帳號快速開通 <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                </div>
+              )}
             </div>
           </div>
         )}
@@ -866,15 +1008,21 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
             onClick={() => setStep(step + 1)}
             className="w-full py-3.5 rounded-xl bg-gradient-to-r from-[#C81E3A] to-[#9E142C] text-white font-bold text-sm crimson-glow disabled:opacity-40 hover:brightness-110 transition flex items-center justify-center gap-1"
           >
-            {step === 0 ? '我已了解守則，開始為本人排盤' : '下一步'} <ChevronRight className="w-4 h-4" />
+            {step === 0 ? '我已了解守則，開始排盤' : '下一步'} <ChevronRight className="w-4 h-4" />
           </button>
         ) : (
           <button
             type="button"
-            onClick={handleSubmitAll}
-            className="w-full py-3.5 rounded-xl bg-gradient-to-r from-[#D4AF37] via-[#E5C158] to-[#C81E3A] text-white font-black text-sm shadow-xl hover:brightness-110 transition flex items-center justify-center gap-2"
+            disabled={redeeming}
+            onClick={handleFinalCheckoutOrUnlock}
+            className="w-full py-3.5 rounded-xl bg-gradient-to-r from-[#D4AF37] via-[#E5C158] to-[#C81E3A] text-white font-black text-sm shadow-xl hover:brightness-110 disabled:opacity-50 transition flex items-center justify-center gap-2"
           >
-            <Sparkles className="w-4 h-4" /> 立即啟封・八字 × 象棋雙修命書
+            <Sparkles className="w-4 h-4" />
+            {redeeming
+              ? '正在核銷優惠碼並啟封命書…'
+              : finalPrice === 0
+              ? '✓ 使用 0 元優惠碼・立即免費啟封 18 頁命書'
+              : `立即結帳啟封 18 頁命書（NT$ ${finalPrice}）`}
           </button>
         )}
       </div>

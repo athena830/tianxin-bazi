@@ -103,8 +103,117 @@ export async function consumeQuickChessTicket(): Promise<{
   }
 }
 
+export interface CouponInfo {
+  code: string;
+  label: string;
+  originalPrice: number;
+  onlinePrice: number;
+  finalPrice: number;
+}
+
+export interface AdminCoupon {
+  code: string;
+  label: string;
+  finalPrice: number;
+  maxUses: number;
+  usedCount: number;
+  isActive: boolean;
+  createdAt: string;
+}
+
+export async function validateCoupon(
+  code: string
+): Promise<{ ok: boolean; coupon?: CouponInfo; error?: string }> {
+  try {
+    const res = await fetch('/api/coupons/validate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code }),
+    });
+    const data = (await res.json()) as Partial<CouponInfo> & { ok?: boolean; error?: string };
+    if (!res.ok || !data.ok || !data.code || typeof data.finalPrice !== 'number') {
+      return { ok: false, error: data.error || '優惠碼無效或已停用' };
+    }
+    return {
+      ok: true,
+      coupon: {
+        code: data.code,
+        label: data.label || '',
+        originalPrice: data.originalPrice ?? 2000,
+        onlinePrice: data.onlinePrice ?? 680,
+        finalPrice: data.finalPrice,
+      },
+    };
+  } catch {
+    return { ok: false, error: '無法連線驗證優惠碼，請稍後再試' };
+  }
+}
+
+export async function redeemFreeCoupon(
+  code: string
+): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const res = await fetch('/api/coupons/redeem', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code }),
+    });
+    const data = (await res.json()) as { ok?: boolean; error?: string };
+    if (!res.ok || !data.ok) {
+      return { ok: false, error: data.error || '核銷優惠碼失敗' };
+    }
+    return { ok: true };
+  } catch {
+    return { ok: false, error: '無法連線核銷優惠碼' };
+  }
+}
+
+export async function fetchAdminCoupons(): Promise<AdminCoupon[]> {
+  try {
+    const res = await fetch('/api/admin/coupons', { credentials: 'include' });
+    if (!res.ok) return [];
+    const data = (await res.json()) as { items?: AdminCoupon[] };
+    return Array.isArray(data.items) ? data.items : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function saveAdminCoupon(payload: {
+  code: string;
+  label: string;
+  finalPrice: number;
+  maxUses: number;
+}): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const res = await fetch('/api/admin/coupons', {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const data = (await res.json()) as { ok?: boolean; error?: string };
+    if (!res.ok || !data.ok) return { ok: false, error: data.error || '儲存失敗' };
+    return { ok: true };
+  } catch {
+    return { ok: false, error: '網路異常' };
+  }
+}
+
+export async function toggleAdminCoupon(code: string): Promise<boolean> {
+  try {
+    const res = await fetch(`/api/admin/coupons/${encodeURIComponent(code)}/toggle`, {
+      method: 'POST',
+      credentials: 'include',
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
 export async function adminAdjustSelfTickets(
-  mode: 'add5' | 'reset0'
+  mode: 'add3' | 'reset0'
 ): Promise<{ ok: boolean; tickets?: number; error?: string }> {
   try {
     const res = await fetch('/api/admin/tickets/self-adjust', {

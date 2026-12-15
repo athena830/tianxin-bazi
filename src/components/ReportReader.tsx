@@ -727,12 +727,20 @@ export const ReportReader: React.FC<ReportReaderProps> = ({
                 <p className="text-xs text-zinc-200 leading-relaxed">
                   輸入你的真實出生日期與時辰，親手洗牌並落子 32 顆八格象棋，立即開啟專屬完整 <span className="text-[#F3D57C] font-bold">18 頁</span>四大章節命書（含總格、事業格、情感格與 1–80 歲流年）。
                 </p>
+                <div className="flex items-center justify-between bg-black/40 border border-[#D4AF37]/30 rounded-xl px-3.5 py-2 text-xs">
+                  <span className="text-zinc-300">
+                    原價 <span className="line-through text-zinc-400">NT$ 2,000</span>
+                  </span>
+                  <span className="text-[#F3D57C] font-black text-sm">
+                    線上優惠 NT$ 680
+                  </span>
+                </div>
                 <button
                   type="button"
                   onClick={onStartOwnReport}
                   className="w-full py-3.5 rounded-xl bg-gradient-to-r from-[#C81E3A] to-[#9E142C] text-white font-black text-sm crimson-glow hover:brightness-110 transition flex items-center justify-center gap-2"
                 >
-                  <Flame className="w-4 h-4 text-[#F3D57C]" /> 排我的命書
+                  <Flame className="w-4 h-4 text-[#F3D57C]" /> 排我的 18 頁命書
                 </button>
               </div>
             )}

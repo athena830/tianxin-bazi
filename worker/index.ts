@@ -319,6 +319,87 @@ ${body.chessStagesSummary}
         return jsonResponse({ ok: true, narrative: aiNarrative });
       }
 
+      // === PUBLIC COUPON VALIDATE & FREE REDEEM (Original NT$2000 -> Online NT$680) ===
+      if (pathname === '/api/coupons/validate' && request.method === 'POST') {
+        const body = (await request.json()) as { code?: string };
+        const code = (body.code || '').trim().toUpperCase();
+        if (!code) {
+          return jsonResponse({ ok: false, error: '請輸入優惠碼' }, 400);
+        }
+        const row = await env.DB.prepare(
+          `SELECT code, label, final_price, max_uses, used_count, is_active
+           FROM coupons WHERE code = ?1`
+        )
+          .bind(code)
+          .first<{
+            code: string;
+            label: string;
+            final_price: number;
+            max_uses: number;
+            used_count: number;
+            is_active: number;
+          }>();
+
+        if (!row || row.is_active !== 1) {
+          return jsonResponse({ ok: false, error: '優惠碼無效或已停用，請確認大小寫與拼字' }, 404);
+        }
+        if (row.max_uses > 0 && row.used_count >= row.max_uses) {
+          return jsonResponse({ ok: false, error: '此優惠碼已達使用上限' }, 410);
+        }
+
+        return jsonResponse({
+          ok: true,
+          code: row.code,
+          label: row.label,
+          originalPrice: 2000,
+          onlinePrice: 680,
+          finalPrice: row.final_price,
+        });
+      }
+
+      if (pathname === '/api/coupons/redeem' && request.method === 'POST') {
+        const body = (await request.json()) as { code?: string };
+        const code = (body.code || '').trim().toUpperCase();
+        if (!code) {
+          return jsonResponse({ ok: false, error: '請輸入優惠碼' }, 400);
+        }
+        const row = await env.DB.prepare(
+          `SELECT code, final_price, max_uses, used_count, is_active FROM coupons WHERE code = ?1`
+        )
+          .bind(code)
+          .first<{
+            code: string;
+            final_price: number;
+            max_uses: number;
+            used_count: number;
+            is_active: number;
+          }>();
+
+        if (!row || row.is_active !== 1) {
+          return jsonResponse({ ok: false, error: '優惠碼無效或已停用' }, 404);
+        }
+        if (row.final_price !== 0) {
+          return jsonResponse({ ok: false, error: '此優惠碼需搭配線上結帳使用' }, 400);
+        }
+        if (row.max_uses > 0 && row.used_count >= row.max_uses) {
+          return jsonResponse({ ok: false, error: '此優惠碼已達使用上限' }, 410);
+        }
+
+        const upd = await env.DB.prepare(
+          `UPDATE coupons
+           SET used_count = used_count + 1
+           WHERE code = ?1 AND is_active = 1 AND (max_uses = 0 OR used_count < max_uses)`
+        )
+          .bind(code)
+          .run();
+
+        if ((upd.meta?.changes ?? 0) === 0) {
+          return jsonResponse({ ok: false, error: '此優惠碼已達使用上限' }, 410);
+        }
+        console.log(JSON.stringify({ event: 'coupon_redeemed_free', code }));
+        return jsonResponse({ ok: true, code, finalPrice: 0 });
+      }
+
       // === PUBLIC REVIEWS (Latest 10 approved reviews for Home landing) ===
       if (pathname === '/api/reviews' && request.method === 'GET') {
         try {
@@ -635,10 +716,10 @@ ${body.chessStagesSummary}
         if (!isAdminUser(user.id, env)) {
           return jsonResponse({ error: 'Forbidden' }, 403);
         }
-        const body = (await request.json()) as { mode?: 'add5' | 'reset0' };
-        if (body.mode === 'add5') {
+        const body = (await request.json()) as { mode?: 'add3' | 'reset0' };
+        if (body.mode === 'add3') {
           await env.DB.prepare(
-            `UPDATE users SET quick_chess_tickets = quick_chess_tickets + 5 WHERE line_user_id = ?1`
+            `UPDATE users SET quick_chess_tickets = quick_chess_tickets + 3 WHERE line_user_id = ?1`
           )
             .bind(user.id)
             .run();
@@ -658,6 +739,91 @@ ${body.chessStagesSummary}
           .bind(user.id)
           .first<{ quick_chess_tickets: number }>();
         return jsonResponse({ ok: true, tickets: row?.quick_chess_tickets ?? 0 });
+      }
+
+      // === ADMIN COUPON MANAGEMENT (Owner LINE ID only) ===
+      if (pathname === '/api/admin/coupons' && request.method === 'GET') {
+        if (!isAdminUser(user.id, env)) {
+          return jsonResponse({ error: 'Forbidden' }, 403);
+        }
+        const rows = await env.DB.prepare(
+          `SELECT code, label, final_price, max_uses, used_count, is_active, created_at
+           FROM coupons ORDER BY final_price ASC, created_at DESC`
+        ).all<{
+          code: string;
+          label: string;
+          final_price: number;
+          max_uses: number;
+          used_count: number;
+          is_active: number;
+          created_at: string;
+        }>();
+
+        return jsonResponse({
+          items: (rows.results || []).map((c) => ({
+            code: c.code,
+            label: c.label,
+            finalPrice: c.final_price,
+            maxUses: c.max_uses,
+            usedCount: c.used_count,
+            isActive: Boolean(c.is_active),
+            createdAt: c.created_at,
+          })),
+        });
+      }
+
+      if (pathname === '/api/admin/coupons' && request.method === 'POST') {
+        if (!isAdminUser(user.id, env)) {
+          return jsonResponse({ error: 'Forbidden' }, 403);
+        }
+        const body = (await request.json()) as {
+          code?: string;
+          label?: string;
+          finalPrice?: number;
+          maxUses?: number;
+        };
+        const code = (body.code || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
+        if (code.length < 3 || code.length > 24) {
+          return jsonResponse({ error: '優惠碼需為 3–24 碼英數字' }, 400);
+        }
+        const finalPrice = Math.max(0, Math.min(2000, Math.round(Number(body.finalPrice) || 0)));
+        const maxUses = Math.max(0, Math.round(Number(body.maxUses) || 0));
+        const label = (body.label || `特惠價 NT$ ${finalPrice}`).trim().slice(0, 40);
+        const now = new Date().toISOString();
+
+        await env.DB.prepare(
+          `INSERT INTO coupons (code, label, final_price, max_uses, used_count, is_active, created_at)
+           VALUES (?1, ?2, ?3, ?4, 0, 1, ?5)
+           ON CONFLICT(code) DO UPDATE SET
+             label = excluded.label,
+             final_price = excluded.final_price,
+             max_uses = excluded.max_uses,
+             is_active = 1`
+        )
+          .bind(code, label, finalPrice, maxUses, now)
+          .run();
+
+        console.log(JSON.stringify({ event: 'admin_coupon_saved', code, finalPrice }));
+        return jsonResponse({ ok: true, code });
+      }
+
+      if (
+        pathname.startsWith('/api/admin/coupons/') &&
+        pathname.endsWith('/toggle') &&
+        request.method === 'POST'
+      ) {
+        if (!isAdminUser(user.id, env)) {
+          return jsonResponse({ error: 'Forbidden' }, 403);
+        }
+        const code = decodeURIComponent(
+          pathname.slice('/api/admin/coupons/'.length, -'/toggle'.length)
+        ).toUpperCase();
+        await env.DB.prepare(
+          `UPDATE coupons SET is_active = CASE WHEN is_active = 1 THEN 0 ELSE 1 END WHERE code = ?1`
+        )
+          .bind(code)
+          .run();
+        return jsonResponse({ ok: true, code });
       }
 
       // === QUICK CHESS HISTORY (Scoped strictly to user.id) ===
