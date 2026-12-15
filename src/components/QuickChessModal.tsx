@@ -471,9 +471,13 @@ export const QuickChessModal: React.FC<QuickChessModalProps> = ({
                   <button
                     type="button"
                     onClick={() => setCheckoutNotice(true)}
-                    className="w-full py-2.5 rounded-xl bg-gradient-to-r from-[#D4AF37] to-[#B68E25] text-[#170C10] text-xs font-black hover:brightness-110 transition shadow-lg"
+                    className="w-full py-2.5 px-3 rounded-xl bg-gradient-to-r from-[#D4AF37] to-[#B68E25] text-[#170C10] text-xs font-black hover:brightness-110 transition shadow-lg flex items-center justify-center gap-1.5 flex-wrap"
                   >
-                    🎟️ 立即加購單卦券（3 張組 · NT$ 99）
+                    <span>🎟️ 立即加購單卦券（3 張組）</span>
+                    <span className="line-through opacity-70 font-bold text-[11px]">原價 NT$ 99</span>
+                    <span className="px-2 py-0.5 rounded-full bg-[#C81E3A] text-white text-[11px] font-black">
+                      限時優惠 NT$ 49
+                    </span>
                   </button>
 
                   {checkoutNotice && (
