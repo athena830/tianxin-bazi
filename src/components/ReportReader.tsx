@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   BookOpen,
+  Calendar,
   ChevronLeft,
   ChevronRight,
   Download,
@@ -26,6 +27,7 @@ interface ReportReaderProps {
   lineUser?: LineUser | null;
   onLineLogin?: () => void;
   onStartOwnReport?: () => void;
+  onOpenCalendar?: (report: GeneratedReport) => void;
   onBackHome: () => void;
   onOpenLibrary: () => void;
 }
@@ -52,6 +54,7 @@ export const ReportReader: React.FC<ReportReaderProps> = ({
   lineUser = null,
   onLineLogin,
   onStartOwnReport,
+  onOpenCalendar,
   onBackHome,
   onOpenLibrary,
 }) => {
@@ -762,6 +765,16 @@ export const ReportReader: React.FC<ReportReaderProps> = ({
                 </div>
               ))}
             </div>
+
+            {onOpenCalendar && (
+              <button
+                type="button"
+                onClick={() => onOpenCalendar(report)}
+                className="w-full py-3.5 px-3 rounded-xl bg-gradient-to-r from-[#2B1424] to-[#1A1328] border border-[#D4AF37]/55 text-[#F3D57C] text-xs font-black hover:brightness-110 transition flex items-center justify-center gap-1.5 shadow-lg"
+              >
+                <Calendar className="w-4 h-4 shrink-0" /> 看我的 2027 行動月曆（前 2 個月免費）
+              </button>
+            )}
 
             <button
               type="button"

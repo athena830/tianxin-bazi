@@ -1,5 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { Check, Copy, Plus, RefreshCw, Shield, Star, Tag, Ticket, X } from 'lucide-react';
+import { Calendar, Check, Copy, Plus, RefreshCw, Shield, Star, Tag, Ticket, X } from 'lucide-react';
+import {
+  createAdminCalendarCode,
+  fetchAdminCalendarCodes,
+  type AdminCalendarCode,
+} from '../lib/calendarApi';
 import {
   adminAdjustSelfTickets,
   fetchAdminCoupons,
@@ -19,7 +24,7 @@ interface AdminReviewModalProps {
   onApprovedChanged?: () => void;
 }
 
-type MainSection = 'reviews' | 'coupons';
+type MainSection = 'reviews' | 'coupons' | 'calendar';
 type AdminTab = 'pending' | 'approved' | 'rejected';
 
 function formatShortDate(iso: string): string {
@@ -42,6 +47,9 @@ export const AdminReviewModal: React.FC<AdminReviewModalProps> = ({
   const [section, setSection] = useState<MainSection>('reviews');
   const [items, setItems] = useState<AdminReview[]>([]);
   const [coupons, setCoupons] = useState<AdminCoupon[]>([]);
+  const [calendarCodes, setCalendarCodes] = useState<AdminCalendarCode[]>([]);
+  const [newCalLabel, setNewCalLabel] = useState('');
+  const [creatingCalCode, setCreatingCalCode] = useState(false);
   const [loading, setLoading] = useState(false);
   const [tab, setTab] = useState<AdminTab>('pending');
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -62,10 +70,37 @@ export const AdminReviewModal: React.FC<AdminReviewModalProps> = ({
 
   const loadAll = async () => {
     setLoading(true);
-    const [revList, couponList] = await Promise.all([fetchAdminReviews(), fetchAdminCoupons()]);
+    const [revList, couponList, calList] = await Promise.all([
+      fetchAdminReviews(),
+      fetchAdminCoupons(),
+      fetchAdminCalendarCodes(),
+    ]);
     setItems(revList);
     setCoupons(couponList);
+    setCalendarCodes(calList);
     setLoading(false);
+  };
+
+  const handleGenerateCalendarCode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setCreatingCalCode(true);
+    const res = await createAdminCalendarCode({
+      label: newCalLabel.trim() || 'IG 手動收款解鎖碼',
+      year: 2027,
+    });
+    setCreatingCalCode(false);
+    if (!res.ok || !res.code) {
+      showMsg(res.error || '產生解鎖碼失敗');
+      return;
+    }
+    setNewCalLabel('');
+    try {
+      await navigator.clipboard.writeText(res.code);
+      showMsg(`✓ 已產生並複製 2027 月曆解鎖碼：${res.code}`);
+    } catch {
+      showMsg(`✓ 已產生 2027 月曆解鎖碼：${res.code}`);
+    }
+    await loadAll();
   };
 
   useEffect(() => {
@@ -213,24 +248,33 @@ export const AdminReviewModal: React.FC<AdminReviewModalProps> = ({
           </div>
 
           {/* Main Section Switcher */}
-          <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-white/[0.05] border border-white/10">
+          <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-white/[0.05] border border-white/10">
             <button
               type="button"
               onClick={() => setSection('reviews')}
-              className={`py-2 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1 ${
+              className={`py-2 rounded-lg text-[11px] font-bold transition flex items-center justify-center gap-1 ${
                 section === 'reviews' ? 'bg-[#C81E3A] text-white' : 'text-zinc-300 hover:text-white'
               }`}
             >
-              <Star className="w-3.5 h-3.5" /> 評價審核 ({pendingCount})
+              <Star className="w-3 h-3" /> 評價 ({pendingCount})
             </button>
             <button
               type="button"
               onClick={() => setSection('coupons')}
-              className={`py-2 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1 ${
+              className={`py-2 rounded-lg text-[11px] font-bold transition flex items-center justify-center gap-1 ${
                 section === 'coupons' ? 'bg-[#D4AF37] text-[#170C10]' : 'text-zinc-300 hover:text-white'
               }`}
             >
-              <Tag className="w-3.5 h-3.5" /> 優惠碼管理 ({coupons.length})
+              <Tag className="w-3 h-3" /> 優惠碼 ({coupons.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setSection('calendar')}
+              className={`py-2 rounded-lg text-[11px] font-bold transition flex items-center justify-center gap-1 ${
+                section === 'calendar' ? 'bg-emerald-600 text-white' : 'text-zinc-300 hover:text-white'
+              }`}
+            >
+              <Calendar className="w-3 h-3" /> 月曆碼 ({calendarCodes.filter((c) => !c.used).length})
             </button>
           </div>
         </div>
@@ -344,7 +388,7 @@ export const AdminReviewModal: React.FC<AdminReviewModalProps> = ({
                 ))
               )}
             </>
-          ) : (
+          ) : section === 'coupons' ? (
             /* COUPON MANAGEMENT TAB */
             <div className="space-y-4">
               {/* Create / Update Coupon Form */}
@@ -451,6 +495,79 @@ export const AdminReviewModal: React.FC<AdminReviewModalProps> = ({
                     </div>
                   </div>
                 ))}
+              </div>
+            </div>
+          ) : (
+            /* CALENDAR ONE-TIME UNLOCK CODE TAB */
+            <div className="space-y-4">
+              <form
+                onSubmit={handleGenerateCalendarCode}
+                className="rounded-2xl p-3.5 bg-[#16221C] border border-emerald-500/35 space-y-2.5"
+              >
+                <p className="text-xs font-bold text-emerald-300 flex items-center gap-1">
+                  <Calendar className="w-3.5 h-3.5" /> 產生 2027 行動月曆一次性解鎖碼
+                </p>
+                <p className="text-[11px] text-zinc-300">
+                  每組碼僅能綁定一個 LINE 帳號，用過即失效（適合手動收款後私訊給客人）。
+                </p>
+                <input
+                  type="text"
+                  value={newCalLabel}
+                  onChange={(e) => setNewCalLabel(e.target.value)}
+                  placeholder="備註（選填，例如：IG 客人小美）"
+                  className="w-full px-3 py-2 rounded-xl bg-black/40 border border-white/15 text-xs text-white placeholder:text-zinc-400 focus:outline-none focus:border-emerald-400"
+                />
+                <button
+                  type="submit"
+                  disabled={creatingCalCode}
+                  className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black disabled:opacity-50"
+                >
+                  {creatingCalCode ? '產生中…' : '一鍵產生並複製解鎖碼'}
+                </button>
+              </form>
+
+              <div className="space-y-2">
+                {calendarCodes.length === 0 ? (
+                  <p className="text-center text-xs text-zinc-300 py-6">尚未產生過 2027 月曆解鎖碼</p>
+                ) : (
+                  calendarCodes.map((cc) => (
+                    <div
+                      key={cc.code}
+                      className={`rounded-xl p-3 border flex items-center justify-between gap-2 ${
+                        cc.used
+                          ? 'bg-white/[0.02] border-white/10 opacity-60'
+                          : 'bg-[#191622] border-emerald-500/35'
+                      }`}
+                    >
+                      <div className="min-w-0 space-y-0.5">
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono text-xs font-black text-[#F3D57C]">
+                            {cc.code}
+                          </span>
+                          <span
+                            className={`text-[10px] px-1.5 py-0.5 rounded font-bold ${
+                              cc.used
+                                ? 'bg-white/10 text-zinc-300'
+                                : 'bg-emerald-500/20 text-emerald-300'
+                            }`}
+                          >
+                            {cc.used ? '已使用' : '可用'}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-zinc-300 truncate">{cc.label}</p>
+                      </div>
+                      {!cc.used && (
+                        <button
+                          type="button"
+                          onClick={() => handleCopyCode(cc.code)}
+                          className="px-2.5 py-1.5 rounded-lg bg-white/10 text-zinc-100 text-[11px] font-bold flex items-center gap-1 hover:bg-white/20 shrink-0"
+                        >
+                          <Copy className="w-3 h-3" /> 複製
+                        </button>
+                      )}
+                    </div>
+                  ))
+                )}
               </div>
             </div>
           )}

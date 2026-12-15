@@ -835,6 +835,160 @@ ${body.chessStagesSummary}
         return jsonResponse({ ok: true, code });
       }
 
+      // === 2027 ACTION CALENDAR: STATUS & ONE-TIME UNLOCK CODE (LINE User Scoped) ===
+      if (pathname === '/api/calendar/status' && request.method === 'GET') {
+        const year = Math.max(2026, Math.min(2035, Number(url.searchParams.get('year')) || 2027));
+        const now = new Date().toISOString();
+
+        await env.DB.prepare(
+          `INSERT OR IGNORE INTO calendar_access (line_user_id, target_year, started_at, unlocked, unlocked_until, unlock_source, updated_at)
+           VALUES (?1, ?2, ?3, 0, '', '', ?3)`
+        )
+          .bind(user.id, year, now)
+          .run();
+
+        const row = await env.DB.prepare(
+          `SELECT started_at, unlocked, unlocked_until, unlock_source
+           FROM calendar_access WHERE line_user_id = ?1 AND target_year = ?2`
+        )
+          .bind(user.id, year)
+          .first<{
+            started_at: string;
+            unlocked: number;
+            unlocked_until: string;
+            unlock_source: string;
+          }>();
+
+        const unlockedUntil = row?.unlocked_until || null;
+        const isUnlocked =
+          row?.unlocked === 1 && (!unlockedUntil || unlockedUntil >= now);
+
+        return jsonResponse({
+          ok: true,
+          year,
+          startedAt: row?.started_at || now,
+          unlocked: isUnlocked,
+          unlockedUntil,
+          freeMonths: 2,
+        });
+      }
+
+      if (pathname === '/api/calendar/redeem-code' && request.method === 'POST') {
+        const body = (await request.json()) as { code?: string; year?: number };
+        const code = (body.code || '').trim().toUpperCase();
+        const year = Math.max(2026, Math.min(2035, Number(body.year) || 2027));
+        if (!code) {
+          return jsonResponse({ ok: false, error: '請輸入解鎖碼' }, 400);
+        }
+
+        const codeRow = await env.DB.prepare(
+          `SELECT code, target_year, used_by_user_id FROM calendar_unlock_codes WHERE code = ?1`
+        )
+          .bind(code)
+          .first<{ code: string; target_year: number; used_by_user_id: string }>();
+
+        if (!codeRow || codeRow.target_year !== year) {
+          return jsonResponse({ ok: false, error: '解鎖碼無效，請確認大小寫與拼字' }, 404);
+        }
+        if (codeRow.used_by_user_id && codeRow.used_by_user_id !== user.id) {
+          return jsonResponse({ ok: false, error: '此解鎖碼已被其他帳號使用過，一組碼僅限綁定一個帳號' }, 409);
+        }
+        if (codeRow.used_by_user_id === user.id) {
+          return jsonResponse({ ok: false, error: '您已使用過此解鎖碼，帳號已完成解鎖' }, 409);
+        }
+
+        const nowDate = new Date();
+        const now = nowDate.toISOString();
+        const oneYearLater = new Date(nowDate);
+        oneYearLater.setUTCFullYear(oneYearLater.getUTCFullYear() + 1);
+        const yearEndIso = `${year + 1}-02-04T23:59:59.000Z`;
+        const unlockedUntil =
+          oneYearLater.toISOString() > yearEndIso ? oneYearLater.toISOString() : yearEndIso;
+
+        // Atomic one-time claim + bind to user.id
+        const claimRes = await env.DB.prepare(
+          `UPDATE calendar_unlock_codes
+           SET used_by_user_id = ?1, used_at = ?2
+           WHERE code = ?3 AND used_by_user_id = ''`
+        )
+          .bind(user.id, now, code)
+          .run();
+
+        if ((claimRes.meta?.changes ?? 0) === 0) {
+          return jsonResponse({ ok: false, error: '此解鎖碼剛被使用，請聯繫天心仙姑確認' }, 409);
+        }
+
+        await env.DB.prepare(
+          `INSERT INTO calendar_access (line_user_id, target_year, started_at, unlocked, unlocked_until, unlock_source, updated_at)
+           VALUES (?1, ?2, ?3, 1, ?4, ?5, ?3)
+           ON CONFLICT(line_user_id, target_year) DO UPDATE SET
+             unlocked = 1,
+             unlocked_until = excluded.unlocked_until,
+             unlock_source = excluded.unlock_source,
+             updated_at = excluded.updated_at`
+        )
+          .bind(user.id, year, now, unlockedUntil, `code:${code}`)
+          .run();
+
+        console.log(JSON.stringify({ event: 'calendar_code_redeemed', code, userId: user.id, year }));
+        return jsonResponse({ ok: true, unlocked: true, unlockedUntil });
+      }
+
+      // === ADMIN CALENDAR UNLOCK CODES (Owner LINE ID only) ===
+      if (pathname === '/api/admin/calendar-codes' && request.method === 'GET') {
+        if (!isAdminUser(user.id, env)) {
+          return jsonResponse({ error: 'Forbidden' }, 403);
+        }
+        const rows = await env.DB.prepare(
+          `SELECT code, target_year, label, used_by_user_id, used_at, created_at
+           FROM calendar_unlock_codes
+           ORDER BY CASE WHEN used_by_user_id = '' THEN 0 ELSE 1 END, created_at DESC
+           LIMIT 50`
+        ).all<{
+          code: string;
+          target_year: number;
+          label: string;
+          used_by_user_id: string;
+          used_at: string;
+          created_at: string;
+        }>();
+
+        return jsonResponse({
+          items: (rows.results || []).map((r) => ({
+            code: r.code,
+            targetYear: r.target_year,
+            label: r.label,
+            used: Boolean(r.used_by_user_id),
+            usedAt: r.used_at,
+            createdAt: r.created_at,
+          })),
+        });
+      }
+
+      if (pathname === '/api/admin/calendar-codes' && request.method === 'POST') {
+        if (!isAdminUser(user.id, env)) {
+          return jsonResponse({ error: 'Forbidden' }, 403);
+        }
+        const body = (await request.json()) as { code?: string; label?: string; year?: number };
+        const year = Math.max(2026, Math.min(2035, Number(body.year) || 2027));
+        const randomSuffix = Math.random().toString(36).slice(2, 8).toUpperCase();
+        const code =
+          (body.code || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '') ||
+          `CAL${String(year).slice(2)}-${randomSuffix}`;
+        const label = (body.label || '手動收款解鎖碼').trim().slice(0, 40);
+        const now = new Date().toISOString();
+
+        await env.DB.prepare(
+          `INSERT INTO calendar_unlock_codes (code, target_year, label, used_by_user_id, used_at, created_at)
+           VALUES (?1, ?2, ?3, '', '', ?4)`
+        )
+          .bind(code, year, label, now)
+          .run();
+
+        console.log(JSON.stringify({ event: 'admin_calendar_code_created', code, year }));
+        return jsonResponse({ ok: true, code, targetYear: year, label }, 201);
+      }
+
       // === QUICK CHESS HISTORY (Scoped strictly to user.id) ===
       if (pathname === '/api/quick-chess' && request.method === 'GET') {
         const rows = await env.DB.prepare(

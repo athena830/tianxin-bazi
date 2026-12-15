@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { BookMarked, Flame, Home, Sparkles, Star, UserCheck } from 'lucide-react';
+import { BookMarked, Calendar, Download, Flame, Home, Sparkles, Star, UserCheck } from 'lucide-react';
 import {
   fetchAuthState,
   logoutLine,
@@ -32,9 +32,10 @@ import { ReportReader } from './components/ReportReader';
 import { ReportLibrary } from './components/ReportLibrary';
 import { QuickChessModal } from './components/QuickChessModal';
 import { AdminReviewModal } from './components/AdminReviewModal';
+import { BaziCalendar } from './components/BaziCalendar';
 import { SafeImage } from './components/SafeImage';
 
-type ViewMode = 'home' | 'onboarding' | 'reader' | 'library';
+type ViewMode = 'home' | 'onboarding' | 'reader' | 'library' | 'calendar';
 
 const REVIEWS = [
   {
@@ -89,6 +90,8 @@ export default function App() {
   );
   const [activeReport, setActiveReport] = useState<GeneratedReport | null>(null);
   const [readerPreviewMode, setReaderPreviewMode] = useState(false);
+  const [calendarReport, setCalendarReport] = useState<GeneratedReport | null>(null);
+  const [calendarReturnView, setCalendarReturnView] = useState<'reader' | 'library' | 'home'>('library');
   const [quickChessOpen, setQuickChessOpen] = useState(false);
   const [viewingQuickChess, setViewingQuickChess] = useState<SavedQuickChess | null>(null);
   const [lineUser, setLineUser] = useState<LineUser | null>(null);
@@ -194,6 +197,12 @@ export default function App() {
     setView('reader');
   };
 
+  const handleOpenCalendar = (report: GeneratedReport, from: 'reader' | 'library' | 'home') => {
+    setCalendarReport(report);
+    setCalendarReturnView(from);
+    setView('calendar');
+  };
+
   const handleDeleteReport = (id: string) => {
     deleteReport(id);
     setReports((prev) => prev.filter((r) => r.id !== id));
@@ -233,6 +242,17 @@ export default function App() {
     );
   }
 
+  if (view === 'calendar' && calendarReport) {
+    return (
+      <BaziCalendar
+        report={calendarReport}
+        lineUser={lineUser}
+        onLineLogin={startLineLogin}
+        onBack={() => setView(calendarReturnView)}
+      />
+    );
+  }
+
   if (view === 'reader' && activeReport) {
     return (
       <ReportReader
@@ -244,6 +264,7 @@ export default function App() {
           setReaderPreviewMode(false);
           setView('onboarding');
         }}
+        onOpenCalendar={(r) => handleOpenCalendar(r, 'reader')}
         onBackHome={() => setView('home')}
         onOpenLibrary={() => setView('library')}
       />
@@ -264,6 +285,7 @@ export default function App() {
           onLineLogout={handleLineLogout}
           onBackHome={() => setView('home')}
           onOpenReport={handleOpenReport}
+          onOpenCalendar={(r) => handleOpenCalendar(r, 'library')}
           onDeleteReport={handleDeleteReport}
           onOpenQuickChess={handleOpenSavedQuickChess}
           onDeleteQuickChess={handleDeleteQuickChess}
@@ -473,6 +495,82 @@ export default function App() {
               </div>
             </div>
           ))}
+        </div>
+      </section>
+
+      {/* 2027 Action Calendar Marketing Banner (Right above Customer Reviews) */}
+      <section className="px-4 pt-7">
+        <div className="relative rounded-3xl overflow-hidden bg-gradient-to-br from-[#2C111E] via-[#1A1224] to-[#111018] border border-[#D4AF37]/45 p-4 shadow-2xl space-y-3.5">
+          {/* Subtle Ambient Glow */}
+          <div className="absolute -top-10 -right-10 w-36 h-36 rounded-full bg-[#D4AF37]/15 blur-2xl pointer-events-none" />
+          <div className="absolute -bottom-10 -left-10 w-32 h-32 rounded-full bg-[#C81E3A]/20 blur-2xl pointer-events-none" />
+
+          <div className="relative z-10 space-y-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#D4AF37]/20 border border-[#D4AF37]/50 text-[#FFE184] text-[10px] font-black tracking-wider">
+                <Calendar className="w-3 h-3" /> 排完命書必用・專屬新功能
+              </span>
+              <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#C81E3A] text-white font-black">
+                前 2 個月免費
+              </span>
+            </div>
+
+            <h2 className="font-serif-tc text-lg font-black text-white leading-snug">
+              把你的「貴人・進財・桃花日」
+              <span className="block text-[#F3D57C]">直接裝進手機行事曆！</span>
+            </h2>
+
+            <p className="text-xs text-zinc-200 leading-relaxed">
+              排完命書免重填生辰，立即開啟專屬 <strong className="text-white">2027 行動月曆</strong>：依節氣換月標出每月重點與好日子，一鍵下載 <code className="text-[#F3D57C]">.ics</code> 匯入 Google／Apple 行事曆。
+            </p>
+          </div>
+
+          {/* Visual Mini Calendar Graphic */}
+          <div className="relative z-10 rounded-2xl bg-black/45 border border-white/12 p-3 space-y-2">
+            <div className="flex items-center justify-between text-[10px] text-zinc-300 pb-1.5 border-b border-white/10">
+              <span className="font-bold text-[#F3D57C]">📅 2027 行動月曆・範例畫面</span>
+              <span className="inline-flex items-center gap-1 text-emerald-300 font-bold">
+                <Download className="w-3 h-3" /> 支援 Google / Apple
+              </span>
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2 rounded-xl bg-white/[0.04] px-2.5 py-1.5 border border-white/8">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="text-xs font-black text-white shrink-0">2/5</span>
+                  <span className="text-[11px] text-zinc-200 truncate">適合談錢、收款、約會</span>
+                </div>
+                <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#D4AF37]/25 border border-[#D4AF37]/50 text-[#FFE184] font-bold shrink-0">
+                  強進財＋桃花
+                </span>
+              </div>
+
+              <div className="flex items-center justify-between gap-2 rounded-xl bg-white/[0.04] px-2.5 py-1.5 border border-white/8">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="text-xs font-black text-white shrink-0">3/17</span>
+                  <span className="text-[11px] text-zinc-200 truncate">適合面試、提案、見貴人</span>
+                </div>
+                <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/45 text-emerald-200 font-bold shrink-0">
+                  強進財＋貴人
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* Pricing & CTA Row */}
+          <div className="relative z-10 flex items-center justify-between gap-2 pt-0.5">
+            <div className="text-[11px] leading-tight">
+              <span className="text-zinc-400 line-through block">整年原價 NT$99</span>
+              <span className="text-[#F3D57C] font-black text-xs">限時優惠 NT$49／年</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => handleOpenCalendar(demoReport, 'home')}
+              className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#D4AF37] to-[#B68E25] text-[#170C10] text-xs font-black hover:brightness-110 transition shadow-lg shrink-0"
+            >
+              先看 2027 月曆範例 ›
+            </button>
+          </div>
         </div>
       </section>
 

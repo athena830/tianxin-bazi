@@ -50,6 +50,7 @@ declare module 'lunar-javascript' {
     getMonthInChinese(): string;
     getDayInChinese(): string;
     getYearShengXiao(): string;
+    getJieQi(): string;
   }
 
   export interface SolarInstance {

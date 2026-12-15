@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowLeft, LogOut, Plus, Search, Shield, ShieldCheck, Ticket, Trash2 } from 'lucide-react';
+import { ArrowLeft, Calendar, LogOut, Plus, Search, Shield, ShieldCheck, Ticket, Trash2 } from 'lucide-react';
 import type { GeneratedReport } from '../types/bazi';
 import type { SavedQuickChess } from '../lib/storage';
 import type { LineUser } from '../lib/auth';
@@ -15,6 +15,7 @@ interface ReportLibraryProps {
   onLineLogout: () => void;
   onBackHome: () => void;
   onOpenReport: (report: GeneratedReport) => void;
+  onOpenCalendar?: (report: GeneratedReport) => void;
   onDeleteReport: (id: string) => void;
   onOpenQuickChess: (item: SavedQuickChess) => void;
   onDeleteQuickChess: (id: string) => void;
@@ -46,6 +47,7 @@ export const ReportLibrary: React.FC<ReportLibraryProps> = ({
   onLineLogout,
   onBackHome,
   onOpenReport,
+  onOpenCalendar,
   onDeleteReport,
   onOpenQuickChess,
   onDeleteQuickChess,
@@ -307,6 +309,18 @@ export const ReportLibrary: React.FC<ReportLibraryProps> = ({
                       <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#D4AF37]/15 text-[#F3D57C] border border-[#D4AF37]/35">
                         {isDemo ? '5頁範例' : '終生命書'}
                       </span>
+                      {onOpenCalendar && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onOpenCalendar(r);
+                          }}
+                          className="flex items-center gap-1 px-2 py-1 rounded-lg bg-[#D4AF37]/15 border border-[#D4AF37]/40 text-[11px] font-bold text-[#F3D57C] hover:bg-[#D4AF37]/25 transition"
+                        >
+                          <Calendar className="w-3 h-3" /> 2027月曆
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={(e) => {
