@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ArrowLeft, ChevronRight, Lock, Sparkles } from 'lucide-react';
 import type { BirthInput, CalendarType, FocusArea, Gender } from '../types/bazi';
 import { CITY_LONGITUDES } from '../lib/baziEngine';
@@ -10,7 +10,9 @@ import {
 } from '../lib/chessEngine';
 import {
   loadAllSealedChessCharts,
+  pushSealedChartToCloud,
   saveSealedChessChart,
+  syncSealedChartsFromCloud,
 } from '../lib/storage';
 import { ChessRitualBoard } from './ChessRitualBoard';
 
@@ -67,6 +69,15 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({ onCancel, on
   const [chessMode, setChessMode] = useState<'auto' | 'manual'>('auto');
   const [draftPieces32, setDraftPieces32] = useState<ChessPiece[]>([]);
 
+  useEffect(() => {
+    syncSealedChartsFromCloud().then((merged) => {
+      if (merged && merged.length > 0) {
+        setSealedCharts(merged);
+        setSelectedSealedId((prev) => prev || merged[0].id);
+      }
+    });
+  }, []);
+
   const selectedSealedChart =
     chartChoice === 'reuse'
       ? sealedCharts.find((c) => c.id === selectedSealedId) || null
@@ -84,6 +95,7 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({ onCancel, on
       finalChess = buildChessLifeChart(piecesToUse, ownerName, chessMode);
       const updatedSealed = saveSealedChessChart(finalChess);
       setSealedCharts(updatedSealed);
+      void pushSealedChartToCloud(finalChess);
     }
 
     const payload: BirthInput = {

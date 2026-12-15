@@ -6,11 +6,17 @@ import { calculateBaziChart } from './lib/baziEngine';
 import { generateTianxinReport } from './lib/reportGenerator';
 import {
   deleteQuickChess,
+  deleteQuickChessFromCloud,
   deleteReport,
+  deleteReportFromCloud,
   loadQuickChessList,
   loadReports,
+  pushQuickChessToCloud,
+  pushReportToCloud,
   saveQuickChess,
   saveReport,
+  syncQuickChessFromCloud,
+  syncReportsFromCloud,
   type SavedQuickChess,
 } from './lib/storage';
 import { OnboardingFunnel } from './components/OnboardingFunnel';
@@ -59,11 +65,22 @@ export default function App() {
     return () => clearInterval(timer);
   }, []);
 
+  // Hydrate reports & quick chess history from Cloudflare D1 on load
+  useEffect(() => {
+    syncReportsFromCloud().then((merged) => {
+      if (merged) setReports(merged);
+    });
+    syncQuickChessFromCloud().then((merged) => {
+      if (merged) setQuickChessList(merged);
+    });
+  }, []);
+
   const handleCompleteOnboarding = (input: BirthInput, chessLifeChart: ChessLifeChart) => {
     const chart = calculateBaziChart(input);
     const report = generateTianxinReport(input, chart, chessLifeChart);
     const updated = saveReport(report);
     setReports(updated);
+    void pushReportToCloud(report);
     setActiveReport(report);
     setView('reader');
   };
@@ -76,16 +93,19 @@ export default function App() {
   const handleDeleteReport = (id: string) => {
     const updated = deleteReport(id);
     setReports(updated);
+    void deleteReportFromCloud(id);
   };
 
   const handleSaveQuickChess = (item: SavedQuickChess) => {
     const updated = saveQuickChess(item);
     setQuickChessList(updated);
+    void pushQuickChessToCloud(item);
   };
 
   const handleDeleteQuickChess = (id: string) => {
     const updated = deleteQuickChess(id);
     setQuickChessList(updated);
+    void deleteQuickChessFromCloud(id);
   };
 
   const handleOpenNewQuickChess = () => {
