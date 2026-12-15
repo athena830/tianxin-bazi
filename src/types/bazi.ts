@@ -81,7 +81,7 @@ export interface BaziChart {
 export type ReportBlock =
   | { type: 'heading'; text: string }
   | { type: 'paragraph'; text: string }
-  | { type: 'callout'; label: string; text: string; tone?: 'crimson' | 'gold' }
+  | { type: 'callout'; label: string; text: string; tone?: 'crimson' | 'gold' | 'iceberg' }
   | { type: 'table'; caption?: string; headers: string[]; rows: string[][] }
   | { type: 'bazi_chart' }
   | { type: 'chess_life_chart'; initialStage?: number };

@@ -399,8 +399,8 @@ export function generateTianxinReport(
           id: 'ch1-s3',
           chapterNum: 1,
           sectionNum: 3,
-          title: '第一章警訊：你必須立刻停手的盲點 × 天心破解之法',
-          speechBubble: '看清病根還不夠，照著這幾招做，你才真的走得出舊劇本。',
+          title: '第一章深挖：冰山下的真正問題 × 天心破解之法',
+          speechBubble: '表面問題只是冰山一角——先看見水面下真正的卡點，破解才會真的見效。',
           image: '/images/ch1-essence.jpg',
           blocks: [
             {
@@ -411,7 +411,13 @@ export function generateTianxinReport(
             },
             {
               type: 'callout',
-              label: '🗡️ 天心仙姑破解之法（立刻可執行）',
+              label: '🧊 冰山下的真正問題（你沒說出口的深層卡點）',
+              tone: 'iceberg',
+              text: w0.icebergParagraphs.join('\n\n'),
+            },
+            {
+              type: 'callout',
+              label: '🗡️ 天心仙姑破解之法（對準冰山根源拆局）',
               tone: 'gold',
               text: formatBulletList(w0.remedies),
             },
@@ -477,8 +483,8 @@ export function generateTianxinReport(
           id: 'ch2-s3',
           chapterNum: 2,
           sectionNum: 3,
-          title: '事業與財運注意事項 × 天心破解之法',
-          speechBubble: '錢賺得進來是本事，堵住漏財洞、把回報放大才叫真贏家。',
+          title: '財富冰山下的卡點 × 天心生財破解之法',
+          speechBubble: '留不住錢往往不是你不夠拚，是你冰山下那個「不敢要回報」的念頭在漏財。',
           image: '/images/ch2-wealth.jpg',
           blocks: [
             {
@@ -489,11 +495,17 @@ export function generateTianxinReport(
             },
             {
               type: 'callout',
-              label: '🗡️ 天心仙姑生財破解之法',
+              label: '🧊 財富與事業・冰山下的真正問題',
+              tone: 'iceberg',
+              text: w3.icebergParagraphs.join('\n\n'),
+            },
+            {
+              type: 'callout',
+              label: '🗡️ 天心仙姑生財破解之法（對準冰山根源拆局）',
               tone: 'gold',
               text: formatBulletList([
                 ...w3.remedies.slice(0, 3),
-                `【強制鎖財令】每筆大額進帳立刻切出 20% 轉進「動不了的資產或定存」，先把錢留住，再談放大格局。`,
+                `【強制鎖財令】針對冰山下的漏財慣性：每筆大額進帳立刻切出 20% 轉進「動不了的資產或定存」，先把錢留住，再談放大格局。`,
               ]),
             },
           ],
@@ -562,8 +574,8 @@ export function generateTianxinReport(
           id: 'ch3-s3',
           chapterNum: 3,
           sectionNum: 3,
-          title: '感情注意事項 × 天心斬爛桃花破解之法',
-          speechBubble: '把真心留給接得住你的人，這幾條底線給我刻進心裡。',
+          title: '感情冰山下的真相 × 天心斬爛桃花破解之法',
+          speechBubble: '先看穿你在關係裡最怕失去什麼，你才不會一次次愛上同一個坑。',
           image: '/images/ch3-love.jpg',
           blocks: [
             {
@@ -574,7 +586,13 @@ export function generateTianxinReport(
             },
             {
               type: 'callout',
-              label: '🗡️ 天心仙姑感情破解之法',
+              label: '🧊 感情與關係・冰山下的真正問題',
+              tone: 'iceberg',
+              text: w2.icebergParagraphs.join('\n\n'),
+            },
+            {
+              type: 'callout',
+              label: '🗡️ 天心仙姑感情破解之法（對準冰山根源拆局）',
               tone: 'gold',
               text: formatBulletList(w2.remedies),
             },
@@ -661,9 +679,15 @@ export function generateTianxinReport(
             },
             {
               type: 'callout',
-              label: '✦ 天心仙姑結語｜以棋問道，以心觀象',
+              label: '🧊 後半生大局・冰山下的真正問題',
+              tone: 'iceberg',
+              text: w4.icebergParagraphs.join('\n\n'),
+            },
+            {
+              type: 'callout',
+              label: '🗡️ 天心仙姑終極破解之法（對準冰山根源 × 用神調頻）',
               tone: 'gold',
-              text: `${name}，你的 32 顆終生命盤總收獲 ${chessLifeChart.totalGains} 分、總付出 ${chessLifeChart.totalLosses} 分——每一顆落下的棋子，都是宇宙給你的一封信；而八字，是幫你讀懂時機的地圖。把該放的內耗放下、把該抓的局握緊，天心仙姑陪你走出屬於自己的好局。`,
+              text: `${formatBulletList(w4.remedies)}\n\n${name}，你的 32 顆終生命盤總收獲 ${chessLifeChart.totalGains} 分、總付出 ${chessLifeChart.totalLosses} 分——把冰山下的執念放下、順著用神「${fav1}／${fav2}」出手，天心仙姑陪你走出屬於自己的好局。`,
             },
           ],
         },

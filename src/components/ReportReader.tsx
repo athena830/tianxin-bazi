@@ -401,21 +401,29 @@ export const ReportReader: React.FC<ReportReaderProps> = ({
 
                 if (block.type === 'callout') {
                   const isGold = block.tone === 'gold';
+                  const isIceberg = block.tone === 'iceberg';
                   return (
                     <div
                       key={bIdx}
                       className={`rounded-2xl p-4 border space-y-1.5 ${
-                        isGold
+                        isIceberg
+                          ? 'bg-gradient-to-b from-[#151A2E] to-[#10121E] border-sky-400/35'
+                          : isGold
                           ? 'bg-[#D4AF37]/10 border-[#D4AF37]/35'
                           : 'bg-[#C81E3A]/12 border-[#C81E3A]/40'
                       }`}
                     >
                       <p
                         className={`text-xs font-bold ${
-                          isGold ? 'text-[#F3D57C]' : 'text-[#FF8CA6]'
+                          isIceberg
+                            ? 'text-sky-300'
+                            : isGold
+                            ? 'text-[#F3D57C]'
+                            : 'text-[#FF8CA6]'
                         }`}
                       >
-                        ✦ {block.label}
+                        {isIceberg ? '' : '✦ '}
+                        {block.label}
                       </p>
                       <p className="text-sm text-[#F5EFE6] leading-relaxed whitespace-pre-line">
                         <GlossaryText text={block.text} onSelectTerm={(t) => openGlossaryWith(t)} />

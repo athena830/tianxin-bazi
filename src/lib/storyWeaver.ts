@@ -219,6 +219,7 @@ export interface WovenStageStory {
   surroundSummary: string;
   storyParagraphs: string[];
   warnings: string[];
+  icebergParagraphs: string[];
   remedies: string[];
   balanceSummary: string;
 }
@@ -288,10 +289,37 @@ export function weaveStageStory(
     `【八字忌神「${unfav1}」提醒】逢${unfav1}氣過旺的流年或高壓月份，特別容易放大上述盲點，切忌在情緒疲憊或賭氣時倉促做重大決定。`,
   ];
 
+  const icebergBase = PIECE_ICEBERG[center.type];
+  const icebergParagraphs: string[] = [
+    `【水面下你沒說出口的真相】${icebergBase.hiddenFear}`,
+  ];
+  if (analysis.losses > analysis.gains) {
+    icebergParagraphs.push(
+      `更深一層來看，這格「付出 ${analysis.losses} > 收獲 ${analysis.gains}」疊加你八字「${dm} × ${chart.dominantTenGod}」，暴露出你潛意識裡的一個舊劇本——你總覺得「我必須扛得比別人多、表現得夠懂事，才配得上被留下或被重視」，結果反而讓身邊的人習慣了你的退讓。`
+    );
+  } else if (
+    uniqueFormationNames.some(
+      (n) => n.includes('消耗') || n.includes('鬱卒') || n.includes('困擾') || n.includes('黑傘')
+    )
+  ) {
+    icebergParagraphs.push(
+      `同時盤面裡的【${uniqueFormationNames.join('、')}】照出你心底的隱形防禦：真正卡住你的其實已經不是外面的環境，而是你對「失控、被否定或好運會突然消失」的深層不安，讓你手裡明明握著好牌卻不敢放心出招。`
+    );
+  } else {
+    icebergParagraphs.push(
+      `再對照你八字忌神「${unfav1}」的慣性，你這段時期最容易陷入的深層盲點，是「把別人的評價當成自己的方向盤」——明明心裡早有答案，卻因為顧慮太多而在原地消耗了最好的時機。`
+    );
+  }
+
   const remedies: string[] = [
-    `【主棋「${center.character}」破局法】${centerRole.remedy}。`,
-    ...insights.map((ins) => ins.remedy),
-    `【八字用神「${fav1}」調頻】主動往你的用神「${fav1}」方位、環境與人脈靠攏，把外圍「${strongestOuter.character}」的壓力轉化成替你開路的籌碼。`,
+    `【直破冰山心結】針對上面點出的「${center.character}」深層焦慮：${icebergBase.unlockStep}`,
+    `【改寫舊劇本】${
+      analysis.losses > analysis.gains
+        ? `先斬斷「必須討好硬扛才配得上被看見」的念頭——從今天起把投入與回報講清楚，不再替沒回報的人情兜底。`
+        : insights[0]?.remedy || centerRole.remedy
+    }`,
+    `【八字用神「${fav1}」調頻破局】主動往你的用神「${fav1}」方位、環境與人脈靠攏，把外圍「${strongestOuter.character}」的壓力轉化成替你開路的籌碼。`,
+    `【14 天落地破局行動】${icebergBase.action14Days}`,
   ];
 
   return {
@@ -300,6 +328,7 @@ export function weaveStageStory(
     surroundSummary: outerPieces.map((p) => p.character).join('・'),
     storyParagraphs,
     warnings: Array.from(new Set(warnings)).slice(0, 4),
+    icebergParagraphs,
     remedies: Array.from(new Set(remedies)).slice(0, 4),
     balanceSummary,
   };
