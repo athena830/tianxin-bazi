@@ -1,11 +1,15 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowLeft, Plus, Search, Trash2 } from 'lucide-react';
+import { ArrowLeft, LogOut, Plus, Search, ShieldCheck, Trash2 } from 'lucide-react';
 import type { GeneratedReport } from '../types/bazi';
 import type { SavedQuickChess } from '../lib/storage';
+import type { LineUser } from '../lib/auth';
 
 interface ReportLibraryProps {
   reports: GeneratedReport[];
   quickChessList: SavedQuickChess[];
+  lineUser: LineUser | null;
+  onLineLogin: () => void;
+  onLineLogout: () => void;
   onBackHome: () => void;
   onOpenReport: (report: GeneratedReport) => void;
   onDeleteReport: (id: string) => void;
@@ -31,6 +35,9 @@ function formatDateTime(iso: string): string {
 export const ReportLibrary: React.FC<ReportLibraryProps> = ({
   reports,
   quickChessList,
+  lineUser,
+  onLineLogin,
+  onLineLogout,
   onBackHome,
   onOpenReport,
   onDeleteReport,
@@ -103,6 +110,56 @@ export const ReportLibrary: React.FC<ReportLibraryProps> = ({
             <Plus className="w-3.5 h-3.5" /> 新增排盤
           </button>
         </div>
+
+        {/* LINE Account Isolation Banner */}
+        {lineUser ? (
+          <div className="rounded-2xl bg-[#06C755]/10 border border-[#06C755]/35 p-3.5 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              {lineUser.pictureUrl ? (
+                <img
+                  src={lineUser.pictureUrl}
+                  alt={lineUser.displayName}
+                  className="w-9 h-9 rounded-full object-cover border border-[#06C755]/60 shrink-0"
+                />
+              ) : (
+                <div className="w-9 h-9 rounded-full bg-[#06C755] text-white font-bold text-xs flex items-center justify-center shrink-0">
+                  LINE
+                </div>
+              )}
+              <div className="min-w-0">
+                <p className="text-xs font-bold text-white truncate">{lineUser.displayName}</p>
+                <p className="text-[10px] text-[#7CF0A6] flex items-center gap-1">
+                  <ShieldCheck className="w-3 h-3" /> LINE 個人雲端隔離同步中
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={onLineLogout}
+              className="px-2.5 py-1.5 rounded-lg bg-white/8 hover:bg-white/15 text-[11px] text-zinc-300 flex items-center gap-1 shrink-0"
+            >
+              <LogOut className="w-3 h-3" /> 登出
+            </button>
+          </div>
+        ) : (
+          <div className="rounded-2xl bg-[#16131E] border border-[#06C755]/35 p-4 space-y-2.5">
+            <div className="space-y-0.5">
+              <p className="text-xs font-bold text-white flex items-center gap-1.5">
+                <ShieldCheck className="w-4 h-4 text-[#06C755]" /> 用 LINE 登入・隔離你的專屬收藏庫
+              </p>
+              <p className="text-[11px] text-zinc-400 leading-relaxed">
+                未登入時資料僅暫存於目前手機；登入 LINE 後，你的 32 顆終生命盤、雙修命書與單卦將加密隔離保存在雲端，換手機也能隨時調閱。
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={onLineLogin}
+              className="w-full py-2.5 rounded-xl bg-[#06C755] hover:bg-[#05b34c] text-white font-black text-xs transition shadow-lg"
+            >
+              用 LINE 帳號登入
+            </button>
+          </div>
+        )}
 
         {/* Filter Tabs */}
         <div className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-white/[0.04] border border-white/10">

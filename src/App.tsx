@@ -1,5 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { BookMarked, Flame, Home, Sparkles, UserCheck } from 'lucide-react';
+import {
+  fetchAuthState,
+  logoutLine,
+  startLineLogin,
+  type LineUser,
+} from './lib/auth';
 import type { BirthInput, GeneratedReport } from './types/bazi';
 import type { ChessLifeChart } from './lib/chessEngine';
 import { calculateBaziChart } from './lib/baziEngine';
@@ -56,7 +62,14 @@ export default function App() {
   const [activeReport, setActiveReport] = useState<GeneratedReport | null>(null);
   const [quickChessOpen, setQuickChessOpen] = useState(false);
   const [viewingQuickChess, setViewingQuickChess] = useState<SavedQuickChess | null>(null);
+  const [lineUser, setLineUser] = useState<LineUser | null>(null);
+  const [authToast, setAuthToast] = useState<string | null>(null);
   const [liveCount, setLiveCount] = useState(36);
+
+  const showAuthToast = (msg: string) => {
+    setAuthToast(msg);
+    setTimeout(() => setAuthToast(null), 3600);
+  };
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -65,15 +78,38 @@ export default function App() {
     return () => clearInterval(timer);
   }, []);
 
-  // Hydrate reports & quick chess history from Cloudflare D1 on load
+  // Check LINE login session & hydrate user's isolated D1 vault
   useEffect(() => {
-    syncReportsFromCloud().then((merged) => {
-      if (merged) setReports(merged);
-    });
-    syncQuickChessFromCloud().then((merged) => {
-      if (merged) setQuickChessList(merged);
+    const params = new URLSearchParams(window.location.search);
+    const loginStatus = params.get('login');
+    if (loginStatus) {
+      if (loginStatus === 'success') showAuthToast('✓ LINE 登入成功！已切換至你的專屬雲端收藏庫');
+      else if (loginStatus === 'unconfigured')
+        showAuthToast('LINE 登入尚未設定 Channel ID / Secret，請先至 Cloudflare 後台填入');
+      else showAuthToast('LINE 登入未完成，請再試一次');
+      window.history.replaceState({}, '', window.location.pathname);
+    }
+
+    fetchAuthState().then((state) => {
+      setLineUser(state.user);
+      if (state.authenticated) {
+        syncReportsFromCloud().then((cloudReports) => {
+          if (cloudReports) setReports(cloudReports);
+        });
+        syncQuickChessFromCloud().then((cloudQuick) => {
+          if (cloudQuick) setQuickChessList(cloudQuick);
+        });
+      }
     });
   }, []);
+
+  const handleLineLogout = async () => {
+    await logoutLine();
+    setLineUser(null);
+    setReports(loadReports());
+    setQuickChessList(loadQuickChessList());
+    showAuthToast('已登出 LINE 帳號');
+  };
 
   const handleCompleteOnboarding = (input: BirthInput, chessLifeChart: ChessLifeChart) => {
     const chart = calculateBaziChart(input);
@@ -143,6 +179,9 @@ export default function App() {
         <ReportLibrary
           reports={reports}
           quickChessList={quickChessList}
+          lineUser={lineUser}
+          onLineLogin={startLineLogin}
+          onLineLogout={handleLineLogout}
           onBackHome={() => setView('home')}
           onOpenReport={handleOpenReport}
           onDeleteReport={handleDeleteReport}
@@ -187,14 +226,47 @@ export default function App() {
           </span>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setView('library')}
-          className="text-xs px-3 py-1.5 rounded-full bg-white/5 border border-white/12 text-zinc-200 hover:border-[#D4AF37]/50 transition"
-        >
-          報告收藏庫 ({reports.length + quickChessList.length})
-        </button>
+        <div className="flex items-center gap-1.5">
+          {lineUser ? (
+            <button
+              type="button"
+              onClick={() => setView('library')}
+              className="flex items-center gap-1.5 px-2 py-1 rounded-full bg-[#06C755]/15 border border-[#06C755]/45 text-[11px] text-[#7CF0A6] font-bold"
+              title={`已登入 LINE：${lineUser.displayName}`}
+            >
+              {lineUser.pictureUrl && (
+                <img
+                  src={lineUser.pictureUrl}
+                  alt={lineUser.displayName}
+                  className="w-4 h-4 rounded-full object-cover"
+                />
+              )}
+              <span className="max-w-[56px] truncate">{lineUser.displayName}</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={startLineLogin}
+              className="text-[11px] px-2.5 py-1.5 rounded-full bg-[#06C755] hover:bg-[#05b34c] text-white font-bold transition"
+            >
+              LINE 登入
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setView('library')}
+            className="text-xs px-2.5 py-1.5 rounded-full bg-white/5 border border-white/12 text-zinc-200 hover:border-[#D4AF37]/50 transition"
+          >
+            收藏庫 ({reports.length + quickChessList.length})
+          </button>
+        </div>
       </header>
+
+      {authToast && (
+        <div className="fixed top-16 left-1/2 -translate-x-1/2 z-50 w-[calc(100%-32px)] max-w-[390px] px-4 py-2.5 rounded-2xl bg-[#1A1522]/95 border border-[#06C755]/60 text-xs text-white text-center shadow-2xl">
+          {authToast}
+        </div>
+      )}
 
       {/* Hero Full-Impact Character Poster */}
       <section className="px-4 pt-5">
@@ -382,7 +454,7 @@ const BottomNav: React.FC<BottomNavProps> = ({
       }`}
     >
       <Home className="w-4 h-4" />
-      <span className="text-[10px] font-medium">玄壇首頁</span>
+      <span className="text-[10px] font-medium">首頁</span>
     </button>
 
     <button
@@ -391,7 +463,7 @@ const BottomNav: React.FC<BottomNavProps> = ({
       className="flex flex-col items-center gap-0.5 px-3 py-1 rounded-full text-zinc-300 hover:text-[#F3D57C] transition"
     >
       <Sparkles className="w-4 h-4 text-[#D4AF37]" />
-      <span className="text-[10px] font-medium">雙修命盤</span>
+      <span className="text-[10px] font-medium">象棋命盤</span>
     </button>
 
     <button

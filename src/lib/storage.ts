@@ -200,27 +200,18 @@ export function deleteQuickChess(id: string): SavedQuickChess[] {
   return updated;
 }
 
-// ==================== CLOUDFLARE D1 SYNC HELPERS ====================
-// Falls back gracefully to localStorage when running pure Vite dev without Worker API.
+// ==================== CLOUDFLARE D1 SYNC HELPERS (LINE USER ISOLATED) ====================
 
 export async function syncReportsFromCloud(): Promise<GeneratedReport[] | null> {
   try {
-    const res = await fetch('/api/reports');
+    const res = await fetch('/api/reports', { credentials: 'include' });
     if (!res.ok) return null;
     const data = (await res.json()) as { items?: GeneratedReport[] };
-    if (!Array.isArray(data.items) || data.items.length === 0) return null;
+    if (!Array.isArray(data.items)) return null;
     const valid = data.items.filter(
       (r) => r?.chessLifeChart?.pieces32 && r.chessLifeChart.pieces32.length === 32
     );
-    if (valid.length === 0) return null;
-    const local = loadReports();
-    const mergedMap = new Map<string, GeneratedReport>();
-    for (const r of [...valid, ...local]) mergedMap.set(r.id, r);
-    const merged = Array.from(mergedMap.values()).sort(
-      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-    );
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(merged));
-    return merged;
+    return valid;
   } catch {
     return null;
   }
@@ -230,6 +221,7 @@ export async function pushReportToCloud(report: GeneratedReport): Promise<void> 
   try {
     await fetch('/api/reports', {
       method: 'POST',
+      credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(report),
     });
@@ -240,7 +232,10 @@ export async function pushReportToCloud(report: GeneratedReport): Promise<void> 
 
 export async function deleteReportFromCloud(id: string): Promise<void> {
   try {
-    await fetch(`/api/reports/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    await fetch(`/api/reports/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      credentials: 'include',
+    });
   } catch {
     // ignore
   }
@@ -248,20 +243,11 @@ export async function deleteReportFromCloud(id: string): Promise<void> {
 
 export async function syncSealedChartsFromCloud(): Promise<ChessLifeChart[] | null> {
   try {
-    const res = await fetch('/api/sealed-charts');
+    const res = await fetch('/api/sealed-charts', { credentials: 'include' });
     if (!res.ok) return null;
     const data = (await res.json()) as { items?: ChessLifeChart[] };
-    if (!Array.isArray(data.items) || data.items.length === 0) return null;
-    const local = loadAllSealedChessCharts();
-    const map = new Map<string, ChessLifeChart>();
-    for (const c of [...data.items, ...local]) {
-      if (c?.pieces32?.length === 32) map.set(c.id, c);
-    }
-    const merged = Array.from(map.values()).sort(
-      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-    );
-    localStorage.setItem(SEALED_CHESS_LIST_KEY, JSON.stringify(merged));
-    return merged;
+    if (!Array.isArray(data.items)) return null;
+    return data.items.filter((c) => c?.pieces32?.length === 32);
   } catch {
     return null;
   }
@@ -271,6 +257,7 @@ export async function pushSealedChartToCloud(chart: ChessLifeChart): Promise<voi
   try {
     await fetch('/api/sealed-charts', {
       method: 'POST',
+      credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(chart),
     });
@@ -281,18 +268,11 @@ export async function pushSealedChartToCloud(chart: ChessLifeChart): Promise<voi
 
 export async function syncQuickChessFromCloud(): Promise<SavedQuickChess[] | null> {
   try {
-    const res = await fetch('/api/quick-chess');
+    const res = await fetch('/api/quick-chess', { credentials: 'include' });
     if (!res.ok) return null;
     const data = (await res.json()) as { items?: SavedQuickChess[] };
-    if (!Array.isArray(data.items) || data.items.length === 0) return null;
-    const local = loadQuickChessList();
-    const map = new Map<string, SavedQuickChess>();
-    for (const q of [...data.items, ...local]) map.set(q.id, q);
-    const merged = Array.from(map.values()).sort(
-      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-    );
-    localStorage.setItem(QUICK_CHESS_KEY, JSON.stringify(merged));
-    return merged;
+    if (!Array.isArray(data.items)) return null;
+    return data.items;
   } catch {
     return null;
   }
@@ -302,6 +282,7 @@ export async function pushQuickChessToCloud(item: SavedQuickChess): Promise<void
   try {
     await fetch('/api/quick-chess', {
       method: 'POST',
+      credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(item),
     });
@@ -312,7 +293,10 @@ export async function pushQuickChessToCloud(item: SavedQuickChess): Promise<void
 
 export async function deleteQuickChessFromCloud(id: string): Promise<void> {
   try {
-    await fetch(`/api/quick-chess/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    await fetch(`/api/quick-chess/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      credentials: 'include',
+    });
   } catch {
     // ignore
   }
