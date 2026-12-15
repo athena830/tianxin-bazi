@@ -463,8 +463,8 @@ ${body.chessStagesSummary}
 
         const now = new Date().toISOString();
         await env.DB.prepare(
-          `INSERT INTO users (line_user_id, display_name, picture_url, email, created_at, last_login_at)
-           VALUES (?1, ?2, ?3, '', ?4, ?4)
+          `INSERT INTO users (line_user_id, display_name, picture_url, email, quick_chess_tickets, created_at, last_login_at)
+           VALUES (?1, ?2, ?3, '', 1, ?4, ?4)
            ON CONFLICT(line_user_id) DO UPDATE SET
              display_name = excluded.display_name,
              picture_url = excluded.picture_url,
@@ -597,6 +597,67 @@ ${body.chessStagesSummary}
 
         console.log(JSON.stringify({ event: 'sealed_chart_saved', id: chart.id, userId: user.id }));
         return jsonResponse({ ok: true, id: chart.id }, 201);
+      }
+
+      // === CONSUME 1 QUICK CHESS TICKET (Atomic D1 deduction) ===
+      if (pathname === '/api/quick-chess/consume-ticket' && request.method === 'POST') {
+        const updateRes = await env.DB.prepare(
+          `UPDATE users
+           SET quick_chess_tickets = quick_chess_tickets - 1
+           WHERE line_user_id = ?1 AND quick_chess_tickets >= 1`
+        )
+          .bind(user.id)
+          .run();
+
+        const changes = updateRes.meta?.changes ?? 0;
+        const row = await env.DB.prepare(
+          `SELECT quick_chess_tickets FROM users WHERE line_user_id = ?1`
+        )
+          .bind(user.id)
+          .first<{ quick_chess_tickets: number }>();
+        const remaining = row?.quick_chess_tickets ?? 0;
+
+        if (changes === 0) {
+          return jsonResponse(
+            { ok: false, error: '象棋單卦券不足（目前剩餘 0 張）', tickets: remaining },
+            402
+          );
+        }
+
+        console.log(
+          JSON.stringify({ event: 'quick_chess_ticket_consumed', userId: user.id, remaining })
+        );
+        return jsonResponse({ ok: true, tickets: remaining });
+      }
+
+      // === ADMIN SELF-TEST TICKET TOOL (Owner LINE ID only) ===
+      if (pathname === '/api/admin/tickets/self-adjust' && request.method === 'POST') {
+        if (!isAdminUser(user.id, env)) {
+          return jsonResponse({ error: 'Forbidden' }, 403);
+        }
+        const body = (await request.json()) as { mode?: 'add5' | 'reset0' };
+        if (body.mode === 'add5') {
+          await env.DB.prepare(
+            `UPDATE users SET quick_chess_tickets = quick_chess_tickets + 5 WHERE line_user_id = ?1`
+          )
+            .bind(user.id)
+            .run();
+        } else if (body.mode === 'reset0') {
+          await env.DB.prepare(
+            `UPDATE users SET quick_chess_tickets = 0 WHERE line_user_id = ?1`
+          )
+            .bind(user.id)
+            .run();
+        } else {
+          return jsonResponse({ error: 'Invalid mode' }, 400);
+        }
+
+        const row = await env.DB.prepare(
+          `SELECT quick_chess_tickets FROM users WHERE line_user_id = ?1`
+        )
+          .bind(user.id)
+          .first<{ quick_chess_tickets: number }>();
+        return jsonResponse({ ok: true, tickets: row?.quick_chess_tickets ?? 0 });
       }
 
       // === QUICK CHESS HISTORY (Scoped strictly to user.id) ===

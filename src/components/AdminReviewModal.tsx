@@ -1,9 +1,16 @@
 import React, { useEffect, useState } from 'react';
 import { Check, RefreshCw, Shield, Star, Ticket, X } from 'lucide-react';
-import { fetchAdminReviews, moderateReview, type AdminReview } from '../lib/reviews';
+import {
+  adminAdjustSelfTickets,
+  fetchAdminReviews,
+  moderateReview,
+  type AdminReview,
+} from '../lib/reviews';
 
 interface AdminReviewModalProps {
   open: boolean;
+  ticketBalance?: number;
+  onTicketBalanceChange?: (next: number) => void;
   onClose: () => void;
   onApprovedChanged?: () => void;
 }
@@ -22,6 +29,8 @@ function formatShortDate(iso: string): string {
 
 export const AdminReviewModal: React.FC<AdminReviewModalProps> = ({
   open,
+  ticketBalance = 0,
+  onTicketBalanceChange,
   onClose,
   onApprovedChanged,
 }) => {
@@ -29,7 +38,24 @@ export const AdminReviewModal: React.FC<AdminReviewModalProps> = ({
   const [loading, setLoading] = useState(false);
   const [tab, setTab] = useState<AdminTab>('pending');
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [ticketBusy, setTicketBusy] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+
+  const handleSelfTicket = async (mode: 'add5' | 'reset0') => {
+    setTicketBusy(true);
+    const res = await adminAdjustSelfTickets(mode);
+    setTicketBusy(false);
+    if (!res.ok) {
+      setToast(res.error || '調整失敗');
+      setTimeout(() => setToast(null), 2400);
+      return;
+    }
+    if (typeof res.tickets === 'number') {
+      onTicketBalanceChange?.(res.tickets);
+    }
+    setToast(mode === 'add5' ? '✓ 已補發 5 張測試單卦券給自己！' : '✓ 已將自己的單卦券歸零（可測試缺券畫面）');
+    setTimeout(() => setToast(null), 2400);
+  };
 
   const loadList = async () => {
     setLoading(true);
@@ -98,6 +124,33 @@ export const AdminReviewModal: React.FC<AdminReviewModalProps> = ({
             >
               <X className="w-4 h-4" /> 關閉
             </button>
+          </div>
+        </div>
+
+        {/* Admin Self-Test Ticket Tool */}
+        <div className="px-4 pt-3 shrink-0">
+          <div className="rounded-xl bg-[#1D1524] border border-[#D4AF37]/35 px-3 py-2.5 flex items-center justify-between gap-2 flex-wrap">
+            <span className="text-xs font-bold text-[#F3D57C] flex items-center gap-1">
+              <Ticket className="w-3.5 h-3.5" /> 測試用單卦券（目前：{ticketBalance} 張）
+            </span>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                disabled={ticketBusy}
+                onClick={() => handleSelfTicket('add5')}
+                className="px-2.5 py-1 rounded-lg bg-[#D4AF37]/20 border border-[#D4AF37]/50 text-[#F3D57C] text-[11px] font-bold hover:bg-[#D4AF37]/30 disabled:opacity-50"
+              >
+                ＋5 張測試券
+              </button>
+              <button
+                type="button"
+                disabled={ticketBusy}
+                onClick={() => handleSelfTicket('reset0')}
+                className="px-2.5 py-1 rounded-lg bg-white/10 text-zinc-200 text-[11px] font-medium hover:bg-white/20 disabled:opacity-50"
+              >
+                歸零測缺券
+              </button>
+            </div>
           </div>
         </div>
 

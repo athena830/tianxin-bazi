@@ -83,6 +83,44 @@ export async function fetchAdminReviews(): Promise<AdminReview[]> {
   }
 }
 
+export async function consumeQuickChessTicket(): Promise<{
+  ok: boolean;
+  tickets?: number;
+  error?: string;
+}> {
+  try {
+    const res = await fetch('/api/quick-chess/consume-ticket', {
+      method: 'POST',
+      credentials: 'include',
+    });
+    const data = (await res.json()) as { ok?: boolean; tickets?: number; error?: string };
+    if (!res.ok || !data.ok) {
+      return { ok: false, tickets: data.tickets ?? 0, error: data.error || '單卦券不足' };
+    }
+    return { ok: true, tickets: data.tickets ?? 0 };
+  } catch {
+    return { ok: false, error: '無法連線驗證單卦券，請稍後再試' };
+  }
+}
+
+export async function adminAdjustSelfTickets(
+  mode: 'add5' | 'reset0'
+): Promise<{ ok: boolean; tickets?: number; error?: string }> {
+  try {
+    const res = await fetch('/api/admin/tickets/self-adjust', {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mode }),
+    });
+    const data = (await res.json()) as { ok?: boolean; tickets?: number; error?: string };
+    if (!res.ok || !data.ok) return { ok: false, error: data.error || '調整失敗' };
+    return { ok: true, tickets: data.tickets ?? 0 };
+  } catch {
+    return { ok: false, error: '網路異常' };
+  }
+}
+
 export async function moderateReview(
   id: string,
   action: 'approve' | 'reject'

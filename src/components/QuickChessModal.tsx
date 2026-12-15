@@ -17,6 +17,7 @@ import {
   type CrossAnalysis,
 } from '../lib/chessEngine';
 import type { LineUser } from '../lib/auth';
+import { consumeQuickChessTicket } from '../lib/reviews';
 import type { SavedQuickChess } from '../lib/storage';
 import { weaveQuickChessReading, type QuickChessDeepReading } from '../lib/storyWeaver';
 import { ReviewFormCard } from './ReviewFormCard';
@@ -26,6 +27,7 @@ interface QuickChessModalProps {
   initialSaved?: SavedQuickChess | null;
   lineUser?: LineUser | null;
   ticketBalance?: number;
+  onTicketBalanceChange?: (next: number) => void;
   onLineLogin?: () => void;
   onSaved?: (item: SavedQuickChess) => Promise<boolean> | void;
   onUnsaved?: (id: string) => void;
@@ -39,6 +41,7 @@ export const QuickChessModal: React.FC<QuickChessModalProps> = ({
   initialSaved,
   lineUser = null,
   ticketBalance = 0,
+  onTicketBalanceChange,
   onLineLogin,
   onSaved,
   onUnsaved,
@@ -59,6 +62,8 @@ export const QuickChessModal: React.FC<QuickChessModalProps> = ({
   const [isBookmarked, setIsBookmarked] = useState(false);
   const [saveHint, setSaveHint] = useState<string | null>(null);
   const [confirmRedraw, setConfirmRedraw] = useState(false);
+  const [consumingTicket, setConsumingTicket] = useState(false);
+  const [ticketError, setTicketError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open) {
@@ -101,8 +106,31 @@ export const QuickChessModal: React.FC<QuickChessModalProps> = ({
     setTimeout(() => setSaveHint(null), 2600);
   };
 
-  // Start ritual: shuffle briefly, then lay 5 face-down tiles for the user to tap in order
-  const handleStartShuffle = () => {
+  // Start ritual: verify & deduct 1 Quick Chess ticket on backend, then shuffle and lay 5 face-down tiles
+  const handleStartShuffle = async () => {
+    setTicketError(null);
+    if (!lineUser) {
+      setTicketError('請先登入 LINE 帳號（首次登入免費送 1 張體驗單卦券）');
+      return;
+    }
+    if (ticketBalance < 1) {
+      setTicketError('目前象棋單卦券剩餘 0 張，請先透過留評價獲贈 3 張券');
+      return;
+    }
+
+    setConsumingTicket(true);
+    const res = await consumeQuickChessTicket();
+    setConsumingTicket(false);
+
+    if (!res.ok) {
+      if (typeof res.tickets === 'number') onTicketBalanceChange?.(res.tickets);
+      setTicketError(res.error || '單卦券不足，無法開占');
+      return;
+    }
+    if (typeof res.tickets === 'number') {
+      onTicketBalanceChange?.(res.tickets);
+    }
+
     const drawn = draw5QuickPieces();
     setPieces(drawn);
     setRevealedCount(0);
@@ -383,10 +411,69 @@ export const QuickChessModal: React.FC<QuickChessModalProps> = ({
         <div className="flex-1 overflow-y-auto p-5 space-y-5">
           {phase === 'setup' && (
             <div className="space-y-4">
-              {lineUser && (
-                <div className="rounded-xl bg-[#D4AF37]/12 border border-[#D4AF37]/35 px-3.5 py-2 flex items-center justify-between text-xs">
-                  <span className="text-[#F3D57C] font-bold">🎟️ 我的象棋單卦券</span>
-                  <span className="text-white font-black">{ticketBalance} 張</span>
+              {lineUser ? (
+                <div
+                  className={`rounded-xl px-3.5 py-2.5 flex items-center justify-between text-xs border ${
+                    ticketBalance > 0
+                      ? 'bg-[#D4AF37]/12 border-[#D4AF37]/40'
+                      : 'bg-[#C81E3A]/15 border-[#C81E3A]/45'
+                  }`}
+                >
+                  <span className="text-[#F3D57C] font-bold">
+                    🎟️ 我的象棋單卦券（每次抽卦消耗 1 張）
+                  </span>
+                  <span
+                    className={`font-black ${
+                      ticketBalance > 0 ? 'text-white' : 'text-[#FF9BB0]'
+                    }`}
+                  >
+                    {ticketBalance} 張
+                  </span>
+                </div>
+              ) : (
+                <div className="rounded-xl bg-[#06C755]/12 border border-[#06C755]/45 p-3.5 space-y-2.5">
+                  <p className="text-xs font-bold text-[#7CF0A6]">
+                    🎁 新客首次 LINE 登入，免費領 1 張象棋單卦體驗券
+                  </p>
+                  <p className="text-[11px] text-zinc-200 leading-relaxed">
+                    為防止惡意濫用，象棋單卦快占需登入 LINE 並使用單卦券（首次登入免費贈 1 張；留評價審核通過再贈 3 張）。
+                  </p>
+                  {onLineLogin && (
+                    <button
+                      type="button"
+                      onClick={onLineLogin}
+                      className="w-full py-2.5 rounded-xl bg-[#06C755] hover:bg-[#05b34c] text-white font-black text-xs transition"
+                    >
+                      用 LINE 登入・立即領 1 張體驗券
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {lineUser && ticketBalance <= 0 && (
+                <div className="rounded-2xl bg-[#24121B] border border-[#C81E3A]/50 p-4 space-y-2.5">
+                  <p className="text-xs font-black text-[#FF9BB0]">
+                    🎟️ 您的象棋單卦券已用完（目前 0 張）
+                  </p>
+                  <p className="text-xs text-zinc-200 leading-relaxed">
+                    想繼續抽象棋單卦快占？您可以透過以下方式免費獲得單卦券：
+                  </p>
+                  <ul className="text-[11px] text-zinc-200 space-y-1.5 list-disc pl-4 leading-relaxed">
+                    <li>
+                      到「收藏庫」打開您先前排過的 <span className="text-[#F3D57C] font-bold">18 頁命書</span> 或 <span className="text-[#F3D57C] font-bold">象棋單卦紀錄</span>，送出真實評價，仙姑審核通過立刻贈 <span className="text-[#F3D57C] font-bold">3 張單卦券</span>！
+                    </li>
+                    <li>
+                      單卦券加購方案（綠界金流）即將開放，急問要事也可直接加 LINE 預約仙姑一對一解卦。
+                    </li>
+                  </ul>
+                  <a
+                    href="https://lin.ee/Y32sNpjt"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="w-full py-2.5 rounded-xl bg-[#06C755]/20 border border-[#06C755]/50 text-[#7CF0A6] text-xs font-bold flex items-center justify-center gap-1.5 hover:bg-[#06C755]/30 transition"
+                  >
+                    預約天心仙姑 LINE 一對一解卦 <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
                 </div>
               )}
 
@@ -414,12 +501,24 @@ export const QuickChessModal: React.FC<QuickChessModalProps> = ({
                 🔒 保存說明：抽卦後由你自行決定是否點擊「收藏此卦」。若選擇收藏，問題文字與卦象結果會保存於收藏庫（登入 LINE 可雲端同步），隨時可取消或刪除。
               </div>
 
+              {ticketError && (
+                <p className="text-xs text-rose-300 font-bold text-center">{ticketError}</p>
+              )}
+
               <button
                 type="button"
+                disabled={!lineUser || ticketBalance < 1 || consumingTicket}
                 onClick={handleStartShuffle}
-                className="w-full py-3.5 rounded-xl bg-gradient-to-r from-[#C81E3A] to-[#9E142C] text-white font-black text-sm crimson-glow hover:brightness-110 transition flex items-center justify-center gap-2"
+                className="w-full py-3.5 rounded-xl bg-gradient-to-r from-[#C81E3A] to-[#9E142C] text-white font-black text-sm crimson-glow hover:brightness-110 disabled:opacity-45 disabled:cursor-not-allowed transition flex items-center justify-center gap-2"
               >
-                <Sparkles className="w-4 h-4 text-[#F3D57C]" /> 誠心默念・洗牌並排出五顆蓋牌
+                <Sparkles className="w-4 h-4 text-[#F3D57C]" />
+                {consumingTicket
+                  ? '正在核銷 1 張單卦券…'
+                  : !lineUser
+                  ? '請先於上方登入 LINE 領取體驗券'
+                  : ticketBalance < 1
+                  ? '單卦券不足（目前 0 張）'
+                  : '誠心默念・使用 1 張單卦券並洗牌'}
               </button>
             </div>
           )}

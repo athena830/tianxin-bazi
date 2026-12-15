@@ -262,6 +262,7 @@ export default function App() {
           initialSaved={viewingQuickChess}
           lineUser={lineUser}
           ticketBalance={ticketBalance}
+          onTicketBalanceChange={setTicketBalance}
           onLineLogin={startLineLogin}
           onSaved={handleSaveQuickChess}
           onUnsaved={handleDeleteQuickChess}
@@ -272,6 +273,8 @@ export default function App() {
         />
         <AdminReviewModal
           open={adminModalOpen}
+          ticketBalance={ticketBalance}
+          onTicketBalanceChange={setTicketBalance}
           onClose={() => setAdminModalOpen(false)}
           onApprovedChanged={() => {
             void refreshPublicReviews();
@@ -563,6 +566,7 @@ export default function App() {
         initialSaved={viewingQuickChess}
         lineUser={lineUser}
         ticketBalance={ticketBalance}
+        onTicketBalanceChange={setTicketBalance}
         onLineLogin={startLineLogin}
         onSaved={handleSaveQuickChess}
         onUnsaved={handleDeleteQuickChess}
@@ -574,6 +578,8 @@ export default function App() {
 
       <AdminReviewModal
         open={adminModalOpen}
+        ticketBalance={ticketBalance}
+        onTicketBalanceChange={setTicketBalance}
         onClose={() => setAdminModalOpen(false)}
         onApprovedChanged={() => {
           void refreshPublicReviews();
