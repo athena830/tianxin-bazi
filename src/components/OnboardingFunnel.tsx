@@ -271,7 +271,7 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
       {
         image: '/images/ch1-essence.jpg',
         quote:
-          '好，記住規矩：排自己或幫別人排都可以，但替他人排盤前一定要先經過本人同意。接下來報上生辰、洗牌落定 32 顆八格終生命盤，今天我把從總格到 80 歲的劇本一次說清楚。',
+          '好，記住規矩：排自己或幫別人排都可以，但替他人排盤前一定要先經過本人同意，且以具血緣關係的親屬為佳。接下來報上生辰、洗牌落定 32 顆八格終生命盤，今天我把從總格到 80 歲的劇本一次說清楚。',
         choices: ['明白，開始雙盤定局'],
       },
     ];
@@ -423,7 +423,7 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
             <h2 className="font-serif-tc text-xl font-black text-white">排命盤守則確認</h2>
             <div className="rounded-2xl bg-[#15121B] border border-[#D4AF37]/30 p-4 space-y-2.5 text-xs text-zinc-200 leading-relaxed">
               <p>1. <strong className="text-[#F3D57C]">排過此命盤的不重排</strong>（象棋五連十字一生僅定盤一次）。</p>
-              <p>2. <strong className="text-[#F3D57C]">可以幫他人排盤，但必須先經過本人同意</strong>（尊重當事人意願與隱私）。</p>
+              <p>2. <strong className="text-[#F3D57C]">可以幫他人排盤，但必須先經過本人同意，且以具血緣關係之親屬為佳</strong>（氣場與心念相通更能精準對頻，並尊重當事人意願與隱私）。</p>
               <p>3. 完整解析個性、人際、貴人小人、神助庇佑或內在消耗、付出與收穫。</p>
               <p>4. 涵蓋學習、感情、婚姻、人際、事業、財富與健康。</p>
               <p>5. 結合八字十年大運，流年生命劇本至少排到 <strong className="text-white">80 歲</strong>。</p>
