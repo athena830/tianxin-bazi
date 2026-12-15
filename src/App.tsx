@@ -174,8 +174,8 @@ export default function App() {
     const chart = calculateBaziChart(input);
     const baseReport = generateTianxinReport(input, chart, chessLifeChart);
     const finalReport = await enhanceReportWithBackendAI(baseReport);
-    const updated = saveReport(finalReport);
-    setReports(updated);
+    saveReport(finalReport);
+    setReports((prev) => [finalReport, ...prev.filter((r) => r.id !== finalReport.id)]);
     void pushReportToCloud(finalReport);
     setActiveReport(finalReport);
     setReaderPreviewMode(false);
@@ -195,8 +195,8 @@ export default function App() {
   };
 
   const handleDeleteReport = (id: string) => {
-    const updated = deleteReport(id);
-    setReports(updated);
+    deleteReport(id);
+    setReports((prev) => prev.filter((r) => r.id !== id));
     void deleteReportFromCloud(id);
   };
 
@@ -207,8 +207,8 @@ export default function App() {
   };
 
   const handleDeleteQuickChess = (id: string) => {
-    const updated = deleteQuickChess(id);
-    setQuickChessList(updated);
+    deleteQuickChess(id);
+    setQuickChessList((prev) => prev.filter((q) => q.id !== id));
     void deleteQuickChessFromCloud(id);
   };
 
