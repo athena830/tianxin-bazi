@@ -96,15 +96,28 @@ export default function App() {
       window.history.replaceState({}, '', window.location.pathname);
     }
 
-    fetchAuthState().then((state) => {
+    fetchAuthState().then(async (state) => {
       setLineUser(state.user);
       if (state.authenticated) {
-        syncReportsFromCloud().then((cloudReports) => {
-          if (cloudReports) setReports(cloudReports);
-        });
-        syncQuickChessFromCloud().then((cloudQuick) => {
-          if (cloudQuick) setQuickChessList(cloudQuick);
-        });
+        const cloudReports = await syncReportsFromCloud();
+        if (cloudReports) setReports(cloudReports);
+
+        const cloudQuick = await syncQuickChessFromCloud();
+        if (cloudQuick) {
+          // If user drew quick chess locally right before logging in, push those up to their LINE vault too
+          const localQuick = loadQuickChessList();
+          const cloudIds = new Set(cloudQuick.map((q) => q.id));
+          const missingLocal = localQuick.filter((q) => !cloudIds.has(q.id));
+          if (missingLocal.length > 0) {
+            await Promise.all(missingLocal.map((item) => pushQuickChessToCloud(item)));
+            const merged = [...missingLocal, ...cloudQuick].sort(
+              (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+            );
+            setQuickChessList(merged);
+          } else {
+            setQuickChessList(cloudQuick);
+          }
+        }
       }
     });
   }, []);
@@ -138,10 +151,10 @@ export default function App() {
     void deleteReportFromCloud(id);
   };
 
-  const handleSaveQuickChess = (item: SavedQuickChess) => {
-    const updated = saveQuickChess(item);
-    setQuickChessList(updated);
-    void pushQuickChessToCloud(item);
+  const handleSaveQuickChess = async (item: SavedQuickChess): Promise<boolean> => {
+    saveQuickChess(item);
+    setQuickChessList((prev) => [item, ...prev.filter((q) => q.id !== item.id)]);
+    return pushQuickChessToCloud(item);
   };
 
   const handleDeleteQuickChess = (id: string) => {

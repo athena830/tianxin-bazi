@@ -278,16 +278,17 @@ export async function syncQuickChessFromCloud(): Promise<SavedQuickChess[] | nul
   }
 }
 
-export async function pushQuickChessToCloud(item: SavedQuickChess): Promise<void> {
+export async function pushQuickChessToCloud(item: SavedQuickChess): Promise<boolean> {
   try {
-    await fetch('/api/quick-chess', {
+    const res = await fetch('/api/quick-chess', {
       method: 'POST',
       credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(item),
     });
+    return res.ok;
   } catch {
-    // ignore
+    return false;
   }
 }
 

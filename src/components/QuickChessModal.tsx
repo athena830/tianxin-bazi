@@ -11,7 +11,7 @@ import type { SavedQuickChess } from '../lib/storage';
 interface QuickChessModalProps {
   open: boolean;
   initialSaved?: SavedQuickChess | null;
-  onSaved?: (item: SavedQuickChess) => void;
+  onSaved?: (item: SavedQuickChess) => Promise<boolean> | void;
   onClose: () => void;
 }
 
@@ -26,7 +26,7 @@ export const QuickChessModal: React.FC<QuickChessModalProps> = ({
   const [pieces, setPieces] = useState<ChessPiece[]>([]);
   const [revealedCount, setRevealedCount] = useState(0);
   const [analysis, setAnalysis] = useState<CrossAnalysis | null>(null);
-  const [justSaved, setJustSaved] = useState(false);
+  const [saveStatus, setSaveStatus] = useState<'none' | 'cloud' | 'local'>('none');
 
   useEffect(() => {
     if (!open) {
@@ -35,7 +35,7 @@ export const QuickChessModal: React.FC<QuickChessModalProps> = ({
       setRevealedCount(0);
       setAnalysis(null);
       setTopic('');
-      setJustSaved(false);
+      setSaveStatus('none');
       return;
     }
     if (initialSaved) {
@@ -44,7 +44,7 @@ export const QuickChessModal: React.FC<QuickChessModalProps> = ({
       setRevealedCount(5);
       setAnalysis(initialSaved.analysis);
       setPhase('result');
-      setJustSaved(false);
+      setSaveStatus('none');
     }
   }, [open, initialSaved]);
 
@@ -55,7 +55,7 @@ export const QuickChessModal: React.FC<QuickChessModalProps> = ({
     const labelTopic = topic.trim() || '即時象棋單卦';
     setPieces(drawn);
     setRevealedCount(0);
-    setJustSaved(false);
+    setSaveStatus('none');
     setPhase('flipping');
 
     // Exact PDF Section 03 flip sequence: 中(0)→左(1)→右(2)→上(3)→下(4)
@@ -65,7 +65,7 @@ export const QuickChessModal: React.FC<QuickChessModalProps> = ({
       }, step * 500);
     });
 
-    setTimeout(() => {
+    setTimeout(async () => {
       const result = analyzeFivePieceCross(drawn);
       setAnalysis(result);
       setPhase('result');
@@ -76,8 +76,8 @@ export const QuickChessModal: React.FC<QuickChessModalProps> = ({
         pieces: drawn,
         analysis: result,
       };
-      onSaved?.(savedItem);
-      setJustSaved(true);
+      const syncedToCloud = await onSaved?.(savedItem);
+      setSaveStatus(syncedToCloud ? 'cloud' : 'local');
     }, 5 * 500 + 300);
   };
 
@@ -159,9 +159,14 @@ export const QuickChessModal: React.FC<QuickChessModalProps> = ({
                 {topic.trim() && (
                   <p className="text-xs text-[#F3D57C] font-bold">【{topic.trim()}】</p>
                 )}
-                {justSaved && (
+                {saveStatus === 'cloud' && (
                   <span className="inline-flex items-center gap-1 text-[10px] px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-emerald-300">
-                    <CheckCircle2 className="w-3 h-3" /> 已自動存入「報告收藏庫」
+                    <CheckCircle2 className="w-3 h-3" /> 已同步存入 LINE 個人雲端收藏庫
+                  </span>
+                )}
+                {saveStatus === 'local' && (
+                  <span className="inline-flex items-center gap-1 text-[10px] px-2.5 py-0.5 rounded-full bg-[#D4AF37]/15 border border-[#D4AF37]/35 text-[#F3D57C]">
+                    <CheckCircle2 className="w-3 h-3" /> 已暫存本機收藏庫（登入 LINE 可雲端保存）
                   </span>
                 )}
               </div>
@@ -261,7 +266,7 @@ export const QuickChessModal: React.FC<QuickChessModalProps> = ({
                       onClick={() => {
                         setPhase('setup');
                         setTopic('');
-                        setJustSaved(false);
+                        setSaveStatus('none');
                       }}
                       className="w-full py-3 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition"
                     >
