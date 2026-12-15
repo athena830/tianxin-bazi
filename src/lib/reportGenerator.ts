@@ -250,15 +250,15 @@ export function generateTianxinReport(
   const favRx = WUXING_PRESCRIPTION[fav1];
   const unfavRx = WUXING_PRESCRIPTION[unfav1];
 
-  // Weave all 8 chess stages with the user's real Bazi chart
-  const w0 = weaveStageStory(chessLifeChart.stages[0], chart, name); // 總格
-  const w1 = weaveStageStory(chessLifeChart.stages[1], chart, name); // 學習格 (11-20)
-  const w2 = weaveStageStory(chessLifeChart.stages[2], chart, name); // 情感格 (21-30)
-  const w3 = weaveStageStory(chessLifeChart.stages[3], chart, name); // 事業格 (31-40)
-  const w4 = weaveStageStory(chessLifeChart.stages[4], chart, name); // 41-50
-  const w5 = weaveStageStory(chessLifeChart.stages[5], chart, name); // 51-60
-  const w6 = weaveStageStory(chessLifeChart.stages[6], chart, name); // 61-70
-  const w7 = weaveStageStory(chessLifeChart.stages[7], chart, name); // 71-80
+  // Weave all 8 chess stages with distinct chapter domains so every chapter's iceberg & remedies are 100% unique
+  const w0 = weaveStageStory(chessLifeChart.stages[0], chart, name, 'essence'); // 總格
+  const w1 = weaveStageStory(chessLifeChart.stages[1], chart, name, 'essence'); // 學習格 (11-20)
+  const w2 = weaveStageStory(chessLifeChart.stages[2], chart, name, 'love');    // 情感格 (21-30)
+  const w3 = weaveStageStory(chessLifeChart.stages[3], chart, name, 'career');  // 事業格 (31-40)
+  const w4 = weaveStageStory(chessLifeChart.stages[4], chart, name, 'destiny'); // 41-50
+  const w5 = weaveStageStory(chessLifeChart.stages[5], chart, name, 'destiny'); // 51-60
+  const w6 = weaveStageStory(chessLifeChart.stages[6], chart, name, 'destiny'); // 61-70
+  const w7 = weaveStageStory(chessLifeChart.stages[7], chart, name, 'destiny'); // 71-80
 
   const s2 = chessLifeChart.stages[2]; // 情感格
 

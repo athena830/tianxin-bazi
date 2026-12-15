@@ -10,7 +10,7 @@ import {
 import { generateTianxinReport } from './reportGenerator';
 import type { QuickChessDeepReading } from './storyWeaver';
 
-const STORAGE_KEY = 'tianxin_bazi_reports_v6';
+const STORAGE_KEY = 'tianxin_bazi_reports_v7';
 const SEALED_CHESS_LIST_KEY = 'tianxin_sealed_chess_list_v1';
 const QUICK_CHESS_KEY = 'tianxin_quick_chess_history_v1';
 
