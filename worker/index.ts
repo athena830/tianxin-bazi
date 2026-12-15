@@ -4,6 +4,7 @@ export interface Env {
   LINE_CHANNEL_ID?: string;
   LINE_CHANNEL_SECRET?: string;
   SESSION_SECRET?: string;
+  GEMINI_API_KEY?: string;
 }
 
 interface SessionUser {
@@ -126,7 +127,184 @@ export default {
           ok: probe?.ok === 1,
           storage: 'cloudflare-d1',
           lineConfigured: Boolean(env.LINE_CHANNEL_ID && env.LINE_CHANNEL_SECRET),
+          geminiConfigured: Boolean(env.GEMINI_API_KEY),
         });
+      }
+
+      // === BACKEND GEMINI AI: QUICK CHESS 3-LAYER READING ===
+      if (pathname === '/api/ai/quick-chess' && request.method === 'POST') {
+        if (!env.GEMINI_API_KEY) {
+          return jsonResponse({ ok: false, fallback: true, reason: 'unconfigured' }, 200);
+        }
+        const body = (await request.json()) as {
+          topic?: string;
+          pieces?: Array<{ character: string; isRed: boolean }>;
+          gains?: number;
+          losses?: number;
+          mySideIsRed?: boolean;
+          formations?: Array<{ name: string; description: string }>;
+        };
+
+        const topic = (body.topic || '心中所問之事').trim();
+        const pieces = body.pieces || [];
+        const pieceDesc =
+          pieces.length >= 5
+            ? `中（自己）：${pieces[0].isRed ? '紅' : '黑'}${pieces[0].character}、左：${pieces[1].isRed ? '紅' : '黑'}${pieces[1].character}、右：${pieces[2].isRed ? '紅' : '黑'}${pieces[2].character}、上：${pieces[3].isRed ? '紅' : '黑'}${pieces[3].character}、下：${pieces[4].isRed ? '紅' : '黑'}${pieces[4].character}`
+            : '';
+        const formationRules = (body.formations || [])
+          .map((f) => `- ${f.name}：${f.description}`)
+          .join('\n');
+
+        const prompt = `你是「天心仙姑」（玉盈），台灣暗黑宮廟美學風格的象棋卜卦與八字命理師。你的核心理念是「看見因，走出局；以棋問道，以心觀象」。
+說話風格：不笑、冷靜銳利、直擊人心、把命理格局翻成貼近現代生活的真實情境，毒舌直白但骨子裡護短慈悲。絕對不要照抄或背誦格局原文說明，而是消化格局意涵後，直接對準使用者的問題講出他的處境。
+
+【使用者提問】
+${topic}
+
+【象棋五顆十字卦象】
+${pieceDesc}
+我方顏色：${body.mySideIsRed ? '紅方' : '黑方'}
+收獲分數：${body.gains ?? 0} 分 ／ 付出分數：${body.losses ?? 0} 分
+
+【成立格局與內部參考原典（僅供你理解，嚴禁照抄原文）】
+${formationRules || '無特殊格局（穩健平局）'}
+
+請以繁體中文回傳嚴格 JSON 格式，欄位如下：
+{
+  "situationHeadline": "一句 25 字內的銳利總斷標題，必須直接點到使用者的問題",
+  "situationParagraphs": ["第1段：結合中央主棋與外圍四棋，直接拆解使用者問的這件事眼前真正發生的狀況（約90-120字）", "第2段：結合收獲與付出比與格局能量，點破他目前局勢的關鍵張力（約90-120字）"],
+  "icebergTitle": "冰山下的真正問題（一句15字內副標）",
+  "icebergParagraphs": ["第1段：深挖使用者沒說出口的深層恐懼、執念或潛意識卡點（約90-120字）", "第2段：點破為什麼這座冰山讓他反覆卡在類似處境（約80-110字）"],
+  "remedySteps": [
+    { "stepLabel": "第一步｜先破冰山下的心結", "text": "針對上面點出的冰山根源，給出直擊心態的具體轉念與做法（約70-100字）" },
+    { "stepLabel": "第二步｜針對此事的實戰出手", "text": "針對使用者的具體問題，結合棋局攻守給出明確行動策略（約70-100字）" },
+    { "stepLabel": "第三步｜未來 14 天立刻執行的破局點", "text": "一個具體、馬上能做、能改寫局勢的小行動（約60-90字）" }
+  ]
+}`;
+
+        const geminiRes = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(
+            env.GEMINI_API_KEY
+          )}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{ role: 'user', parts: [{ text: prompt }] }],
+              generationConfig: {
+                responseMimeType: 'application/json',
+                temperature: 0.85,
+              },
+            }),
+          }
+        );
+
+        if (!geminiRes.ok) {
+          console.error(JSON.stringify({ event: 'gemini_quick_error', status: geminiRes.status }));
+          return jsonResponse({ ok: false, fallback: true }, 200);
+        }
+
+        const gData = (await geminiRes.json()) as {
+          candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+        };
+        const rawText = gData.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (!rawText) return jsonResponse({ ok: false, fallback: true }, 200);
+
+        const reading = JSON.parse(rawText);
+        console.log(JSON.stringify({ event: 'gemini_quick_success', topic }));
+        return jsonResponse({ ok: true, reading });
+      }
+
+      // === BACKEND GEMINI AI: 4-CHAPTER DUAL LIFE REPORT ===
+      if (pathname === '/api/ai/life-report' && request.method === 'POST') {
+        if (!env.GEMINI_API_KEY) {
+          return jsonResponse({ ok: false, fallback: true, reason: 'unconfigured' }, 200);
+        }
+
+        const body = (await request.json()) as {
+          name: string;
+          gender: string;
+          focusArea: string;
+          worryNote: string;
+          revealSensitiveWarnings: boolean;
+          baziSummary: string;
+          chessStagesSummary: string;
+        };
+
+        const prompt = `你是「天心仙姑」（玉盈），台灣暗黑宮廟美學風格的「八字四柱 × 32 顆八格象棋命盤」雙修命理師。
+說話風格：不笑、冷靜銳利、句句直擊人心、像在神壇對面跟善信一對一深度對話（類似韓國緊緊八字的電影故事感）。嚴禁照抄或堆砌教科書名詞，要把八字＋象棋棋子＋格局原典完全消化後，寫成讓人起雞皮疙瘩的真實生命劇情。
+
+【善信資料】
+稱呼：${body.name}（${body.gender === 'female' ? '女' : '男'}）
+最在意領域：${body.focusArea}
+善信親筆寫下的心事：${body.worryNote || '（未填寫）'}
+是否願意揭露感情危機與人生大劫：${body.revealSensitiveWarnings ? '是，請直說並給化解方式' : '否，請尊重封存不提沉重劫數，僅給正向指引'}
+
+【真實八字四柱排盤數據】
+${body.baziSummary}
+
+【真實 32 顆八格象棋命盤數據（含內部格局原典，僅供你消化，嚴禁照抄）】
+${body.chessStagesSummary}
+
+請為這四個章節生成高度客製化、充滿生活畫面感與心理張力的深度內容，以嚴格 JSON 回傳（繁體中文）：
+{
+  "ch1": {
+    "lateNightStory": "約140-180字，描寫善信深夜最真實、從不對外人說的內心場景（結合日主、主格十神、總格主棋與心事）",
+    "deepDrama": "約160-200字，融合八字主格與象棋總格、學習格(11-20歲)，寫出他怎麼養成現在的防衛與消耗模式",
+    "warnings": ["具體注意事項1（約45字）", "具體注意事項2（約45字）", "具體注意事項3（約45字）"],
+    "iceberg": "約130-160字，直戳第一章冰山下的真正心理卡點與深層恐懼",
+    "remedies": ["直接對應冰山問題的破解法1（約55字）", "破解法2（約55字）", "破解法3（約55字）"]
+  },
+  "ch2": {
+    "wealthDrama": "約160-200字，結合八字財運與象棋事業格(31-40歲)棋子與收獲付出比，寫出他在職場與賺錢上最真實的劇本與卡關畫面",
+    "warnings": ["財運與職場注意事項1", "注意事項2", "注意事項3"],
+    "iceberg": "約130-160字，深挖他財富與事業冰山下的真正信念卡點",
+    "remedies": ["針對冰山根源的生財破解法1", "破解法2", "破解法3"]
+  },
+  "ch3": {
+    "loveDrama": "約160-200字，結合八字夫妻宮與象棋情感格(21-30歲)棋子與格局，寫出他在感情與人際裡反覆重演的真實互動劇本",
+    "warnings": ["感情與人際注意事項1", "注意事項2", "注意事項3"],
+    "iceberg": "約130-160字，深挖他在親密關係冰山下的真正渴望與恐懼",
+    "remedies": ["針對冰山根源的感情破解法1", "破解法2", "破解法3"]
+  },
+  "ch4": {
+    "secondHalfDrama": "約180-220字，串聯 41-50、51-60、61-70、71-80 歲四格棋局與八字後半生大運，寫出他後半生從轉折到收割的電影式生命劇本",
+    "iceberg": "約120-150字，點破他後半生最需要放下的執念（冰山下的大課題）",
+    "remedies": ["終極破局與用神調頻建議1", "建議2", "建議3"]
+  }
+}`;
+
+        const geminiRes = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(
+            env.GEMINI_API_KEY
+          )}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{ role: 'user', parts: [{ text: prompt }] }],
+              generationConfig: {
+                responseMimeType: 'application/json',
+                temperature: 0.85,
+              },
+            }),
+          }
+        );
+
+        if (!geminiRes.ok) {
+          console.error(JSON.stringify({ event: 'gemini_report_error', status: geminiRes.status }));
+          return jsonResponse({ ok: false, fallback: true }, 200);
+        }
+
+        const gData = (await geminiRes.json()) as {
+          candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+        };
+        const rawText = gData.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (!rawText) return jsonResponse({ ok: false, fallback: true }, 200);
+
+        const aiNarrative = JSON.parse(rawText);
+        console.log(JSON.stringify({ event: 'gemini_report_success', name: body.name }));
+        return jsonResponse({ ok: true, narrative: aiNarrative });
       }
 
       // === LINE AUTH ===

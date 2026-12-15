@@ -8,6 +8,7 @@ import {
   type CrossAnalysis,
 } from './chessEngine';
 import { generateTianxinReport } from './reportGenerator';
+import type { QuickChessDeepReading } from './storyWeaver';
 
 const STORAGE_KEY = 'tianxin_bazi_reports_v6';
 const SEALED_CHESS_LIST_KEY = 'tianxin_sealed_chess_list_v1';
@@ -19,6 +20,8 @@ export interface SavedQuickChess {
   topic: string;
   pieces: ChessPiece[];
   analysis: CrossAnalysis;
+  aiReading?: QuickChessDeepReading;
+  aiPowered?: boolean;
 }
 
 /**

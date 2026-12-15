@@ -9,7 +9,7 @@ import {
 import type { BirthInput, GeneratedReport } from './types/bazi';
 import type { ChessLifeChart } from './lib/chessEngine';
 import { calculateBaziChart } from './lib/baziEngine';
-import { generateTianxinReport } from './lib/reportGenerator';
+import { enhanceReportWithBackendAI, generateTianxinReport } from './lib/reportGenerator';
 import {
   deleteQuickChess,
   deleteQuickChessFromCloud,
@@ -130,13 +130,14 @@ export default function App() {
     showAuthToast('已登出 LINE 帳號');
   };
 
-  const handleCompleteOnboarding = (input: BirthInput, chessLifeChart: ChessLifeChart) => {
+  const handleCompleteOnboarding = async (input: BirthInput, chessLifeChart: ChessLifeChart) => {
     const chart = calculateBaziChart(input);
-    const report = generateTianxinReport(input, chart, chessLifeChart);
-    const updated = saveReport(report);
+    const baseReport = generateTianxinReport(input, chart, chessLifeChart);
+    const finalReport = await enhanceReportWithBackendAI(baseReport);
+    const updated = saveReport(finalReport);
     setReports(updated);
-    void pushReportToCloud(report);
-    setActiveReport(report);
+    void pushReportToCloud(finalReport);
+    setActiveReport(finalReport);
     setView('reader');
   };
 

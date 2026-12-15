@@ -704,3 +704,213 @@ export function generateTianxinReport(
     createdAt: input.createdAt,
   };
 }
+
+interface AiLifeNarrative {
+  ch1?: {
+    lateNightStory?: string;
+    deepDrama?: string;
+    warnings?: string[];
+    iceberg?: string;
+    remedies?: string[];
+  };
+  ch2?: {
+    wealthDrama?: string;
+    warnings?: string[];
+    iceberg?: string;
+    remedies?: string[];
+  };
+  ch3?: {
+    loveDrama?: string;
+    warnings?: string[];
+    iceberg?: string;
+    remedies?: string[];
+  };
+  ch4?: {
+    secondHalfDrama?: string;
+    iceberg?: string;
+    remedies?: string[];
+  };
+}
+
+/**
+ * Enhances a freshly generated report with bespoke Gemini 2.5 Flash narratives
+ * via our secure Cloudflare Worker backend (/api/ai/life-report).
+ * Falls back cleanly to the deterministic rule-based report if unconfigured or offline.
+ */
+export async function enhanceReportWithBackendAI(
+  baseReport: GeneratedReport
+): Promise<GeneratedReport> {
+  try {
+    const { input, chart, chessLifeChart } = baseReport;
+    const baziSummary = [
+      `四柱：${chart.pillars.year.gan}${chart.pillars.year.zhi}年 / ${chart.pillars.month.gan}${chart.pillars.month.zhi}月 / ${chart.pillars.day.gan}${chart.pillars.day.zhi}日 / ${chart.pillars.hour.gan}${chart.pillars.hour.zhi}時`,
+      `日主：${chart.dayMaster}${chart.dayMasterWuxing}（${chart.strength}，生助佔比 ${chart.strengthScore}%）`,
+      `主格十神：${chart.dominantTenGod}；夫妻宮：${chart.pillars.day.zhi}（${chart.pillars.day.zhiShishen}）`,
+      `喜用神：${chart.favorableElements.join('、')}；忌神：${chart.unfavorableElements.join('、')}`,
+      `神煞：${chart.shenShaAll.join('、') || '無'}`,
+      `目前年齡：約 ${chart.currentAge} 歲，當前大運：${chart.currentDaYun ? `${chart.currentDaYun.ganZhi}（${chart.currentDaYun.startAge}-${chart.currentDaYun.endAge}歲，${chart.currentDaYun.shishen}）` : '轉換期'}`,
+    ].join('\n');
+
+    const chessStagesSummary = chessLifeChart.stages
+      .map((s) => {
+        const p = s.analysis.pieces;
+        const forms = s.analysis.formations
+          .map((f) => `${f.name}（${f.description.slice(0, 80)}…）`)
+          .join('；');
+        return `${s.title}(${s.ageRange}): 中${p[0].character}/左${p[1].character}/右${p[2].character}/上${p[3].character}${p[4] ? `/下${p[4].character}` : ''}，收獲${s.analysis.gains} vs 付出${s.analysis.losses}，格局：${forms || '無特殊格局'}`;
+      })
+      .join('\n');
+
+    const res = await fetch('/api/ai/life-report', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: input.name,
+        gender: input.gender,
+        focusArea: input.focusArea,
+        worryNote: input.worryNote,
+        revealSensitiveWarnings: Boolean(input.revealSensitiveWarnings),
+        baziSummary,
+        chessStagesSummary,
+      }),
+    });
+
+    if (!res.ok) return baseReport;
+    const data = (await res.json()) as { ok?: boolean; narrative?: AiLifeNarrative };
+    if (!data.ok || !data.narrative) return baseReport;
+
+    const ai = data.narrative;
+    const chapters = baseReport.chapters.map((ch) => ({
+      ...ch,
+      sections: ch.sections.map((sec) => ({ ...sec, blocks: [...sec.blocks] })),
+    }));
+
+    // Merge Chapter 1 AI narrative
+    if (ai.ch1) {
+      if (ai.ch1.lateNightStory) {
+        const s1 = chapters[0].sections[0];
+        const pIdx = s1.blocks.findIndex((b) => b.type === 'paragraph');
+        if (pIdx !== -1) s1.blocks[pIdx] = { type: 'paragraph', text: ai.ch1.lateNightStory };
+      }
+      if (ai.ch1.deepDrama) {
+        const s2 = chapters[0].sections[1];
+        s2.blocks.splice(1, 0, {
+          type: 'callout',
+          label: '✦ 天心仙姑 AI 親批・雙盤深層劇情',
+          tone: 'gold',
+          text: ai.ch1.deepDrama,
+        });
+      }
+      const s3 = chapters[0].sections[2];
+      if (ai.ch1.warnings?.length) {
+        const idx = s3.blocks.findIndex((b) => b.type === 'callout' && b.tone === 'crimson');
+        if (idx !== -1 && s3.blocks[idx].type === 'callout') {
+          s3.blocks[idx] = { ...s3.blocks[idx], text: formatBulletList(ai.ch1.warnings) };
+        }
+      }
+      if (ai.ch1.iceberg) {
+        const idx = s3.blocks.findIndex((b) => b.type === 'callout' && b.tone === 'iceberg');
+        if (idx !== -1 && s3.blocks[idx].type === 'callout') {
+          s3.blocks[idx] = { ...s3.blocks[idx], text: ai.ch1.iceberg };
+        }
+      }
+      if (ai.ch1.remedies?.length) {
+        const idx = s3.blocks.findIndex((b) => b.type === 'callout' && b.tone === 'gold');
+        if (idx !== -1 && s3.blocks[idx].type === 'callout') {
+          s3.blocks[idx] = { ...s3.blocks[idx], text: formatBulletList(ai.ch1.remedies) };
+        }
+      }
+    }
+
+    // Merge Chapter 2 AI narrative
+    if (ai.ch2) {
+      if (ai.ch2.wealthDrama) {
+        chapters[1].sections[0].blocks.splice(2, 0, {
+          type: 'callout',
+          label: '✦ 天心仙姑 AI 親批・財富與職場實境',
+          tone: 'gold',
+          text: ai.ch2.wealthDrama,
+        });
+      }
+      const s3 = chapters[1].sections[2];
+      if (ai.ch2.warnings?.length) {
+        const idx = s3.blocks.findIndex((b) => b.type === 'callout' && b.tone === 'crimson');
+        if (idx !== -1 && s3.blocks[idx].type === 'callout') {
+          s3.blocks[idx] = { ...s3.blocks[idx], text: formatBulletList(ai.ch2.warnings) };
+        }
+      }
+      if (ai.ch2.iceberg) {
+        const idx = s3.blocks.findIndex((b) => b.type === 'callout' && b.tone === 'iceberg');
+        if (idx !== -1 && s3.blocks[idx].type === 'callout') {
+          s3.blocks[idx] = { ...s3.blocks[idx], text: ai.ch2.iceberg };
+        }
+      }
+      if (ai.ch2.remedies?.length) {
+        const idx = s3.blocks.findIndex((b) => b.type === 'callout' && b.tone === 'gold');
+        if (idx !== -1 && s3.blocks[idx].type === 'callout') {
+          s3.blocks[idx] = { ...s3.blocks[idx], text: formatBulletList(ai.ch2.remedies) };
+        }
+      }
+    }
+
+    // Merge Chapter 3 AI narrative
+    if (ai.ch3) {
+      if (ai.ch3.loveDrama) {
+        chapters[2].sections[1].blocks.splice(1, 0, {
+          type: 'callout',
+          label: '✦ 天心仙姑 AI 親批・感情與人際劇本',
+          tone: 'gold',
+          text: ai.ch3.loveDrama,
+        });
+      }
+      const s3 = chapters[2].sections[2];
+      if (ai.ch3.warnings?.length) {
+        const idx = s3.blocks.findIndex((b) => b.type === 'callout' && b.tone === 'crimson');
+        if (idx !== -1 && s3.blocks[idx].type === 'callout') {
+          s3.blocks[idx] = { ...s3.blocks[idx], text: formatBulletList(ai.ch3.warnings) };
+        }
+      }
+      if (ai.ch3.iceberg) {
+        const idx = s3.blocks.findIndex((b) => b.type === 'callout' && b.tone === 'iceberg');
+        if (idx !== -1 && s3.blocks[idx].type === 'callout') {
+          s3.blocks[idx] = { ...s3.blocks[idx], text: ai.ch3.iceberg };
+        }
+      }
+      if (ai.ch3.remedies?.length) {
+        const idx = s3.blocks.findIndex((b) => b.type === 'callout' && b.tone === 'gold');
+        if (idx !== -1 && s3.blocks[idx].type === 'callout') {
+          s3.blocks[idx] = { ...s3.blocks[idx], text: formatBulletList(ai.ch3.remedies) };
+        }
+      }
+    }
+
+    // Merge Chapter 4 AI narrative
+    if (ai.ch4) {
+      if (ai.ch4.secondHalfDrama) {
+        chapters[3].sections[1].blocks.unshift({
+          type: 'callout',
+          label: '✦ 天心仙姑 AI 親批・41–80 歲後半生總劇本',
+          tone: 'gold',
+          text: ai.ch4.secondHalfDrama,
+        });
+      }
+      const s3 = chapters[3].sections[2];
+      if (ai.ch4.iceberg) {
+        const idx = s3.blocks.findIndex((b) => b.type === 'callout' && b.tone === 'iceberg');
+        if (idx !== -1 && s3.blocks[idx].type === 'callout') {
+          s3.blocks[idx] = { ...s3.blocks[idx], text: ai.ch4.iceberg };
+        }
+      }
+      if (ai.ch4.remedies?.length) {
+        const idx = s3.blocks.findIndex((b) => b.type === 'callout' && b.tone === 'gold');
+        if (idx !== -1 && s3.blocks[idx].type === 'callout') {
+          s3.blocks[idx] = { ...s3.blocks[idx], text: formatBulletList(ai.ch4.remedies) };
+        }
+      }
+    }
+
+    return { ...baseReport, chapters };
+  } catch {
+    return baseReport;
+  }
+}

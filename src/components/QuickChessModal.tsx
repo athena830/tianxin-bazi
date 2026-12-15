@@ -7,7 +7,7 @@ import {
   type CrossAnalysis,
 } from '../lib/chessEngine';
 import type { SavedQuickChess } from '../lib/storage';
-import { weaveQuickChessReading } from '../lib/storyWeaver';
+import { weaveQuickChessReading, type QuickChessDeepReading } from '../lib/storyWeaver';
 
 interface QuickChessModalProps {
   open: boolean;
@@ -27,6 +27,9 @@ export const QuickChessModal: React.FC<QuickChessModalProps> = ({
   const [pieces, setPieces] = useState<ChessPiece[]>([]);
   const [revealedCount, setRevealedCount] = useState(0);
   const [analysis, setAnalysis] = useState<CrossAnalysis | null>(null);
+  const [aiReading, setAiReading] = useState<QuickChessDeepReading | null>(null);
+  const [aiPowered, setAiPowered] = useState(false);
+  const [aiLoading, setAiLoading] = useState(false);
   const [saveStatus, setSaveStatus] = useState<'none' | 'cloud' | 'local'>('none');
 
   useEffect(() => {
@@ -35,6 +38,9 @@ export const QuickChessModal: React.FC<QuickChessModalProps> = ({
       setPieces([]);
       setRevealedCount(0);
       setAnalysis(null);
+      setAiReading(null);
+      setAiPowered(false);
+      setAiLoading(false);
       setTopic('');
       setSaveStatus('none');
       return;
@@ -44,6 +50,9 @@ export const QuickChessModal: React.FC<QuickChessModalProps> = ({
       setPieces(initialSaved.pieces);
       setRevealedCount(5);
       setAnalysis(initialSaved.analysis);
+      setAiReading(initialSaved.aiReading || null);
+      setAiPowered(Boolean(initialSaved.aiPowered));
+      setAiLoading(false);
       setPhase('result');
       setSaveStatus('none');
     }
@@ -56,6 +65,9 @@ export const QuickChessModal: React.FC<QuickChessModalProps> = ({
     const labelTopic = topic.trim() || '即時象棋單卦';
     setPieces(drawn);
     setRevealedCount(0);
+    setAiReading(null);
+    setAiPowered(false);
+    setAiLoading(false);
     setSaveStatus('none');
     setPhase('flipping');
 
@@ -70,12 +82,49 @@ export const QuickChessModal: React.FC<QuickChessModalProps> = ({
       const result = analyzeFivePieceCross(drawn);
       setAnalysis(result);
       setPhase('result');
+      setAiLoading(true);
+
+      let finalReading: QuickChessDeepReading | undefined;
+      let isAi = false;
+      try {
+        const res = await fetch('/api/ai/quick-chess', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            topic: labelTopic,
+            pieces: drawn.map((p) => ({ character: p.character, isRed: p.isRed })),
+            gains: result.gains,
+            losses: result.losses,
+            mySideIsRed: result.mySideIsRed,
+            formations: result.formations,
+          }),
+        });
+        if (res.ok) {
+          const data = (await res.json()) as { ok?: boolean; reading?: QuickChessDeepReading };
+          if (data.ok && data.reading?.situationParagraphs?.length) {
+            finalReading = data.reading;
+            isAi = true;
+          }
+        }
+      } catch {
+        // graceful fallback to local storyWeaver
+      } finally {
+        setAiLoading(false);
+      }
+
+      if (finalReading) {
+        setAiReading(finalReading);
+        setAiPowered(true);
+      }
+
       const savedItem: SavedQuickChess = {
         id: `quick_chess_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
         createdAt: new Date().toISOString(),
         topic: labelTopic,
         pieces: drawn,
         analysis: result,
+        aiReading: finalReading,
+        aiPowered: isAi,
       };
       const syncedToCloud = await onSaved?.(savedItem);
       setSaveStatus(syncedToCloud ? 'cloud' : 'local');
@@ -235,71 +284,90 @@ export const QuickChessModal: React.FC<QuickChessModalProps> = ({
                   </div>
 
                   {/* 3-Layer Deep Reading: 直斷現況 → 冰山下的問題 → 對症破解之法 */}
-                  {(() => {
-                    const reading = weaveQuickChessReading(topic, analysis);
-                    return (
-                      <div className="space-y-3">
-                        {/* Layer 1: 針對問題直斷現況 */}
-                        <div className="rounded-2xl bg-[#1A141E] border border-[#D4AF37]/30 p-4 space-y-2">
-                          <p className="text-xs font-bold text-[#F3D57C]">
-                            ✦ 天心仙姑直斷現況
-                          </p>
-                          <p className="text-[11px] font-bold text-[#FF9BB0]">
-                            {reading.situationHeadline}
-                          </p>
-                          <div className="space-y-2">
-                            {reading.situationParagraphs.map((para, idx) => (
-                              <p
-                                key={idx}
-                                className="text-xs text-zinc-200 leading-[1.8]"
-                              >
-                                {para}
+                  {aiLoading ? (
+                    <div className="rounded-2xl bg-[#1A141E] border border-[#D4AF37]/35 p-6 text-center space-y-2.5">
+                      <Sparkles className="w-6 h-6 text-[#F3D57C] mx-auto animate-pulse" />
+                      <p className="font-serif-tc text-sm font-bold text-[#F3D57C]">
+                        天心仙姑正在針對你的問題親批解卦…
+                      </p>
+                      <p className="text-[11px] text-zinc-400">
+                        正在結合五顆棋象與格局深挖冰山下的真正卡點
+                      </p>
+                    </div>
+                  ) : (
+                    (() => {
+                      const reading = aiReading || weaveQuickChessReading(topic, analysis);
+                      return (
+                        <div className="space-y-3">
+                          {/* Layer 1: 針對問題直斷現況 */}
+                          <div className="rounded-2xl bg-[#1A141E] border border-[#D4AF37]/30 p-4 space-y-2">
+                            <div className="flex items-center justify-between gap-2">
+                              <p className="text-xs font-bold text-[#F3D57C]">
+                                ✦ 天心仙姑直斷現況
                               </p>
-                            ))}
-                          </div>
-                        </div>
-
-                        {/* Layer 2: 冰山下的真正問題 */}
-                        <div className="rounded-2xl bg-gradient-to-b from-[#16192B] to-[#11121D] border border-sky-400/30 p-4 space-y-2">
-                          <p className="text-xs font-bold text-sky-300">
-                            🧊 {reading.icebergTitle}
-                          </p>
-                          <div className="space-y-2">
-                            {reading.icebergParagraphs.map((para, idx) => (
-                              <p
-                                key={idx}
-                                className="text-xs text-zinc-200 leading-[1.8]"
-                              >
-                                {para}
-                              </p>
-                            ))}
-                          </div>
-                        </div>
-
-                        {/* Layer 3: 針對冰山下的破解之法 */}
-                        <div className="rounded-2xl bg-gradient-to-b from-[#2A1019] to-[#160F15] border border-[#C81E3A]/45 p-4 space-y-2.5">
-                          <p className="text-xs font-bold text-[#F3D57C]">
-                            🗡️ 天心破解之法（對準冰山根源拆局）
-                          </p>
-                          <div className="space-y-2.5">
-                            {reading.remedySteps.map((st, idx) => (
-                              <div
-                                key={idx}
-                                className="rounded-xl bg-black/35 border border-white/10 p-3 space-y-1"
-                              >
-                                <p className="text-[11px] font-bold text-[#FF9BB0]">
-                                  {st.stepLabel}
+                              {aiPowered && (
+                                <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#D4AF37]/15 border border-[#D4AF37]/40 text-[#F3D57C] font-bold">
+                                  AI 親批
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-[11px] font-bold text-[#FF9BB0]">
+                              {reading.situationHeadline}
+                            </p>
+                            <div className="space-y-2">
+                              {reading.situationParagraphs.map((para, idx) => (
+                                <p
+                                  key={idx}
+                                  className="text-xs text-zinc-200 leading-[1.8]"
+                                >
+                                  {para}
                                 </p>
-                                <p className="text-xs text-zinc-200 leading-[1.75]">
-                                  {st.text}
+                              ))}
+                            </div>
+                          </div>
+
+                          {/* Layer 2: 冰山下的真正問題 */}
+                          <div className="rounded-2xl bg-gradient-to-b from-[#16192B] to-[#11121D] border border-sky-400/30 p-4 space-y-2">
+                            <p className="text-xs font-bold text-sky-300">
+                              🧊 {reading.icebergTitle}
+                            </p>
+                            <div className="space-y-2">
+                              {reading.icebergParagraphs.map((para, idx) => (
+                                <p
+                                  key={idx}
+                                  className="text-xs text-zinc-200 leading-[1.8]"
+                                >
+                                  {para}
                                 </p>
-                              </div>
-                            ))}
+                              ))}
+                            </div>
+                          </div>
+
+                          {/* Layer 3: 針對冰山下的破解之法 */}
+                          <div className="rounded-2xl bg-gradient-to-b from-[#2A1019] to-[#160F15] border border-[#C81E3A]/45 p-4 space-y-2.5">
+                            <p className="text-xs font-bold text-[#F3D57C]">
+                              🗡️ 天心破解之法（對準冰山根源拆局）
+                            </p>
+                            <div className="space-y-2.5">
+                              {reading.remedySteps.map((st, idx) => (
+                                <div
+                                  key={idx}
+                                  className="rounded-xl bg-black/35 border border-white/10 p-3 space-y-1"
+                                >
+                                  <p className="text-[11px] font-bold text-[#FF9BB0]">
+                                    {st.stepLabel}
+                                  </p>
+                                  <p className="text-xs text-zinc-200 leading-[1.75]">
+                                    {st.text}
+                                  </p>
+                                </div>
+                              ))}
+                            </div>
                           </div>
                         </div>
-                      </div>
-                    );
-                  })()}
+                      );
+                    })()
+                  )}
 
                   <div className="space-y-2 pt-1">
                     <button
