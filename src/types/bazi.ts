@@ -8,7 +8,7 @@ export type FocusArea = 'love' | 'wealth' | 'career' | 'luck';
 export interface BirthInput {
   id: string;
   createdAt: string;
-  targetRelation: string; // 排命盤僅限本人
+  targetRelation: string; // 本人或已獲本人同意之親友
   name: string;
   gender: Gender;
   calendarType: CalendarType;

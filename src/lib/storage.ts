@@ -75,7 +75,7 @@ function createSampleReport(): GeneratedReport {
   const sampleInput: BirthInput = {
     id: 'order_tianxin_demo_001',
     createdAt: new Date(Date.now() - 1000 * 60 * 60 * 3).toISOString(),
-    targetRelation: '我自己（限本人排盤）',
+    targetRelation: '本人／已獲本人同意',
     name: '林沐晴',
     gender: 'female',
     calendarType: 'solar',
