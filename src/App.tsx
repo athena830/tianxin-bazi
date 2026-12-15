@@ -54,6 +54,24 @@ const REVIEWS = [
     repeat: '第 5 次請示',
     text: '平常用「象棋單卦快占」問近期工作選擇，大方向就回來翻雙修命書，真的有「看見因，走出局」的感覺！',
   },
+  {
+    dayMaster: '乙木日干🌿 × 情感格・正桃花',
+    user: '新北・黃**',
+    repeat: '第 2 次請示',
+    text: '第三章正緣檔案跟情感格直接說中我這兩年感情裡一直隱忍的點，「冰山下的真正問題」那段我看完直接起雞皮疙瘩，終於懂得設底線。',
+  },
+  {
+    dayMaster: '戊土日干⛰️ × 富貴格',
+    user: '桃園・張**',
+    repeat: '第 3 次請示',
+    text: '以前算命都只講好聽話，天心仙姑直接點出我事業格漏財的習慣，連開運方位跟忌神避雷表都寫得很具體，照著調整踏實很多。',
+  },
+  {
+    dayMaster: '辛金日干⚔️ × 象棋單卦快占',
+    user: '台南・許**',
+    repeat: '第 2 次請示',
+    text: '抽單卦問明年適不適合換工作，第一句就直接給我結論跟談薪判斷條件，不會含糊帶過，親手翻五顆棋也很有臨場感！',
+  },
 ];
 
 export default function App() {
@@ -490,7 +508,7 @@ export default function App() {
             text: r.content,
           }));
 
-          const fallbackNeeded = Math.max(0, 3 - realCards.length);
+          const fallbackNeeded = Math.max(0, 6 - realCards.length);
           const fallbackCards = REVIEWS.slice(0, fallbackNeeded).map((rev, idx) => ({
             id: `fallback_${idx}`,
             dayMaster: rev.dayMaster,
@@ -501,7 +519,7 @@ export default function App() {
           }));
 
           const combined = [...realCards, ...fallbackCards].slice(0, 10);
-          const displayed = showAllReviews ? combined : combined.slice(0, 3);
+          const displayed = showAllReviews ? combined : combined.slice(0, 6);
 
           return (
             <div className="space-y-2.5">
@@ -530,7 +548,7 @@ export default function App() {
                 </div>
               ))}
 
-              {combined.length > 3 && (
+              {combined.length > 6 && (
                 <button
                   type="button"
                   onClick={() => setShowAllReviews((v) => !v)}
