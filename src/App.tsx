@@ -99,6 +99,7 @@ export default function App() {
   const [showAllReviews, setShowAllReviews] = useState(false);
   const [authToast, setAuthToast] = useState<string | null>(null);
   const [liveCount, setLiveCount] = useState(36);
+  const demoReport = useMemo(() => createSampleReport(), []);
 
   const refreshPublicReviews = async () => {
     const data = await fetchPublicReviews();
@@ -304,9 +305,7 @@ export default function App() {
     );
   }
 
-  // HOME SHRINE LANDING — always bind "偷看雙修範例" strictly to 林沐晴's built-in sample (never shown in Library)
-  const demoReport = useMemo(() => createSampleReport(), []);
-
+  // HOME SHRINE LANDING — demoReport is memoized at top-level so hooks order never changes
   return (
     <div className="min-h-screen w-full max-w-[430px] mx-auto shrine-bg border-x border-white/5 pb-28 relative overflow-hidden">
       {/* Top Brand Header */}
