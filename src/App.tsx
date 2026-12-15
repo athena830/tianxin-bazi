@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { BookMarked, Flame, Home, Shield, Sparkles, Star, UserCheck } from 'lucide-react';
 import {
   fetchAuthState,
@@ -12,6 +12,7 @@ import type { ChessLifeChart } from './lib/chessEngine';
 import { calculateBaziChart } from './lib/baziEngine';
 import { enhanceReportWithBackendAI, generateTianxinReport } from './lib/reportGenerator';
 import {
+  createSampleReport,
   deleteQuickChess,
   deleteQuickChessFromCloud,
   deleteReport,
@@ -303,9 +304,8 @@ export default function App() {
     );
   }
 
-  // HOME SHRINE LANDING
-  const demoReport =
-    reports.find((r) => r.id === 'order_tianxin_demo_001') || reports[0];
+  // HOME SHRINE LANDING — always bind "偷看雙修範例" strictly to 林沐晴's built-in sample (never shown in Library)
+  const demoReport = useMemo(() => createSampleReport(), []);
 
   return (
     <div className="min-h-screen w-full max-w-[430px] mx-auto shrine-bg border-x border-white/5 pb-28 relative overflow-hidden">

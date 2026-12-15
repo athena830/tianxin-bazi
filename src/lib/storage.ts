@@ -71,7 +71,7 @@ export function createReferencePhoto32Pieces(): ChessPiece[] {
   });
 }
 
-function createSampleReport(): GeneratedReport {
+export function createSampleReport(): GeneratedReport {
   const sampleInput: BirthInput = {
     id: 'order_tianxin_demo_001',
     createdAt: new Date(Date.now() - 1000 * 60 * 60 * 3).toISOString(),
@@ -104,30 +104,24 @@ function createSampleReport(): GeneratedReport {
 export function loadReports(): GeneratedReport[] {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) {
-      const seeded = [createSampleReport()];
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(seeded));
-      return seeded;
-    }
+    if (!raw) return [];
     const parsed = JSON.parse(raw) as GeneratedReport[];
-    if (
-      !Array.isArray(parsed) ||
-      parsed.length === 0 ||
-      !parsed[0].chessLifeChart ||
-      !Array.isArray(parsed[0].chessLifeChart.pieces32) ||
-      parsed[0].chessLifeChart.pieces32.length !== 32
-    ) {
-      const seeded = [createSampleReport()];
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(seeded));
-      return seeded;
-    }
-    // Always keep the demo sample fresh while preserving all user-generated reports
-    const refreshed = parsed.map((r) =>
-      r.id === 'order_tianxin_demo_001' ? createSampleReport() : r
+    if (!Array.isArray(parsed)) return [];
+    // Never include the built-in demo sample in the user's personal Library
+    const cleaned = parsed.filter(
+      (r) =>
+        r &&
+        r.id !== 'order_tianxin_demo_001' &&
+        r.chessLifeChart &&
+        Array.isArray(r.chessLifeChart.pieces32) &&
+        r.chessLifeChart.pieces32.length === 32
     );
-    return refreshed;
+    if (cleaned.length !== parsed.length) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(cleaned));
+    }
+    return cleaned;
   } catch {
-    return [createSampleReport()];
+    return [];
   }
 }
 
@@ -216,7 +210,11 @@ export async function syncReportsFromCloud(): Promise<GeneratedReport[] | null> 
     const data = (await res.json()) as { items?: GeneratedReport[] };
     if (!Array.isArray(data.items)) return null;
     const valid = data.items.filter(
-      (r) => r?.chessLifeChart?.pieces32 && r.chessLifeChart.pieces32.length === 32
+      (r) =>
+        r &&
+        r.id !== 'order_tianxin_demo_001' &&
+        r.chessLifeChart?.pieces32 &&
+        r.chessLifeChart.pieces32.length === 32
     );
     return valid;
   } catch {
