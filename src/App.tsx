@@ -239,9 +239,11 @@ export default function App() {
       {/* Top Brand Header */}
       <header className="sticky top-0 z-30 h-14 px-4 bg-[#0B0B0E]/85 backdrop-blur-md border-b border-white/10 flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <span className="w-7 h-7 rounded-lg bg-gradient-to-br from-[#C81E3A] to-[#7A0C1E] border border-[#D4AF37]/50 flex items-center justify-center font-serif-tc text-xs font-black text-[#F3D57C]">
-            天
-          </span>
+          <img
+            src="/icon-192.png"
+            alt="天心仙姑 Icon"
+            className="w-8 h-8 rounded-lg object-cover border border-[#D4AF37]/40 shadow-sm"
+          />
           <span className="font-serif-tc text-base font-black tracking-wide text-white">
             天心仙姑 <span className="text-[#FF5C85] text-xs font-normal">八字 × 象棋</span>
           </span>
