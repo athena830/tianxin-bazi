@@ -393,7 +393,6 @@ export default function App() {
               <div className="flex items-center justify-center gap-2 text-[11px] bg-black/45 rounded-lg py-1.5 px-3 border border-[#D4AF37]/25">
                 <span className="text-zinc-400 line-through">原價 NT$ 2,000</span>
                 <span className="text-[#F3D57C] font-black">線上優惠 NT$ 680</span>
-                <span className="text-zinc-300">· 可輸入優惠碼折抵</span>
               </div>
 
               <div className="grid grid-cols-2 gap-2">
