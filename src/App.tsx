@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { BookMarked, Flame, Home, Shield, Sparkles, Star, UserCheck } from 'lucide-react';
+import { BookMarked, Flame, Home, Sparkles, Star, UserCheck } from 'lucide-react';
 import {
   fetchAuthState,
   logoutLine,
@@ -476,22 +476,11 @@ export default function App() {
         </div>
       </section>
 
-      {/* Bazi + Chess Tagged Customer Reviews (Real D1 up to 10; pads with fallback until >= 3 real) */}
+      {/* Bazi + Chess Tagged Customer Reviews (Real D1 up to 10; pads with fallback until >= 6 real) */}
       <section className="px-4 pt-7 space-y-3">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="font-serif-tc text-base font-bold text-white">
-            壇前善信真實評價 <span className="text-[#FF5C85]">🔥</span>
-          </h2>
-          {isAdmin && (
-            <button
-              type="button"
-              onClick={() => setAdminModalOpen(true)}
-              className="text-[11px] px-2.5 py-1 rounded-full bg-[#D4AF37]/20 border border-[#D4AF37]/45 text-[#F3D57C] font-bold flex items-center gap-1"
-            >
-              <Shield className="w-3 h-3" /> 審核評價
-            </button>
-          )}
-        </div>
+        <h2 className="font-serif-tc text-base font-bold text-white">
+          壇前善信真實評價 <span className="text-[#FF5C85]">🔥</span>
+        </h2>
 
         <p className="text-[11px] text-zinc-300">
           排完完整命書或象棋單卦後留下真實心得，審核上架即贈 <span className="text-[#F3D57C] font-bold">3 張象棋單卦券</span> 🎟️
