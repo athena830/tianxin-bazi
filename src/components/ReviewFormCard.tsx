@@ -14,7 +14,35 @@ interface ReviewFormCardProps {
   compact?: boolean;
 }
 
-const CITY_OPTIONS = ['台北', '新北', '桃園', '台中', '台南', '高雄', '新竹', '彰化', '海外'];
+const CITY_OPTIONS = [
+  '基隆',
+  '台北',
+  '新北',
+  '桃園',
+  '新竹',
+  '苗栗',
+  '台中',
+  '彰化',
+  '南投',
+  '雲林',
+  '嘉義',
+  '台南',
+  '高雄',
+  '屏東',
+  '宜蘭',
+  '花蓮',
+  '台東',
+  '澎湖',
+  '金門',
+  '馬祖',
+  '香港',
+  '澳門',
+  '越南',
+  '日本',
+  '新加坡',
+  '馬來西亞',
+  '海外',
+];
 
 export const ReviewFormCard: React.FC<ReviewFormCardProps> = ({
   lineUser,

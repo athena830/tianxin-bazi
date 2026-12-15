@@ -2,22 +2,47 @@ import { Solar, Lunar } from 'lunar-javascript';
 import type { BaziChart, BirthInput, DaYunItem, PillarData, Wuxing } from '../types/bazi';
 
 export const CITY_LONGITUDES: Record<string, number> = {
+  // 台灣全部 22 縣市（UTC+8，標準經度 120°E）
+  '基隆市': 121.74,
   '台北市': 121.56,
   '新北市': 121.46,
   '桃園市': 121.30,
   '新竹市': 120.97,
+  '新竹縣': 121.01,
+  '苗栗縣': 120.82,
   '台中市': 120.68,
   '彰化縣': 120.54,
+  '南投縣': 120.68,
+  '雲林縣': 120.54,
   '嘉義市': 120.45,
+  '嘉義縣': 120.29,
   '台南市': 120.21,
   '高雄市': 120.30,
   '屏東縣': 120.49,
   '宜蘭縣': 121.75,
   '花蓮縣': 121.60,
   '台東縣': 121.15,
+  '澎湖縣': 119.57,
+  '金門縣': 118.32,
+  '連江縣（馬祖）': 119.95,
+  // 鄰近亞洲地區
   '香港': 114.17,
+  '澳門': 113.54,
+  '日本（東京）': 139.69,
+  '日本（大阪）': 135.50,
+  '越南（胡志明市）': 106.66,
+  '越南（河內）': 105.85,
   '新加坡': 103.82,
+  '馬來西亞（吉隆坡）': 101.69,
   '不校正（標準時間）': 120.0,
+};
+
+// Local standard meridian by region (defaults to 120°E for UTC+8)
+const CITY_STANDARD_MERIDIANS: Record<string, number> = {
+  '日本（東京）': 135.0,
+  '日本（大阪）': 135.0,
+  '越南（胡志明市）': 105.0,
+  '越南（河內）': 105.0,
 };
 
 export const GAN_WUXING: Record<string, Wuxing> = {
@@ -170,7 +195,9 @@ function getShenShaForZhi(dayGan: string, yearZhi: string, dayZhi: string, zhi: 
 
 export function calculateBaziChart(input: BirthInput): BaziChart {
   const longitude = CITY_LONGITUDES[input.birthCity] ?? 121.56;
-  const trueSolarOffsetMin = input.hour === null ? 0 : Math.round((longitude - 120.0) * 4);
+  const standardMeridian = CITY_STANDARD_MERIDIANS[input.birthCity] ?? 120.0;
+  const trueSolarOffsetMin =
+    input.hour === null ? 0 : Math.round((longitude - standardMeridian) * 4);
 
   const rawHour = input.hour ?? 12;
   const rawMinute = input.hour === null ? 0 : input.minute;
