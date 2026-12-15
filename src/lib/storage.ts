@@ -169,6 +169,16 @@ export function saveSealedChessChart(chart: ChessLifeChart): ChessLifeChart[] {
   return updated;
 }
 
+export function deleteSealedChessChart(id: string): ChessLifeChart[] {
+  const updated = loadAllSealedChessCharts().filter((c) => c.id !== id);
+  try {
+    localStorage.setItem(SEALED_CHESS_LIST_KEY, JSON.stringify(updated));
+  } catch {
+    // ignore
+  }
+  return updated;
+}
+
 export function loadQuickChessList(): SavedQuickChess[] {
   try {
     const raw = localStorage.getItem(QUICK_CHESS_KEY);
@@ -265,6 +275,17 @@ export async function pushSealedChartToCloud(chart: ChessLifeChart): Promise<voi
       credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(chart),
+    });
+  } catch {
+    // ignore
+  }
+}
+
+export async function deleteSealedChartFromCloud(id: string): Promise<void> {
+  try {
+    await fetch(`/api/sealed-charts/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      credentials: 'include',
     });
   } catch {
     // ignore

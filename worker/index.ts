@@ -680,6 +680,15 @@ ${body.chessStagesSummary}
         return jsonResponse({ ok: true, id: chart.id }, 201);
       }
 
+      if (pathname.startsWith('/api/sealed-charts/') && request.method === 'DELETE') {
+        const id = decodeURIComponent(pathname.slice('/api/sealed-charts/'.length));
+        await env.DB.prepare('DELETE FROM sealed_chess_charts WHERE id = ?1 AND user_id = ?2')
+          .bind(id, user.id)
+          .run();
+        console.log(JSON.stringify({ event: 'sealed_chart_deleted', id, userId: user.id }));
+        return jsonResponse({ ok: true, id });
+      }
+
       // === CONSUME 1 QUICK CHESS TICKET (Atomic D1 deduction) ===
       if (pathname === '/api/quick-chess/consume-ticket' && request.method === 'POST') {
         const updateRes = await env.DB.prepare(

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowLeft, ChevronRight, ExternalLink, Lock, ShieldCheck, Sparkles, Tag } from 'lucide-react';
+import { ArrowLeft, ChevronRight, ExternalLink, Lock, ShieldCheck, Sparkles, Tag, Trash2 } from 'lucide-react';
 import type { BirthInput, CalendarType, FocusArea, Gender } from '../types/bazi';
 import type { LineUser } from '../lib/auth';
 import { redeemFreeCoupon, validateCoupon, type CouponInfo } from '../lib/reviews';
@@ -11,6 +11,8 @@ import {
   type ChessPiece,
 } from '../lib/chessEngine';
 import {
+  deleteSealedChartFromCloud,
+  deleteSealedChessChart,
   loadAllSealedChessCharts,
   pushSealedChartToCloud,
   saveSealedChessChart,
@@ -174,6 +176,24 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
       : null;
 
   const totalSteps = 8;
+
+  const [confirmDeleteSealedId, setConfirmDeleteSealedId] = useState<string | null>(null);
+
+  const handleDeleteSealedChart = (id: string) => {
+    deleteSealedChessChart(id);
+    void deleteSealedChartFromCloud(id);
+    setSealedCharts((prev) => {
+      const next = prev.filter((c) => c.id !== id);
+      if (selectedSealedId === id) {
+        setSelectedSealedId(next[0]?.id || '');
+      }
+      if (next.length === 0) {
+        setChartChoice('new');
+      }
+      return next;
+    });
+    setConfirmDeleteSealedId(null);
+  };
 
   // Coupon & Checkout state (Original NT$2000 -> Online NT$680)
   const [couponInput, setCouponInput] = useState('');
@@ -751,24 +771,55 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
                 <div className="space-y-2.5 max-h-[340px] overflow-y-auto pr-0.5">
                   {sealedCharts.map((sc) => {
                     const isPicked = sc.id === selectedSealedId;
+                    const isConfirming = confirmDeleteSealedId === sc.id;
                     return (
-                      <button
+                      <div
                         key={sc.id}
-                        type="button"
                         onClick={() => setSelectedSealedId(sc.id)}
-                        className={`w-full text-left rounded-2xl p-3.5 border transition space-y-2 ${
+                        className={`w-full text-left rounded-2xl p-3.5 border transition space-y-2 cursor-pointer ${
                           isPicked
                             ? 'bg-[#211420] border-[#D4AF37] ring-1 ring-[#D4AF37]/40'
                             : 'bg-[#15121B] border-white/10 hover:border-white/25'
                         }`}
                       >
-                        <div className="flex items-center justify-between">
-                          <span className="text-xs font-bold text-[#F3D57C] flex items-center gap-1.5">
-                            <Lock className="w-3.5 h-3.5" /> {sc.ownerName} 的終生命盤
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-bold text-[#F3D57C] flex items-center gap-1.5 min-w-0 truncate">
+                            <Lock className="w-3.5 h-3.5 shrink-0" /> {sc.ownerName} 的終生命盤
                           </span>
-                          <span className="text-[10px] text-zinc-400">
-                            收穫 {sc.totalGains} / 付出 {sc.totalLosses}
-                          </span>
+                          <div
+                            className="flex items-center gap-1.5 shrink-0"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <span className="text-[10px] text-zinc-300">
+                              收穫 {sc.totalGains} / 付出 {sc.totalLosses}
+                            </span>
+                            {isConfirming ? (
+                              <div className="flex items-center gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteSealedChart(sc.id)}
+                                  className="px-2 py-0.5 rounded bg-rose-600 text-white text-[10px] font-bold"
+                                >
+                                  確定刪除
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmDeleteSealedId(null)}
+                                  className="px-1.5 py-0.5 rounded bg-white/10 text-zinc-200 text-[10px]"
+                                >
+                                  取消
+                                </button>
+                              </div>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteSealedId(sc.id)}
+                                className="flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-white/[0.06] text-[10px] text-zinc-300 hover:text-rose-300 hover:bg-rose-500/20 transition"
+                              >
+                                <Trash2 className="w-3 h-3" /> 刪除
+                              </button>
+                            )}
+                          </div>
                         </div>
                         <div className="flex flex-wrap gap-1">
                           {sc.pieces32.slice(0, 16).map((pc, i) => (
@@ -781,9 +832,9 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
                               {pc.character}
                             </span>
                           ))}
-                          <span className="text-[10px] text-zinc-500 self-center pl-1">…共32顆</span>
+                          <span className="text-[10px] text-zinc-300 self-center pl-1">…共32顆</span>
                         </div>
-                      </button>
+                      </div>
                     );
                   })}
                 </div>
