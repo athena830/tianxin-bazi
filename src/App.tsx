@@ -25,7 +25,7 @@ import {
   syncReportsFromCloud,
   type SavedQuickChess,
 } from './lib/storage';
-import { OnboardingFunnel } from './components/OnboardingFunnel';
+import { ONBOARDING_DRAFT_KEY, OnboardingFunnel } from './components/OnboardingFunnel';
 import { ReportReader } from './components/ReportReader';
 import { ReportLibrary } from './components/ReportLibrary';
 import { QuickChessModal } from './components/QuickChessModal';
@@ -54,7 +54,13 @@ const REVIEWS = [
 ];
 
 export default function App() {
-  const [view, setView] = useState<ViewMode>('home');
+  const [view, setView] = useState<ViewMode>(() => {
+    try {
+      return sessionStorage.getItem(ONBOARDING_DRAFT_KEY) ? 'onboarding' : 'home';
+    } catch {
+      return 'home';
+    }
+  });
   const [reports, setReports] = useState<GeneratedReport[]>(() => loadReports());
   const [quickChessList, setQuickChessList] = useState<SavedQuickChess[]>(() =>
     loadQuickChessList()
@@ -157,6 +163,8 @@ export default function App() {
   if (view === 'onboarding') {
     return (
       <OnboardingFunnel
+        lineUser={lineUser}
+        onLineLogin={startLineLogin}
         onCancel={() => setView('home')}
         onComplete={handleCompleteOnboarding}
       />

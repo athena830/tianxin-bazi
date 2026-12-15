@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowLeft, ChevronRight, Lock, Sparkles } from 'lucide-react';
+import { ArrowLeft, ChevronRight, Lock, ShieldCheck, Sparkles } from 'lucide-react';
 import type { BirthInput, CalendarType, FocusArea, Gender } from '../types/bazi';
+import type { LineUser } from '../lib/auth';
 import { CITY_LONGITUDES } from '../lib/baziEngine';
 import {
   buildChessLifeChart,
@@ -16,7 +17,11 @@ import {
 } from '../lib/storage';
 import { ChessRitualBoard } from './ChessRitualBoard';
 
+export const ONBOARDING_DRAFT_KEY = 'tianxin_onboarding_draft_v1';
+
 interface OnboardingFunnelProps {
+  lineUser: LineUser | null;
+  onLineLogin: () => void;
   onCancel: () => void;
   onComplete: (input: BirthInput, chessLifeChart: ChessLifeChart) => void;
 }
@@ -36,38 +41,122 @@ const SHICHEN_OPTIONS: { label: string; range: string; hour: number }[] = [
   { label: '亥時', range: '21:00–23:00', hour: 22 },
 ];
 
-export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({ onCancel, onComplete }) => {
-  const [phase, setPhase] = useState<'intro' | 'form' | 'calculating'>('intro');
+export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
+  lineUser,
+  onLineLogin,
+  onCancel,
+  onComplete,
+}) => {
+  const savedDraft = (() => {
+    try {
+      const raw = sessionStorage.getItem(ONBOARDING_DRAFT_KEY);
+      if (!raw) return null;
+      return JSON.parse(raw) as {
+        name?: string;
+        gender?: Gender;
+        calendarType?: CalendarType;
+        year?: number;
+        month?: number;
+        day?: number;
+        hour?: number | null;
+        minute?: number;
+        birthCity?: string;
+        focusArea?: FocusArea;
+        worryNote?: string;
+        revealSensitiveWarnings?: boolean;
+        email?: string;
+        chartChoice?: 'reuse' | 'new';
+        selectedSealedId?: string;
+        chessMode?: 'auto' | 'manual';
+        draftPieces32?: ChessPiece[];
+      };
+    } catch {
+      return null;
+    }
+  })();
+
+  const [phase, setPhase] = useState<'intro' | 'form' | 'calculating'>(
+    savedDraft ? 'form' : 'intro'
+  );
   const [introBeat, setIntroBeat] = useState(0);
-  const [step, setStep] = useState(0);
+  const [step, setStep] = useState(savedDraft ? 7 : 0);
 
   // Birth & preference states
-  const [name, setName] = useState('');
-  const [gender, setGender] = useState<Gender>('female');
-  const [calendarType, setCalendarType] = useState<CalendarType>('solar');
-  const [year, setYear] = useState(1996);
-  const [month, setMonth] = useState(6);
-  const [day, setDay] = useState(15);
-  const [hour, setHour] = useState<number | null>(12);
-  const [minute, setMinute] = useState(0);
-  const [birthCity, setBirthCity] = useState('台北市');
-  const [focusArea, setFocusArea] = useState<FocusArea>('wealth');
-  const [worryNote, setWorryNote] = useState('');
-  const [revealSensitiveWarnings, setRevealSensitiveWarnings] = useState(true);
-  const [email, setEmail] = useState('');
+  const [name, setName] = useState(savedDraft?.name ?? '');
+  const [gender, setGender] = useState<Gender>(savedDraft?.gender ?? 'female');
+  const [calendarType, setCalendarType] = useState<CalendarType>(
+    savedDraft?.calendarType ?? 'solar'
+  );
+  const [year, setYear] = useState(savedDraft?.year ?? 1996);
+  const [month, setMonth] = useState(savedDraft?.month ?? 6);
+  const [day, setDay] = useState(savedDraft?.day ?? 15);
+  const [hour, setHour] = useState<number | null>(
+    savedDraft?.hour !== undefined ? savedDraft.hour : 12
+  );
+  const [minute, setMinute] = useState(savedDraft?.minute ?? 0);
+  const [birthCity, setBirthCity] = useState(savedDraft?.birthCity ?? '台北市');
+  const [focusArea, setFocusArea] = useState<FocusArea>(savedDraft?.focusArea ?? 'wealth');
+  const [worryNote, setWorryNote] = useState(savedDraft?.worryNote ?? '');
+  const [revealSensitiveWarnings, setRevealSensitiveWarnings] = useState(
+    savedDraft?.revealSensitiveWarnings ?? true
+  );
+  const [email, setEmail] = useState(savedDraft?.email ?? '');
 
   // Open-choice sealed 32-piece Chess Life Charts (reuse existing OR start a brand-new chart)
   const [sealedCharts, setSealedCharts] = useState<ChessLifeChart[]>(() =>
     loadAllSealedChessCharts()
   );
   const [chartChoice, setChartChoice] = useState<'reuse' | 'new'>(() =>
-    loadAllSealedChessCharts().length > 0 ? 'reuse' : 'new'
+    savedDraft?.chartChoice ?? (loadAllSealedChessCharts().length > 0 ? 'reuse' : 'new')
   );
   const [selectedSealedId, setSelectedSealedId] = useState<string>(
-    () => loadAllSealedChessCharts()[0]?.id || ''
+    () => savedDraft?.selectedSealedId ?? (loadAllSealedChessCharts()[0]?.id || '')
   );
-  const [chessMode, setChessMode] = useState<'auto' | 'manual'>('auto');
-  const [draftPieces32, setDraftPieces32] = useState<ChessPiece[]>([]);
+  const [chessMode, setChessMode] = useState<'auto' | 'manual'>(savedDraft?.chessMode ?? 'auto');
+  const [draftPieces32, setDraftPieces32] = useState<ChessPiece[]>(
+    savedDraft?.draftPieces32 ?? []
+  );
+
+  useEffect(() => {
+    if (savedDraft) {
+      try {
+        sessionStorage.removeItem(ONBOARDING_DRAFT_KEY);
+      } catch {
+        // ignore
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const handleStep8LineLogin = () => {
+    try {
+      sessionStorage.setItem(
+        ONBOARDING_DRAFT_KEY,
+        JSON.stringify({
+          name,
+          gender,
+          calendarType,
+          year,
+          month,
+          day,
+          hour,
+          minute,
+          birthCity,
+          focusArea,
+          worryNote,
+          revealSensitiveWarnings,
+          email,
+          chartChoice,
+          selectedSealedId,
+          chessMode,
+          draftPieces32,
+        })
+      );
+    } catch {
+      // ignore
+    }
+    onLineLogin();
+  };
 
   useEffect(() => {
     syncSealedChartsFromCloud().then((merged) => {
@@ -696,20 +785,62 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({ onCancel, on
           </div>
         )}
 
-        {/* STEP 7: EMAIL & CONFIRM */}
+        {/* STEP 7: LINE LOGIN + EMAIL & CONFIRM */}
         {step === 7 && (
           <div className="space-y-4">
-            <h2 className="font-serif-tc text-xl font-black text-white">綁定報告收藏庫</h2>
-            <p className="text-xs text-zinc-400 leading-relaxed">
-              留下你的 Email（選填），八字 × 象棋雙修命書會自動歸檔到「報告收藏庫」，之後隨時都能回來翻閱。
-            </p>
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="name@example.com（可留空直接啟封）"
-              className="w-full px-4 py-3.5 rounded-xl bg-white/5 border border-white/15 text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-[#C81E3A]"
-            />
+            <h2 className="font-serif-tc text-xl font-black text-white">綁定個人報告收藏庫</h2>
+
+            {lineUser ? (
+              <div className="rounded-2xl bg-[#06C755]/12 border border-[#06C755]/45 p-3.5 flex items-center gap-3">
+                {lineUser.pictureUrl ? (
+                  <img
+                    src={lineUser.pictureUrl}
+                    alt={lineUser.displayName}
+                    className="w-10 h-10 rounded-full object-cover border border-[#06C755]/60 shrink-0"
+                  />
+                ) : (
+                  <div className="w-10 h-10 rounded-full bg-[#06C755] text-white font-bold text-xs flex items-center justify-center shrink-0">
+                    LINE
+                  </div>
+                )}
+                <div className="min-w-0">
+                  <p className="text-xs font-bold text-white flex items-center gap-1">
+                    <ShieldCheck className="w-4 h-4 text-[#06C755]" /> 已綁定 LINE：{lineUser.displayName}
+                  </p>
+                  <p className="text-[11px] text-[#7CF0A6] mt-0.5">
+                    啟封後將自動加密存入你的專屬雲端收藏庫，換手機也能查看
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <div className="rounded-2xl bg-[#16131E] border border-[#06C755]/40 p-4 space-y-2.5">
+                <p className="text-xs font-bold text-white flex items-center gap-1.5">
+                  <ShieldCheck className="w-4 h-4 text-[#06C755]" /> 推薦：用 LINE 登入永久保存
+                </p>
+                <p className="text-[11px] text-zinc-400 leading-relaxed">
+                  登入後這份 32 顆象棋命盤與八字命書會自動隔離保存在你的個人雲端收藏庫。點擊登入會自動保留你剛填好的生辰與 32 顆棋局，不會遺失！
+                </p>
+                <button
+                  type="button"
+                  onClick={handleStep8LineLogin}
+                  className="w-full py-3 rounded-xl bg-[#06C755] hover:bg-[#05b34c] text-white font-black text-xs transition shadow-lg"
+                >
+                  用 LINE 登入並綁定收藏庫
+                </button>
+              </div>
+            )}
+
+            <div className="space-y-1.5">
+              <label className="text-xs text-zinc-400">備用 Email（選填，不登入 LINE 也能直接啟封）</label>
+              <input
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="name@example.com（可留空直接啟封）"
+                className="w-full px-4 py-3 rounded-xl bg-white/5 border border-white/15 text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-[#C81E3A]"
+              />
+            </div>
+
             <div className="rounded-xl bg-[#19141E] border border-[#D4AF37]/25 p-3.5 text-xs text-zinc-300 space-y-1">
               <p className="text-[#F3D57C] font-bold">即將為你啟封雙修命書：</p>
               <p>
