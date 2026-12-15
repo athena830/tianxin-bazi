@@ -64,6 +64,7 @@ export const QuickChessModal: React.FC<QuickChessModalProps> = ({
   const [confirmRedraw, setConfirmRedraw] = useState(false);
   const [consumingTicket, setConsumingTicket] = useState(false);
   const [ticketError, setTicketError] = useState<string | null>(null);
+  const [checkoutNotice, setCheckoutNotice] = useState(false);
 
   useEffect(() => {
     if (!open) {
@@ -463,16 +464,31 @@ export const QuickChessModal: React.FC<QuickChessModalProps> = ({
                       到「收藏庫」打開您先前排過的 <span className="text-[#F3D57C] font-bold">18 頁命書</span> 或 <span className="text-[#F3D57C] font-bold">象棋單卦紀錄</span>，送出真實評價，仙姑審核通過立刻贈 <span className="text-[#F3D57C] font-bold">3 張單卦券</span>！
                     </li>
                     <li>
-                      單卦券加購方案（綠界金流）即將開放，急問要事也可直接加 LINE 預約仙姑一對一解卦。
+                      或直接加購單卦券組，立即繼續請示下一題。
                     </li>
                   </ul>
+
+                  <button
+                    type="button"
+                    onClick={() => setCheckoutNotice(true)}
+                    className="w-full py-2.5 rounded-xl bg-gradient-to-r from-[#D4AF37] to-[#B68E25] text-[#170C10] text-xs font-black hover:brightness-110 transition shadow-lg"
+                  >
+                    🎟️ 立即加購單卦券（3 張組 · NT$ 99）
+                  </button>
+
+                  {checkoutNotice && (
+                    <div className="rounded-xl bg-black/45 border border-[#D4AF37]/40 p-3 text-[11px] text-[#F7DF94] leading-relaxed">
+                      ✦ 線上刷卡金流系統維護升級中。如需立即儲值單卦券，歡迎直接點下方 LINE 官方帳號聯繫小幫手為您快速開通！
+                    </div>
+                  )}
+
                   <a
                     href="https://lin.ee/Y32sNpjt"
                     target="_blank"
                     rel="noreferrer"
                     className="w-full py-2.5 rounded-xl bg-[#06C755]/20 border border-[#06C755]/50 text-[#7CF0A6] text-xs font-bold flex items-center justify-center gap-1.5 hover:bg-[#06C755]/30 transition"
                   >
-                    預約天心仙姑 LINE 一對一解卦 <ExternalLink className="w-3.5 h-3.5" />
+                    聯繫天心仙姑 LINE 官方帳號（加值／一對一解卦） <ExternalLink className="w-3.5 h-3.5" />
                   </a>
                 </div>
               )}
