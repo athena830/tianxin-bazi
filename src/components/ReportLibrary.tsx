@@ -290,12 +290,12 @@ export const ReportLibrary: React.FC<ReportLibraryProps> = ({
                     />
                     <div className="flex-1 min-w-0 space-y-1">
                       <h3 className="font-serif-tc text-sm font-bold text-white leading-snug break-words">
-                        天心仙姑・{cleanName}
+                        終生命書・{cleanName}
                         {isDemo ? '（雙修範例）' : ''}
                       </h3>
                       <p className="text-[11px] text-[#E8C96D]">
                         {r.chart.dayMaster}
-                        {r.chart.dayMasterWuxing}日主 · {r.chart.dominantTenGod} · 32顆八格
+                        {r.chart.dayMasterWuxing}日主 · {r.chart.dominantTenGod}
                       </p>
                       <p className="text-[11px] text-zinc-300">
                         {formatDateTime(r.createdAt)}

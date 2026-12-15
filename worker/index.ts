@@ -882,7 +882,27 @@ ${body.chessStagesSummary}
         return jsonResponse({ ok: true, id });
       }
 
-      // === USER REVIEW SUBMISSION (Pre-moderated; +3 quick chess tickets granted on approval) ===
+      // === CHECK IF CURRENT USER ALREADY REVIEWED A SPECIFIC SOURCE ===
+      if (pathname === '/api/reviews/check' && request.method === 'GET') {
+        const sourceId = (url.searchParams.get('sourceId') || '').trim();
+        if (!sourceId) {
+          return jsonResponse({ reviewed: false });
+        }
+        const row = await env.DB.prepare(
+          `SELECT id, status, reward_granted FROM reviews WHERE user_id = ?1 AND source_id = ?2 LIMIT 1`
+        )
+          .bind(user.id, sourceId)
+          .first<{ id: string; status: string; reward_granted: number }>();
+
+        if (!row) return jsonResponse({ reviewed: false });
+        return jsonResponse({
+          reviewed: true,
+          status: row.status,
+          rewardGranted: Boolean(row.reward_granted),
+        });
+      }
+
+      // === USER REVIEW SUBMISSION (Pre-moderated; +3 quick chess tickets granted on approval for life_report only) ===
       if (pathname === '/api/reviews' && request.method === 'POST') {
         const body = (await request.json()) as {
           displayNameMasked?: string;
@@ -994,10 +1014,10 @@ ${body.chessStagesSummary}
         }
 
         const existing = await env.DB.prepare(
-          `SELECT id, user_id, reward_granted FROM reviews WHERE id = ?1`
+          `SELECT id, user_id, source_type, reward_granted FROM reviews WHERE id = ?1`
         )
           .bind(id)
-          .first<{ id: string; user_id: string; reward_granted: number }>();
+          .first<{ id: string; user_id: string; source_type: string; reward_granted: number }>();
 
         if (!existing) {
           return jsonResponse({ error: 'Review not found' }, 404);
@@ -1007,7 +1027,8 @@ ${body.chessStagesSummary}
         let ticketsAwarded = 0;
 
         if (body.action === 'approve') {
-          if (existing.reward_granted === 0) {
+          // Only full life_report reviews award +3 Quick Chess tickets (once per report)
+          if (existing.source_type === 'life_report' && existing.reward_granted === 0) {
             await env.DB.batch([
               env.DB.prepare(
                 `UPDATE reviews SET status = 'approved', reward_granted = 1, reviewed_at = ?1 WHERE id = ?2`

@@ -104,7 +104,7 @@ export const AdminReviewModal: React.FC<AdminReviewModalProps> = ({
       action === 'approve'
         ? res.ticketsAwarded
           ? `✓ 已審核上架，並自動發放 ${res.ticketsAwarded} 張單卦券！`
-          : '✓ 已重新上架（該則先前已發過券，不重複發放）'
+          : '✓ 已審核上架（單卦回饋或先前已發券，不另發券）'
         : '已設為未通過／下架'
     );
     await loadAll();
@@ -309,7 +309,11 @@ export const AdminReviewModal: React.FC<AdminReviewModalProps> = ({
                     <div className="flex items-center justify-between gap-2 pt-1">
                       <span className="text-[10px] text-[#F3D57C] flex items-center gap-1">
                         <Ticket className="w-3.5 h-3.5" />
-                        {rev.rewardGranted ? '已發放 3 張單卦券' : '通過即發 3 張單卦券'}
+                        {rev.sourceType !== 'life_report'
+                          ? '單卦純回饋（不發券）'
+                          : rev.rewardGranted
+                          ? '已發放 3 張單卦券'
+                          : '通過即發 3 張單卦券'}
                       </span>
 
                       <div className="flex items-center gap-1.5">
@@ -320,7 +324,8 @@ export const AdminReviewModal: React.FC<AdminReviewModalProps> = ({
                             onClick={() => handleAction(rev.id, 'approve')}
                             className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1 disabled:opacity-50"
                           >
-                            <Check className="w-3.5 h-3.5" /> 通過{rev.rewardGranted ? '' : '+發3券'}
+                            <Check className="w-3.5 h-3.5" /> 通過
+                            {rev.sourceType === 'life_report' && !rev.rewardGranted ? '+發3券' : ''}
                           </button>
                         )}
                         {rev.status !== 'rejected' && (

@@ -46,6 +46,21 @@ export async function fetchPublicReviews(): Promise<{
   }
 }
 
+export async function checkReviewStatus(
+  sourceId: string
+): Promise<{ reviewed: boolean; status?: string; rewardGranted?: boolean }> {
+  if (!sourceId) return { reviewed: false };
+  try {
+    const res = await fetch(`/api/reviews/check?sourceId=${encodeURIComponent(sourceId)}`, {
+      credentials: 'include',
+    });
+    if (!res.ok) return { reviewed: false };
+    return (await res.json()) as { reviewed: boolean; status?: string; rewardGranted?: boolean };
+  } catch {
+    return { reviewed: false };
+  }
+}
+
 export async function submitReview(payload: {
   displayNameMasked: string;
   city: string;

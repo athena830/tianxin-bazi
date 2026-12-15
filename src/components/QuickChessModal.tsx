@@ -6,7 +6,6 @@ import {
   Download,
   ExternalLink,
   RotateCcw,
-  Share2,
   Sparkles,
   X,
 } from 'lucide-react';
@@ -222,25 +221,6 @@ export const QuickChessModal: React.FC<QuickChessModalProps> = ({
     showTempHint(
       syncedToCloud ? '✓ 已收藏至 LINE 雲端收藏庫' : '✓ 已收藏至本機收藏庫（登入 LINE 可雲端同步）'
     );
-  };
-
-  const handleCopyShare = async () => {
-    if (!analysis || !activeReading) return;
-    const labelTopic = topic.trim() || '即時象棋單卦';
-    const text = [
-      `【天心仙姑・象棋單卦快占】`,
-      `問題：${labelTopic}`,
-      `${activeReading.situationHeadline}`,
-      `五顆十字：中「${pieces[0]?.character}」/ 左「${pieces[1]?.character}」/ 右「${pieces[2]?.character}」/ 上「${pieces[3]?.character}」/ 下「${pieces[4]?.character}」`,
-      `收穫 ${analysis.gains} 分 vs 付出 ${analysis.losses} 分`,
-      `立即測你的專屬卦象：https://bazi.yuhuang.site`,
-    ].join('\n');
-    try {
-      await navigator.clipboard.writeText(text);
-      showTempHint('✓ 已複製結果文案與連結');
-    } catch {
-      showTempHint('文案已備妥，可手動複製');
-    }
   };
 
   const handleDownloadResultImage = () => {
@@ -461,7 +441,7 @@ export const QuickChessModal: React.FC<QuickChessModalProps> = ({
                   </p>
                   <ul className="text-[11px] text-zinc-200 space-y-1.5 list-disc pl-4 leading-relaxed">
                     <li>
-                      到「收藏庫」打開您先前排過的 <span className="text-[#F3D57C] font-bold">18 頁命書</span> 或 <span className="text-[#F3D57C] font-bold">象棋單卦紀錄</span>，送出真實評價，仙姑審核通過立刻贈 <span className="text-[#F3D57C] font-bold">3 張單卦券</span>！
+                      到「收藏庫」打開您排過的 <span className="text-[#F3D57C] font-bold">18 頁終生命書</span>，於總結頁送出真實評價，仙姑審核通過立刻贈 <span className="text-[#F3D57C] font-bold">3 張單卦券</span>（每份命書限領一次）！
                     </li>
                     <li>
                       或直接加購單卦券組，立即繼續請示下一題。
@@ -810,11 +790,11 @@ export const QuickChessModal: React.FC<QuickChessModalProps> = ({
                 </div>
               </div>
             ) : (
-              <div className="grid grid-cols-4 gap-1.5">
+              <div className="grid grid-cols-3 gap-2">
                 <button
                   type="button"
                   onClick={handleToggleBookmark}
-                  className={`py-2.5 px-1.5 rounded-xl text-[11px] font-bold flex items-center justify-center gap-1 border transition ${
+                  className={`py-2.5 px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 border transition ${
                     isBookmarked
                       ? 'bg-[#D4AF37]/20 border-[#D4AF37]/60 text-[#F3D57C]'
                       : 'bg-white/8 border-white/15 text-white hover:border-[#D4AF37]/50'
@@ -833,24 +813,16 @@ export const QuickChessModal: React.FC<QuickChessModalProps> = ({
 
                 <button
                   type="button"
-                  onClick={handleCopyShare}
-                  className="py-2.5 px-1.5 rounded-xl bg-white/8 border border-white/15 text-white text-[11px] font-bold flex items-center justify-center gap-1 hover:bg-white/15 transition"
-                >
-                  <Share2 className="w-3.5 h-3.5 shrink-0" /> 複製連結
-                </button>
-
-                <button
-                  type="button"
                   onClick={handleDownloadResultImage}
-                  className="py-2.5 px-1.5 rounded-xl bg-white/8 border border-white/15 text-white text-[11px] font-bold flex items-center justify-center gap-1 hover:bg-white/15 transition"
+                  className="py-2.5 px-2 rounded-xl bg-white/8 border border-white/15 text-white text-xs font-bold flex items-center justify-center gap-1.5 hover:bg-white/15 transition"
                 >
-                  <Download className="w-3.5 h-3.5 shrink-0" /> 結果圖
+                  <Download className="w-3.5 h-3.5 shrink-0" /> 下載結果圖
                 </button>
 
                 <button
                   type="button"
                   onClick={() => setConfirmRedraw(true)}
-                  className="py-2.5 px-1.5 rounded-xl bg-[#C81E3A]/25 border border-[#C81E3A]/50 text-[#FFB4C4] text-[11px] font-bold flex items-center justify-center gap-1 hover:bg-[#C81E3A]/40 transition"
+                  className="py-2.5 px-2 rounded-xl bg-[#C81E3A]/25 border border-[#C81E3A]/50 text-[#FFB4C4] text-xs font-bold flex items-center justify-center gap-1.5 hover:bg-[#C81E3A]/40 transition"
                 >
                   <RotateCcw className="w-3.5 h-3.5 shrink-0" /> 重抽
                 </button>

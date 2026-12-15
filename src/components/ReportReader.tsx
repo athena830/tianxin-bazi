@@ -42,7 +42,7 @@ function splitDisplayName(rawName: string, isSample: boolean): { name: string; s
     .trim();
   return {
     name: cleaned || '林沐晴',
-    subtitle: isSample ? '32 顆象棋・雙修範例' : '八字四柱 × 32 顆八格終生命書',
+    subtitle: isSample ? '32 顆象棋・雙修範例' : '八字四柱 × 32 顆象棋終生命書',
   };
 }
 

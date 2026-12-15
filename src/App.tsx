@@ -483,7 +483,7 @@ export default function App() {
         </h2>
 
         <p className="text-[11px] text-zinc-300">
-          排完完整命書或象棋單卦後留下真實心得，審核上架即贈 <span className="text-[#F3D57C] font-bold">3 張象棋單卦券</span> 🎟️
+          排完完整 18 頁終生命書後留下真實心得，審核上架即贈 <span className="text-[#F3D57C] font-bold">3 張象棋單卦券</span> 🎟️
         </p>
 
         {(() => {
