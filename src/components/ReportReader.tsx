@@ -621,9 +621,12 @@ export const ReportReader: React.FC<ReportReaderProps> = ({
       {/* 2-Column Visual Table of Contents Overlay */}
       {tocOpen && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/80 backdrop-blur-sm">
-          <div className="w-full max-w-[430px] max-h-[82vh] flex flex-col rounded-t-3xl bg-[#131218] border-t border-[#D4AF37]/30 overflow-hidden">
+          <div className="w-full max-w-[430px] max-h-[84vh] flex flex-col rounded-t-3xl bg-[#131218] border-t border-[#D4AF37]/30 overflow-hidden">
             <div className="flex items-center justify-between px-5 py-4 border-b border-white/10">
-              <h3 className="font-serif-tc text-base font-bold text-white">命書目錄</h3>
+              <div>
+                <h3 className="font-serif-tc text-base font-bold text-white">命書目錄（共 {pages.length} 頁）</h3>
+                <p className="text-[11px] text-zinc-400 mt-0.5">點選任一章節卡片即可直接跳頁閱讀</p>
+              </div>
               <button
                 type="button"
                 onClick={() => setTocOpen(false)}
@@ -647,27 +650,57 @@ export const ReportReader: React.FC<ReportReaderProps> = ({
                       }.jpg`
                     : '/images/ch4-destiny.jpg';
 
+                const tagBadge =
+                  p.kind === 'cover'
+                    ? '封面'
+                    : p.kind === 'chapter_intro'
+                    ? p.chapter.badge
+                    : p.kind === 'section'
+                    ? `${p.section.chapterNum}-${p.section.sectionNum}`
+                    : '總結';
+
+                const cardTitle =
+                  p.kind === 'cover'
+                    ? '雙修終生命書封面'
+                    : p.kind === 'chapter_intro'
+                    ? p.chapter.title
+                    : p.kind === 'section'
+                    ? p.section.title
+                    : '報告摘要與行動總結';
+
+                const cardDesc =
+                  p.kind === 'cover'
+                    ? `${report.chart.dayMaster}${report.chart.dayMasterWuxing}日主（${report.chart.strength}）× 32 顆八格全盤`
+                    : p.kind === 'chapter_intro'
+                    ? p.chapter.previewBullets.map((b) => b.text).join('；')
+                    : p.kind === 'section'
+                    ? `「${p.section.speechBubble}」`
+                    : '四章核心濃縮、用神提醒與下載 .txt 摘要';
+
                 return (
                   <button
                     key={idx}
                     type="button"
                     onClick={() => goToPage(idx)}
-                    className={`text-left rounded-2xl overflow-hidden border transition ${
+                    className={`text-left rounded-2xl overflow-hidden border transition flex flex-col ${
                       isActive
                         ? 'border-[#C81E3A] ring-2 ring-[#C81E3A]/40 bg-[#231018]'
                         : 'border-white/10 bg-white/[0.03] hover:border-white/25'
                     }`}
                   >
-                    <div className="relative h-20 w-full overflow-hidden">
-                      <img src={thumb} alt={p.label} className="w-full h-full object-cover opacity-75" />
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/80 to-transparent" />
-                      <span className="absolute top-1.5 left-2 text-[10px] px-1.5 py-0.5 rounded bg-black/70 text-[#F3D57C] font-bold">
-                        P.{idx + 1}
+                    <div className="relative h-20 w-full overflow-hidden shrink-0">
+                      <img src={thumb} alt={cardTitle} className="w-full h-full object-cover opacity-80" />
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent" />
+                      <span className="absolute top-1.5 left-2 text-[10px] px-1.5 py-0.5 rounded bg-black/75 border border-[#D4AF37]/30 text-[#F3D57C] font-bold">
+                        P.{idx + 1} · {tagBadge}
                       </span>
                     </div>
-                    <div className="p-2.5">
+                    <div className="p-2.5 space-y-1 flex-1">
                       <p className="text-xs font-bold text-white line-clamp-2 leading-snug">
-                        {p.label}
+                        {cardTitle}
+                      </p>
+                      <p className="text-[10px] text-zinc-400 line-clamp-2 leading-relaxed">
+                        {cardDesc}
                       </p>
                     </div>
                   </button>
