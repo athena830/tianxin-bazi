@@ -741,7 +741,7 @@ export function generateTianxinReport(
           blocks: [
             {
               type: 'table',
-              caption: `📜 ${name} 1–80 歲雙修生命劇本總覽（註：八字大運依節氣起運採虛歲，與象棋每十年一格為交錯疊合對應）`,
+              caption: `📜 ${name} 0–80 歲雙盤對照生命劇本總覽（註：八字大運依節氣起運採虛歲，與象棋 32 支每十年一格交錯對照）`,
               headers: ['象棋生命階段', '重疊八字大運（虛歲・西元年）', '象棋盤勢與格局'],
               rows: life80Rows,
             },

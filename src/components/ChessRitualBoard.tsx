@@ -320,7 +320,7 @@ export const ChessRitualBoard: React.FC<ChessRitualBoardProps> = ({ mode, onPiec
                   <CheckCircle2 className="w-4 h-4" /> 已核對並封印 32 顆終生命盤！
                 </p>
                 <p className="text-[11px] text-zinc-300 leading-relaxed">
-                  請點擊下方「下一步」綁定收藏庫，即刻結合八字展開 1–80 歲完整雙修解盤。
+                  請點擊下方「下一步」綁定收藏庫，即刻將八字先天命盤與 32 支象棋雙盤對照，寫成你的 0–80 歲終身命盤。
                 </p>
               </div>
             ) : (

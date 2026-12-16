@@ -459,7 +459,7 @@ export const QuickChessModal: React.FC<QuickChessModalProps> = ({
                   </p>
                   <ul className="text-[11px] text-zinc-200 space-y-1.5 list-disc pl-4 leading-relaxed">
                     <li>
-                      到「收藏庫」打開您排過的 <span className="text-[#F3D57C] font-bold">18 頁終生命書</span>，於總結頁送出真實評價，仙姑審核通過立刻贈 <span className="text-[#F3D57C] font-bold">3 張單卦券</span>（每份命書限領一次）！
+                      到「收藏庫」打開您排過的 <span className="text-[#F3D57C] font-bold">終身命盤</span>，於總結頁送出真實評價，仙姑審核通過立刻贈 <span className="text-[#F3D57C] font-bold">3 張單卦券</span>（每份命盤限領一次）！
                     </li>
                     <li>
                       或直接加購單卦券組，立即繼續請示下一題。

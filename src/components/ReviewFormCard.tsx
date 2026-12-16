@@ -116,7 +116,7 @@ export const ReviewFormCard: React.FC<ReviewFormCardProps> = ({
         <CheckCircle2 className="w-5 h-5 text-emerald-300 mx-auto" />
         <p className="text-xs font-bold text-zinc-100">
           {isLifeReport
-            ? '✓ 您已為這份終生命書填寫過評價（每份命書限填一次）'
+            ? '✓ 您已為這份終身命盤填寫過評價（每份命盤限填一次）'
             : '✓ 您已為這組單卦留下回饋，感謝您的分享'}
         </p>
         {isLifeReport && (
@@ -171,7 +171,7 @@ export const ReviewFormCard: React.FC<ReviewFormCardProps> = ({
             )}
           </p>
           <p className="text-[11px] text-zinc-300">
-            {isLifeReport ? '每份終生命書限填一次，審核通過即自動發券' : '分享你的單卦回饋，審核後刊登於首頁'}
+            {isLifeReport ? '每份終身命盤限填一次，審核通過即自動發券' : '分享你的單卦回饋，審核後刊登於首頁'}
           </p>
         </div>
         <span className="text-xs font-bold text-white px-2.5 py-1 rounded-full bg-[#C81E3A] shrink-0">

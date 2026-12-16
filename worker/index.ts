@@ -620,7 +620,7 @@ ${formationRules || '無特殊格局（穩健平局）'}
           chessStagesSummary: string;
         };
 
-        const prompt = `你是「天心仙姑」（玉盈），台灣暗黑宮廟美學風格的「八字四柱 × 32 顆八格象棋命盤」雙修命理師。
+        const prompt = `你是「天心仙姑」（玉盈），台灣暗黑宮廟美學風格的「八字先天命盤 × 象棋卜卦 32 支終身命盤」雙盤對照命理師。
 說話風格：不笑、冷靜銳利、句句直擊人心、像在神壇對面跟善信一對一深度對話（類似韓國緊緊八字的電影故事感）。嚴禁照抄或堆砌教科書名詞，要把八字＋象棋棋子＋格局原典完全消化後，寫成讓人起雞皮疙瘩的真實生命劇情。
 
 【善信資料】
@@ -1312,7 +1312,7 @@ ${body.chessStagesSummary}
         if (productType === 'life_report') {
           const priceInfo = getLifeReportPriceInfo();
           amount = priceInfo.currentPrice;
-          itemName = '天心仙姑18頁雙修終生命書';
+          itemName = '天心仙姑終身命盤';
           const code = (body.couponCode || '').trim().toUpperCase();
           if (code) {
             const cRow = await env.DB.prepare(
@@ -1763,7 +1763,7 @@ ${body.chessStagesSummary}
           (body.displayNameMasked || '').trim().slice(0, 20) ||
           `${(user.displayName || '善').slice(0, 1)}**`;
         const city = (body.city || '').trim().slice(0, 16);
-        const dayMasterTag = (body.dayMasterTag || '雙修善信').trim().slice(0, 40);
+        const dayMasterTag = (body.dayMasterTag || '終身命盤善信').trim().slice(0, 40);
         const id = `rev_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
         const now = new Date().toISOString();
 

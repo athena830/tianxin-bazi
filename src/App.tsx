@@ -60,7 +60,7 @@ const REVIEWS = [
     dayMaster: '庚金日干⚔️ × 事業格',
     user: '高雄・吳**',
     repeat: '第 5 次請示',
-    text: '平常用「象棋單卦快占」問近期工作選擇，大方向就回來翻雙修命書，真的有「看見因，走出局」的感覺！',
+    text: '平常用「象棋單卦快占」問近期工作選擇，大方向就回來翻終身命盤，真的有「看見因，走出局」的感覺！',
   },
   {
     dayMaster: '乙木日干🌿 × 情感格・正桃花',
@@ -150,7 +150,7 @@ export default function App() {
         } else if (paymentProduct === 'calendar_annual' || paymentProduct === 'calendar_2027') {
           showAuthToast('🎉 付款成功！行動月曆已為您解鎖／續費一整年，隨時可下載 .ics');
         } else if (paymentProduct === 'life_report') {
-          showAuthToast('🎉 付款成功！正在為您啟封專屬 18 頁雙修終生命書…');
+          showAuthToast('🎉 付款成功！正在為您啟封專屬 18 頁終身命盤…');
         } else {
           showAuthToast('🎉 綠界付款成功！權益已自動開通');
         }
@@ -464,9 +464,9 @@ export default function App() {
               ✦ 看見因，走出局｜以棋問道，以心觀象
             </p>
             <h1 className="font-serif-tc text-2xl font-black text-white leading-snug">
-              八字四柱 × 32 顆象棋終生命書
-              <span className="block text-sm font-normal text-zinc-300 mt-1">
-                先天八字大運結合 32 顆全盤象棋（總格至 80 歲），把生命劇情一次寫清楚
+              兩套命盤，看你一生
+              <span className="block text-[13px] font-normal text-zinc-200 mt-1.5 leading-relaxed">
+                八字看先天命盤，象棋卜卦 32 支看 0 到 80 歲，雙盤對照，寫成你的終身命盤
               </span>
             </h1>
 
@@ -476,7 +476,7 @@ export default function App() {
                 onClick={() => setView('onboarding')}
                 className="w-full py-3.5 rounded-xl bg-gradient-to-r from-[#C81E3A] to-[#9E142C] text-white font-black text-sm crimson-glow hover:brightness-110 active:scale-[0.99] transition flex items-center justify-center gap-2"
               >
-                <Flame className="w-4 h-4 text-[#F3D57C]" /> 排雙修終生命書（18 頁・NT${lifePrice.currentPrice}）
+                <Flame className="w-4 h-4 text-[#F3D57C]" /> 排我的終身命盤（NT${lifePrice.currentPrice}）
               </button>
 
               <div className="flex items-center justify-center text-center text-[11px] bg-black/50 rounded-lg py-1.5 px-3 border border-[#D4AF37]/30">
@@ -492,7 +492,7 @@ export default function App() {
                     onClick={() => handleOpenDemoPreview(demoReport)}
                     className="py-2.5 px-2 rounded-xl bg-black/65 backdrop-blur-md border border-[#D4AF37]/40 text-[#F3D57C] text-xs font-bold hover:bg-black/80 transition"
                   >
-                    偷看雙修範例（5頁）›
+                    看終身命盤範例（5頁）›
                   </button>
                 )}
                 <button
@@ -632,7 +632,7 @@ export default function App() {
         </h2>
 
         <p className="text-[11px] text-zinc-300">
-          排完完整 18 頁終生命書後留下真實心得，審核上架即贈 <span className="text-[#F3D57C] font-bold">3 張象棋單卦券</span> 🎟️
+          排完完整終身命盤後留下真實心得，審核上架即贈 <span className="text-[#F3D57C] font-bold">3 張象棋單卦券</span> 🎟️
         </p>
 
         {(() => {
@@ -640,7 +640,7 @@ export default function App() {
             id: r.id,
             dayMaster: r.dayMasterTag,
             user: `${r.city ? `${r.city}・` : ''}${r.displayNameMasked}`,
-            badge: r.sourceType === 'quick_chess' ? '象棋單卦實測' : '終生命書實測',
+            badge: r.sourceType === 'quick_chess' ? '象棋單卦實測' : '終身命盤實測',
             rating: r.rating,
             text: r.content,
           }));

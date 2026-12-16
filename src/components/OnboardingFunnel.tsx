@@ -431,7 +431,7 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
           <div className="space-y-2">
             <p className="text-xs tracking-[0.3em] text-[#D4AF37]">八字 × 象棋五連十字合參中</p>
             <h2 className="font-serif-tc text-xl font-black text-white">
-              天心仙姑正在封印 {name || '善信'} 的終生命書…
+              天心仙姑正在封印 {name || '善信'} 的終身命盤…
             </h2>
             <p className="text-xs text-zinc-400">
               正在校正 {birthCity} 真太陽時、解析 32 顆象棋格局與 80 歲生命劇本
@@ -521,11 +521,11 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
             </div>
 
             <div className="rounded-2xl bg-gradient-to-r from-[#2A111D] to-[#1A1324] border border-[#D4AF37]/45 px-4 py-3 text-xs space-y-1">
-              <p className="text-[#F3D57C] font-black">
-                ✦ 命書啟封費用：{lifePrice.priceBannerText}
+              <p className="text-[#F3D57C] font-black leading-snug">
+                ✦ {lifePrice.priceBannerText}
               </p>
               <p className="text-[11px] text-zinc-300 leading-relaxed">
-                完成排盤後於最後一步透過綠界安全結帳啟封完整 18 頁終生命書（已買過的命盤永久保存於收藏庫，不會重複收費）。
+                兩套命盤，看你一生：八字看先天命盤，象棋卜卦 32 支看 0 到 80 歲，雙盤對照，寫成你的終身命盤（完成排盤後於最後一步透過綠界安全結帳啟封；已買過的命盤永久保存於收藏庫，不會重複收費）。
               </p>
             </div>
 
@@ -1019,7 +1019,7 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
             </div>
 
             <div className="rounded-xl bg-[#19141E] border border-[#D4AF37]/25 p-3.5 text-xs text-zinc-300 space-y-1">
-              <p className="text-[#F3D57C] font-bold">即將為你啟封 18 頁雙修終生命書：</p>
+              <p className="text-[#F3D57C] font-bold">即將為你啟封「兩套命盤，看你一生」終身命盤：</p>
               <p>
                 {name || '善信'}（{gender === 'female' ? '女' : '男'}）·{' '}
                 {calendarType === 'solar' ? '國曆' : '農曆'} {year}/{month}/{day}{' '}
@@ -1035,7 +1035,7 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
             <div className="rounded-2xl bg-gradient-to-b from-[#23141E] to-[#15111A] border border-[#D4AF37]/45 p-4 space-y-3">
               <div className="flex items-end justify-between gap-2">
                 <div>
-                  <p className="text-xs font-bold text-[#F3D57C]">18 頁八字 × 32 顆象棋終生命書</p>
+                  <p className="text-xs font-bold text-[#F3D57C]">兩套命盤，看你一生｜終身命盤</p>
                   <p className="text-[11px] text-zinc-200 mt-0.5 leading-snug">
                     {appliedCoupon ? (
                       <>
@@ -1162,8 +1162,8 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
               : payingEcpay
               ? '正在前往綠界安全結帳頁…'
               : finalPrice === 0
-              ? '✓ 使用 0 元優惠碼・立即免費啟封 18 頁命書'
-              : `前往綠界安全結帳・啟封 18 頁命書（NT$ ${finalPrice}）`}
+              ? '✓ 使用 0 元優惠碼・立即免費啟封終身命盤'
+              : `前往綠界安全結帳・啟封終身命盤（NT$ ${finalPrice}）`}
           </button>
         )}
       </div>

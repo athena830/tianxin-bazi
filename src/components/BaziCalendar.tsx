@@ -107,7 +107,7 @@ export const BaziCalendar: React.FC<BaziCalendarProps> = ({
   // Clean owner name & chart identifier label
   const ownerName =
     report.input.name
-      .replace(/（32顆雙修範例）|（32 顆象棋・雙修範例）|\(32顆雙修範例\)/g, '')
+      .replace(/（[^）]*範例）|\([^)]*範例\)/g, '')
       .trim() || '善信';
 
   const chartLabel = `${ownerName}（${report.input.year}/${report.input.month}/${report.input.day}・${report.chart.dayMaster}${report.chart.dayMasterWuxing}日主）`;

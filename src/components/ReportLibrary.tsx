@@ -107,7 +107,7 @@ export const ReportLibrary: React.FC<ReportLibraryProps> = ({
           <div>
             <h1 className="font-serif-tc text-2xl font-black text-white">報告收藏庫</h1>
             <p className="text-xs text-zinc-400 mt-1">
-              終生雙修命書與象棋單卦快占皆自動保存於此
+              終身命盤與象棋單卦快占皆自動保存於此
             </p>
           </div>
           <button
@@ -173,7 +173,7 @@ export const ReportLibrary: React.FC<ReportLibraryProps> = ({
                 <ShieldCheck className="w-4 h-4 text-[#06C755]" /> 用 LINE 登入・隔離你的專屬收藏庫
               </p>
               <p className="text-[11px] text-zinc-400 leading-relaxed">
-                未登入時資料僅暫存於目前手機；登入 LINE 後，你的 32 顆終生命盤、雙修命書與單卦將加密隔離保存在雲端，換手機也能隨時調閱。
+                未登入時資料僅暫存於目前手機；登入 LINE 後，你的終身命盤與單卦紀錄將加密隔離保存在雲端，換手機也能隨時調閱。
               </p>
             </div>
             <button
@@ -190,7 +190,7 @@ export const ReportLibrary: React.FC<ReportLibraryProps> = ({
         <div className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-white/[0.04] border border-white/10">
           {[
             { id: 'all' as LibraryTab, label: `全部 (${reports.length + quickChessList.length})` },
-            { id: 'life' as LibraryTab, label: `雙修命書 (${reports.length})` },
+            { id: 'life' as LibraryTab, label: `終身命盤 (${reports.length})` },
             { id: 'quick' as LibraryTab, label: `象棋單卦 (${quickChessList.length})` },
           ].map((t) => (
             <button
@@ -272,7 +272,7 @@ export const ReportLibrary: React.FC<ReportLibraryProps> = ({
               {visibleReports.map((r) => {
                 const isDemo = r.id === 'order_tianxin_demo_001';
                 const cleanName = r.input.name
-                  .replace(/（32顆雙修範例）|（32 顆象棋・雙修範例）|\(32顆雙修範例\)/g, '')
+                  .replace(/（[^）]*範例）|\([^)]*範例\)/g, '')
                   .trim();
                 const displayEmail =
                   !isDemo && r.input.email && !r.input.email.includes('demo@')
@@ -292,8 +292,8 @@ export const ReportLibrary: React.FC<ReportLibraryProps> = ({
                     />
                     <div className="flex-1 min-w-0 space-y-1">
                       <h3 className="font-serif-tc text-sm font-bold text-white leading-snug break-words">
-                        終生命書・{cleanName}
-                        {isDemo ? '（雙修範例）' : ''}
+                        終身命盤・{cleanName}
+                        {isDemo ? '（範例）' : ''}
                       </h3>
                       <p className="text-[11px] text-[#E8C96D]">
                         {r.chart.dayMaster}
@@ -307,7 +307,7 @@ export const ReportLibrary: React.FC<ReportLibraryProps> = ({
 
                     <div className="flex flex-col items-end gap-2 shrink-0">
                       <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#D4AF37]/15 text-[#F3D57C] border border-[#D4AF37]/35">
-                        {isDemo ? '5頁範例' : '終生命書'}
+                        {isDemo ? '5頁範例' : '終身命盤'}
                       </span>
                       {onOpenCalendar && (
                         <button

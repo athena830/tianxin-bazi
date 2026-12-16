@@ -41,11 +41,11 @@ type ReaderPage =
 
 function splitDisplayName(rawName: string, isSample: boolean): { name: string; subtitle: string } {
   const cleaned = rawName
-    .replace(/（32顆雙修範例）|（32 顆象棋・雙修範例）|\(32顆雙修範例\)/g, '')
+    .replace(/（[^）]*範例）|\([^)]*範例\)/g, '')
     .trim();
   return {
     name: cleaned || '林沐晴',
-    subtitle: isSample ? '32 顆象棋・雙修範例' : '八字四柱 × 32 顆象棋終生命書',
+    subtitle: isSample ? '終身命盤・5 頁精選範例' : '兩套命盤，看你一生｜終身命盤',
   };
 }
 
@@ -77,7 +77,7 @@ export const ReportReader: React.FC<ReportReaderProps> = ({
       const sBazi = report.chapters[0]?.sections[0]; // 原第 3 頁：四柱＋32 顆象棋總盤
       const sLove = report.chapters[2]?.sections[0]; // 原第 11 頁：正緣檔案
       const sAction = report.chapters[3]?.sections[2]; // 原第 17 頁：行動清單與開運處方
-      const list: ReaderPage[] = [{ kind: 'cover', label: '雙修範例封面', chapterNum: 0 }];
+      const list: ReaderPage[] = [{ kind: 'cover', label: '終身命盤範例封面', chapterNum: 0 }];
       if (sBazi) {
         list.push({
           kind: 'section',
@@ -270,7 +270,7 @@ export const ReportReader: React.FC<ReportReaderProps> = ({
 
           <div className="text-center min-w-0 flex-1">
             <p className="font-serif-tc text-sm font-bold text-white leading-tight truncate">
-              {previewMode ? '雙修命書・精選預覽' : '天心仙姑・真言命書'}
+              {previewMode ? '終身命盤・精選預覽' : '天心仙姑・終身命盤'}
             </p>
             <p className="text-[11px] text-[#E8C96D] font-medium truncate">
               第 {pageIndex + 1} / {pages.length} 頁 · {currentPage.label}
@@ -368,7 +368,7 @@ export const ReportReader: React.FC<ReportReaderProps> = ({
 
               <p className="text-sm text-zinc-100 leading-relaxed">
                 {previewMode
-                  ? '先用 5 頁精選預覽看看「八字四柱 × 32 顆象棋終生命書」如何雙盤合參；看完點「排我的命書」，就會依你的真實生辰與親手落子排出完整終生命書。'
+                  ? '先用 5 頁精選預覽看看「兩套命盤，看你一生」如何雙盤對照；看完點「排我的終身命盤」，就會依你的真實生辰與親手落子 32 支象棋，寫成你的完整終身命盤。'
                   : `「${displayTitle.name}，進了這道門就別裝鎮定。四柱八字與 32 顆象棋已經排好，今天仙姑不說好聽話，只講能救你的真話。」`}
               </p>
 
@@ -726,10 +726,10 @@ export const ReportReader: React.FC<ReportReaderProps> = ({
             {previewMode && onStartOwnReport && (
               <div className="rounded-2xl p-4 bg-gradient-to-br from-[#34101C] via-[#1E121B] to-[#141018] border border-[#D4AF37]/50 space-y-3 shadow-xl">
                 <p className="text-xs font-bold text-[#F3D57C]">
-                  ✦ 看完 5 頁範例了——輪到排你自己的 18 頁終生命書
+                  ✦ 兩套命盤，看你一生——輪到排你自己的終身命盤
                 </p>
                 <p className="text-xs text-zinc-200 leading-relaxed">
-                  輸入你的真實出生日期與時辰，親手洗牌並落子 32 顆象棋命盤，立即開啟專屬完整 <span className="text-[#F3D57C] font-bold">18 頁</span>四大章節命書（含總格、事業格、情感格與 1–80 歲流年）。
+                  八字看先天命盤，象棋卜卦 32 支看 0 到 80 歲，雙盤對照，寫成你的完整 <span className="text-[#F3D57C] font-bold">18 頁終身命盤</span>（含總格、事業格、情感格與 0–80 歲流年）。
                 </p>
                 {(() => {
                   const lifePrice = getLifeReportPriceInfo();
@@ -745,7 +745,7 @@ export const ReportReader: React.FC<ReportReaderProps> = ({
                         onClick={onStartOwnReport}
                         className="w-full py-3.5 rounded-xl bg-gradient-to-r from-[#C81E3A] to-[#9E142C] text-white font-black text-sm crimson-glow hover:brightness-110 transition flex items-center justify-center gap-2"
                       >
-                        <Flame className="w-4 h-4 text-[#F3D57C]" /> 排我的 18 頁命書（NT${lifePrice.currentPrice}）
+                        <Flame className="w-4 h-4 text-[#F3D57C]" /> 排我的終身命盤（NT${lifePrice.currentPrice}）
                       </button>
                     </>
                   );
@@ -959,8 +959,8 @@ export const ReportReader: React.FC<ReportReaderProps> = ({
                 const cardTitle =
                   p.kind === 'cover'
                     ? previewMode
-                      ? `${displayTitle.name}・雙修範例`
-                      : '雙修終生命書封面'
+                      ? `${displayTitle.name}・終身命盤範例`
+                      : '終身命盤封面'
                     : p.kind === 'chapter_intro'
                     ? p.chapter.title
                     : p.kind === 'section'

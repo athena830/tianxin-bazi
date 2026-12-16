@@ -335,7 +335,7 @@ export const AdminReviewModal: React.FC<AdminReviewModalProps> = ({
                         </span>
                       </div>
                       <span className="text-[10px] px-2 py-0.5 rounded bg-white/10 text-zinc-200">
-                        {rev.sourceType === 'quick_chess' ? '象棋單卦' : '終生命書'}
+                        {rev.sourceType === 'quick_chess' ? '象棋單卦' : '終身命盤'}
                       </span>
                     </div>
 
