@@ -136,11 +136,15 @@ async function fulfillPaidEcpayOrder(
         .bind(order.user_id, now, unlockedUntil, `ecpay:${merchantTradeNo}`)
         .run();
     } else if (order.product_type === 'life_report' && order.coupon_code) {
-      await env.DB.prepare(
-        `UPDATE coupons SET used_count = used_count + 1 WHERE code = ?1`
-      )
-        .bind(order.coupon_code)
-        .run();
+      await env.DB.batch([
+        env.DB.prepare(`UPDATE coupons SET used_count = used_count + 1 WHERE code = ?1`).bind(
+          order.coupon_code
+        ),
+        env.DB.prepare(
+          `INSERT INTO coupon_redemptions (code, line_user_id, order_trade_no, created_at)
+           VALUES (?1, ?2, ?3, ?4)`
+        ).bind(order.coupon_code, order.user_id, merchantTradeNo, now),
+      ]);
     }
 
     console.log(
@@ -561,7 +565,7 @@ ${body.chessStagesSummary}
           return jsonResponse({ ok: false, error: '請輸入優惠碼' }, 400);
         }
         const row = await env.DB.prepare(
-          `SELECT code, label, final_price, max_uses, used_count, is_active
+          `SELECT code, label, final_price, max_uses, max_uses_per_user, used_count, is_active
            FROM coupons WHERE code = ?1`
         )
           .bind(code)
@@ -570,6 +574,7 @@ ${body.chessStagesSummary}
             label: string;
             final_price: number;
             max_uses: number;
+            max_uses_per_user: number;
             used_count: number;
             is_active: number;
           }>();
@@ -581,6 +586,24 @@ ${body.chessStagesSummary}
           return jsonResponse({ ok: false, error: '此優惠碼已達使用上限' }, 410);
         }
 
+        const currentUser = await getCurrentUser(request, env);
+        if (row.max_uses_per_user > 0 && currentUser) {
+          const usedRow = await env.DB.prepare(
+            `SELECT COUNT(*) AS cnt FROM coupon_redemptions WHERE code = ?1 AND line_user_id = ?2`
+          )
+            .bind(row.code, currentUser.id)
+            .first<{ cnt: number }>();
+          if ((usedRow?.cnt ?? 0) >= row.max_uses_per_user) {
+            return jsonResponse(
+              {
+                ok: false,
+                error: `此優惠碼每個 LINE 帳號限用 ${row.max_uses_per_user} 次，您已經使用過囉！`,
+              },
+              409
+            );
+          }
+        }
+
         return jsonResponse({
           ok: true,
           code: row.code,
@@ -588,6 +611,7 @@ ${body.chessStagesSummary}
           originalPrice: 2000,
           onlinePrice: 680,
           finalPrice: row.final_price,
+          maxUsesPerUser: row.max_uses_per_user,
         });
       }
 
@@ -598,13 +622,14 @@ ${body.chessStagesSummary}
           return jsonResponse({ ok: false, error: '請輸入優惠碼' }, 400);
         }
         const row = await env.DB.prepare(
-          `SELECT code, final_price, max_uses, used_count, is_active FROM coupons WHERE code = ?1`
+          `SELECT code, final_price, max_uses, max_uses_per_user, used_count, is_active FROM coupons WHERE code = ?1`
         )
           .bind(code)
           .first<{
             code: string;
             final_price: number;
             max_uses: number;
+            max_uses_per_user: number;
             used_count: number;
             is_active: number;
           }>();
@@ -619,6 +644,34 @@ ${body.chessStagesSummary}
           return jsonResponse({ ok: false, error: '此優惠碼已達使用上限' }, 410);
         }
 
+        const currentUser = await getCurrentUser(request, env);
+        if (row.max_uses_per_user > 0) {
+          if (!currentUser) {
+            return jsonResponse(
+              {
+                ok: false,
+                requireLogin: true,
+                error: `此優惠碼每個 LINE 帳號限用 ${row.max_uses_per_user} 次，請先於上方登入 LINE 帳號再啟封`,
+              },
+              401
+            );
+          }
+          const usedRow = await env.DB.prepare(
+            `SELECT COUNT(*) AS cnt FROM coupon_redemptions WHERE code = ?1 AND line_user_id = ?2`
+          )
+            .bind(row.code, currentUser.id)
+            .first<{ cnt: number }>();
+          if ((usedRow?.cnt ?? 0) >= row.max_uses_per_user) {
+            return jsonResponse(
+              {
+                ok: false,
+                error: `此優惠碼每個 LINE 帳號限用 ${row.max_uses_per_user} 次，您已經使用過囉！`,
+              },
+              409
+            );
+          }
+        }
+
         const upd = await env.DB.prepare(
           `UPDATE coupons
            SET used_count = used_count + 1
@@ -630,7 +683,19 @@ ${body.chessStagesSummary}
         if ((upd.meta?.changes ?? 0) === 0) {
           return jsonResponse({ ok: false, error: '此優惠碼已達使用上限' }, 410);
         }
-        console.log(JSON.stringify({ event: 'coupon_redeemed_free', code }));
+
+        if (currentUser) {
+          await env.DB.prepare(
+            `INSERT INTO coupon_redemptions (code, line_user_id, order_trade_no, created_at)
+             VALUES (?1, ?2, 'FREE', ?3)`
+          )
+            .bind(code, currentUser.id, new Date().toISOString())
+            .run();
+        }
+
+        console.log(
+          JSON.stringify({ event: 'coupon_redeemed_free', code, userId: currentUser?.id || '' })
+        );
         return jsonResponse({ ok: true, code, finalPrice: 0 });
       }
 
@@ -990,13 +1055,14 @@ ${body.chessStagesSummary}
           return jsonResponse({ error: 'Forbidden' }, 403);
         }
         const rows = await env.DB.prepare(
-          `SELECT code, label, final_price, max_uses, used_count, is_active, created_at
+          `SELECT code, label, final_price, max_uses, max_uses_per_user, used_count, is_active, created_at
            FROM coupons ORDER BY final_price ASC, created_at DESC`
         ).all<{
           code: string;
           label: string;
           final_price: number;
           max_uses: number;
+          max_uses_per_user: number;
           used_count: number;
           is_active: number;
           created_at: string;
@@ -1008,6 +1074,7 @@ ${body.chessStagesSummary}
             label: c.label,
             finalPrice: c.final_price,
             maxUses: c.max_uses,
+            maxUsesPerUser: c.max_uses_per_user ?? 0,
             usedCount: c.used_count,
             isActive: Boolean(c.is_active),
             createdAt: c.created_at,
@@ -1024,6 +1091,7 @@ ${body.chessStagesSummary}
           label?: string;
           finalPrice?: number;
           maxUses?: number;
+          maxUsesPerUser?: number;
         };
         const code = (body.code || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
         if (code.length < 3 || code.length > 24) {
@@ -1031,22 +1099,26 @@ ${body.chessStagesSummary}
         }
         const finalPrice = Math.max(0, Math.min(2000, Math.round(Number(body.finalPrice) || 0)));
         const maxUses = Math.max(0, Math.round(Number(body.maxUses) || 0));
+        const maxUsesPerUser = Math.max(0, Math.round(Number(body.maxUsesPerUser) || 0));
         const label = (body.label || `特惠價 NT$ ${finalPrice}`).trim().slice(0, 40);
         const now = new Date().toISOString();
 
         await env.DB.prepare(
-          `INSERT INTO coupons (code, label, final_price, max_uses, used_count, is_active, created_at)
-           VALUES (?1, ?2, ?3, ?4, 0, 1, ?5)
+          `INSERT INTO coupons (code, label, final_price, max_uses, max_uses_per_user, used_count, is_active, created_at)
+           VALUES (?1, ?2, ?3, ?4, ?5, 0, 1, ?6)
            ON CONFLICT(code) DO UPDATE SET
              label = excluded.label,
              final_price = excluded.final_price,
              max_uses = excluded.max_uses,
+             max_uses_per_user = excluded.max_uses_per_user,
              is_active = 1`
         )
-          .bind(code, label, finalPrice, maxUses, now)
+          .bind(code, label, finalPrice, maxUses, maxUsesPerUser, now)
           .run();
 
-        console.log(JSON.stringify({ event: 'admin_coupon_saved', code, finalPrice }));
+        console.log(
+          JSON.stringify({ event: 'admin_coupon_saved', code, finalPrice, maxUsesPerUser })
+        );
         return jsonResponse({ ok: true, code });
       }
 
@@ -1098,18 +1170,35 @@ ${body.chessStagesSummary}
           const code = (body.couponCode || '').trim().toUpperCase();
           if (code) {
             const cRow = await env.DB.prepare(
-              `SELECT code, final_price, max_uses, used_count, is_active FROM coupons WHERE code = ?1`
+              `SELECT code, final_price, max_uses, max_uses_per_user, used_count, is_active FROM coupons WHERE code = ?1`
             )
               .bind(code)
               .first<{
                 code: string;
                 final_price: number;
                 max_uses: number;
+                max_uses_per_user: number;
                 used_count: number;
                 is_active: number;
               }>();
             if (!cRow || cRow.is_active !== 1 || (cRow.max_uses > 0 && cRow.used_count >= cRow.max_uses)) {
               return jsonResponse({ ok: false, error: '優惠碼無效或已達使用上限' }, 400);
+            }
+            if (cRow.max_uses_per_user > 0) {
+              const usedRow = await env.DB.prepare(
+                `SELECT COUNT(*) AS cnt FROM coupon_redemptions WHERE code = ?1 AND line_user_id = ?2`
+              )
+                .bind(cRow.code, user.id)
+                .first<{ cnt: number }>();
+              if ((usedRow?.cnt ?? 0) >= cRow.max_uses_per_user) {
+                return jsonResponse(
+                  {
+                    ok: false,
+                    error: `此優惠碼每個 LINE 帳號限用 ${cRow.max_uses_per_user} 次，您已經使用過囉！`,
+                  },
+                  409
+                );
+              }
             }
             amount = cRow.final_price;
             appliedCouponCode = cRow.code;

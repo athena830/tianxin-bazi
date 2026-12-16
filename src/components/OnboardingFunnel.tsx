@@ -265,6 +265,12 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
   const handleFinalCheckoutOrUnlock = async () => {
     setPayError(null);
     if (finalPrice === 0 && appliedCoupon) {
+      if ((appliedCoupon.maxUsesPerUser ?? 0) > 0 && !lineUser) {
+        setPayError(
+          `優惠碼 ${appliedCoupon.code} 限每個 LINE 帳號使用 ${appliedCoupon.maxUsesPerUser} 次，請先於上方點擊「用 LINE 登入並綁定收藏庫」後再免費啟封（生辰與 32 顆棋局會自動保留）`
+        );
+        return;
+      }
       setRedeeming(true);
       setCouponError(null);
       const res = await redeemFreeCoupon(appliedCoupon.code);
@@ -1048,7 +1054,11 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
                         {appliedCoupon.code}
                       </span>
                       <span className="text-zinc-200 ml-1.5 text-[11px]">
-                        （{appliedCoupon.label} · NT$ {appliedCoupon.finalPrice}）
+                        （{appliedCoupon.label} · NT$ {appliedCoupon.finalPrice}
+                        {(appliedCoupon.maxUsesPerUser ?? 0) > 0
+                          ? ` · 每 LINE 帳號限 ${appliedCoupon.maxUsesPerUser} 次`
+                          : ''}
+                        ）
                       </span>
                     </div>
                     <button

@@ -124,6 +124,7 @@ export interface CouponInfo {
   originalPrice: number;
   onlinePrice: number;
   finalPrice: number;
+  maxUsesPerUser?: number;
 }
 
 export interface AdminCoupon {
@@ -131,6 +132,7 @@ export interface AdminCoupon {
   label: string;
   finalPrice: number;
   maxUses: number;
+  maxUsesPerUser?: number;
   usedCount: number;
   isActive: boolean;
   createdAt: string;
@@ -142,6 +144,7 @@ export async function validateCoupon(
   try {
     const res = await fetch('/api/coupons/validate', {
       method: 'POST',
+      credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ code }),
     });
@@ -157,6 +160,7 @@ export async function validateCoupon(
         originalPrice: data.originalPrice ?? 2000,
         onlinePrice: data.onlinePrice ?? 680,
         finalPrice: data.finalPrice,
+        maxUsesPerUser: data.maxUsesPerUser ?? 0,
       },
     };
   } catch {
@@ -166,16 +170,21 @@ export async function validateCoupon(
 
 export async function redeemFreeCoupon(
   code: string
-): Promise<{ ok: boolean; error?: string }> {
+): Promise<{ ok: boolean; error?: string; requireLogin?: boolean }> {
   try {
     const res = await fetch('/api/coupons/redeem', {
       method: 'POST',
+      credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ code }),
     });
-    const data = (await res.json()) as { ok?: boolean; error?: string };
+    const data = (await res.json()) as { ok?: boolean; error?: string; requireLogin?: boolean };
     if (!res.ok || !data.ok) {
-      return { ok: false, error: data.error || '核銷優惠碼失敗' };
+      return {
+        ok: false,
+        requireLogin: res.status === 401 || Boolean(data.requireLogin),
+        error: data.error || '核銷優惠碼失敗',
+      };
     }
     return { ok: true };
   } catch {
@@ -199,6 +208,7 @@ export async function saveAdminCoupon(payload: {
   label: string;
   finalPrice: number;
   maxUses: number;
+  maxUsesPerUser?: number;
 }): Promise<{ ok: boolean; error?: string }> {
   try {
     const res = await fetch('/api/admin/coupons', {

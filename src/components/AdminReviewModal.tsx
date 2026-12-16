@@ -61,6 +61,7 @@ export const AdminReviewModal: React.FC<AdminReviewModalProps> = ({
   const [newLabel, setNewLabel] = useState('');
   const [newPrice, setNewPrice] = useState('99');
   const [newMaxUses, setNewMaxUses] = useState('0');
+  const [oncePerLineUser, setOncePerLineUser] = useState(true);
   const [savingCoupon, setSavingCoupon] = useState(false);
 
   const showMsg = (msg: string) => {
@@ -159,6 +160,7 @@ export const AdminReviewModal: React.FC<AdminReviewModalProps> = ({
       label: newLabel.trim() || `特惠價 NT$ ${Number(newPrice) || 0}`,
       finalPrice: Number(newPrice) || 0,
       maxUses: Number(newMaxUses) || 0,
+      maxUsesPerUser: oncePerLineUser ? 1 : 0,
     });
     setSavingCoupon(false);
     if (!res.ok) {
@@ -438,6 +440,15 @@ export const AdminReviewModal: React.FC<AdminReviewModalProps> = ({
                     />
                   </div>
                 </div>
+                <label className="flex items-center gap-2 text-[11px] text-zinc-200 cursor-pointer select-none pt-0.5">
+                  <input
+                    type="checkbox"
+                    checked={oncePerLineUser}
+                    onChange={(e) => setOncePerLineUser(e.target.checked)}
+                    className="rounded border-white/25 bg-black/40 accent-[#D4AF37]"
+                  />
+                  每個 LINE 帳號限用 1 次（需登入 LINE 才能啟封）
+                </label>
                 <button
                   type="submit"
                   disabled={savingCoupon}
@@ -480,6 +491,7 @@ export const AdminReviewModal: React.FC<AdminReviewModalProps> = ({
                     <div className="flex items-center justify-between gap-2 text-[11px] text-zinc-300">
                       <span>
                         {c.label} · 已用 {c.usedCount} / {c.maxUses === 0 ? '不限' : c.maxUses}
+                        {(c.maxUsesPerUser ?? 0) > 0 ? ` · 每 LINE 帳號限 ${c.maxUsesPerUser} 次` : ''}
                       </span>
                       <button
                         type="button"
