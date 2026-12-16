@@ -145,8 +145,8 @@ export default function App() {
       if (paymentStatus === 'success') {
         if (paymentProduct === 'quick_chess_3pack') {
           showAuthToast('🎉 付款成功！3 張象棋單卦券已自動入帳您的 LINE 帳號');
-        } else if (paymentProduct === 'calendar_2027') {
-          showAuthToast('🎉 付款成功！2027 行動月曆整年已自動解鎖，隨時可下載整年 .ics');
+        } else if (paymentProduct === 'calendar_annual' || paymentProduct === 'calendar_2027') {
+          showAuthToast('🎉 付款成功！行動月曆已為您解鎖／續費一整年，隨時可下載 .ics');
         } else if (paymentProduct === 'life_report') {
           showAuthToast('🎉 付款成功！正在為您啟封專屬 18 頁雙修終生命書…');
         } else {
@@ -546,7 +546,7 @@ export default function App() {
         </div>
       </section>
 
-      {/* 2027 Action Calendar Marketing Banner (Right above Customer Reviews) */}
+      {/* Rolling 1-Year Action Calendar Marketing Banner (Right above Customer Reviews) */}
       <section className="px-4 pt-7">
         <div className="relative rounded-3xl overflow-hidden bg-gradient-to-br from-[#2C111E] via-[#1A1224] to-[#111018] border border-[#D4AF37]/45 p-4 shadow-2xl space-y-3.5">
           {/* Subtle Ambient Glow */}
@@ -559,7 +559,7 @@ export default function App() {
                 <Calendar className="w-3 h-3" /> 排完命書必用・專屬新功能
               </span>
               <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#C81E3A] text-white font-black">
-                前 2 個月免費
+                本月＋下個月免費
               </span>
             </div>
 
@@ -569,14 +569,14 @@ export default function App() {
             </h2>
 
             <p className="text-xs text-zinc-200 leading-relaxed">
-              排完命書免重填生辰，立即開啟專屬 <strong className="text-white">2027 行動月曆</strong>：依節氣換月標出每月重點與好日子，一鍵下載 <code className="text-[#F3D57C]">.ics</code> 匯入 Google／Apple 行事曆。
+              排完命書免重填生辰，免費看本月和下個月的好日子，<strong className="text-white">NT$49 解鎖一整年</strong>（每年續費一次・不自動扣款），一鍵下載 <code className="text-[#F3D57C]">.ics</code> 匯入 Google／Apple 行事曆。
             </p>
           </div>
 
-          {/* Visual Mini Calendar Graphic */}
+          {/* Visual Mini Calendar Graphic (Relative / non-year-specific example) */}
           <div className="relative z-10 rounded-2xl bg-black/45 border border-white/12 p-3 space-y-2">
             <div className="flex items-center justify-between text-[10px] text-zinc-300 pb-1.5 border-b border-white/10">
-              <span className="font-bold text-[#F3D57C]">📅 2027 行動月曆・範例畫面</span>
+              <span className="font-bold text-[#F3D57C]">📅 個人行動月曆・範例畫面</span>
               <span className="inline-flex items-center gap-1 text-emerald-300 font-bold">
                 <Download className="w-3 h-3" /> 支援 Google / Apple
               </span>
@@ -585,7 +585,7 @@ export default function App() {
             <div className="space-y-1.5">
               <div className="flex items-center justify-between gap-2 rounded-xl bg-white/[0.04] px-2.5 py-1.5 border border-white/8">
                 <div className="flex items-center gap-2 min-w-0">
-                  <span className="text-xs font-black text-white shrink-0">2/5</span>
+                  <span className="text-xs font-black text-white shrink-0">本月精選</span>
                   <span className="text-[11px] text-zinc-200 truncate">適合談錢、收款、約會</span>
                 </div>
                 <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#D4AF37]/25 border border-[#D4AF37]/50 text-[#FFE184] font-bold shrink-0">
@@ -595,7 +595,7 @@ export default function App() {
 
               <div className="flex items-center justify-between gap-2 rounded-xl bg-white/[0.04] px-2.5 py-1.5 border border-white/8">
                 <div className="flex items-center gap-2 min-w-0">
-                  <span className="text-xs font-black text-white shrink-0">3/17</span>
+                  <span className="text-xs font-black text-white shrink-0">下月精選</span>
                   <span className="text-[11px] text-zinc-200 truncate">適合面試、提案、見貴人</span>
                 </div>
                 <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/45 text-emerald-200 font-bold shrink-0">
@@ -608,15 +608,15 @@ export default function App() {
           {/* Pricing & CTA Row */}
           <div className="relative z-10 flex items-center justify-between gap-2 pt-0.5">
             <div className="text-[11px] leading-tight">
-              <span className="text-zinc-400 line-through block">整年原價 NT$99</span>
-              <span className="text-[#F3D57C] font-black text-xs">限時優惠 NT$49／年</span>
+              <span className="text-zinc-400 line-through block">原價 NT$99／年</span>
+              <span className="text-[#F3D57C] font-black text-xs">NT$49 解鎖一整年</span>
             </div>
             <button
               type="button"
               onClick={() => handleOpenCalendar(demoReport, 'home')}
               className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#D4AF37] to-[#B68E25] text-[#170C10] text-xs font-black hover:brightness-110 transition shadow-lg shrink-0"
             >
-              先看 2027 月曆範例 ›
+              先看行動月曆範例 ›
             </button>
           </div>
         </div>

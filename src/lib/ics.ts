@@ -29,64 +29,63 @@ function formatUtcStamp(date: Date): string {
 }
 
 /**
- * Generates an RFC 5545 compliant UTF-8 .ics calendar file containing:
- * 1. Monthly focus all-day event on the 1st day of each allowed solar-term month
- * 2. One merged all-day event per lucky day (NEVER includes avoid days or locked days)
+ * Generates an RFC 5545 compliant UTF-8 .ics calendar file strictly within [rangeStart, rangeEnd]:
+ * 1. Monthly focus all-day event on the first visible day of each allowed solar-term month
+ * 2. One merged all-day event per lucky day (NEVER includes avoid days or out-of-range days)
  */
 export function generateBaziCalendarIcs(
   calendar: CalendarResult,
   allowedMonths: CalendarMonth[],
-  options?: { freeRangeStart?: string; freeRangeEnd?: string; unlocked?: boolean }
+  options: { rangeStart: string; rangeEnd: string }
 ): string {
   const nowStamp = formatUtcStamp(new Date());
-  const unlocked = Boolean(options?.unlocked);
-  const rangeStart = options?.freeRangeStart || '';
-  const rangeEnd = options?.freeRangeEnd || '';
+  const { rangeStart, rangeEnd } = options;
 
   const lines: string[] = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//Tianxin Xiangu//Bazi Action Calendar 2027//ZH-TW',
+    'PRODID:-//Tianxin Xiangu//Bazi Action Calendar//ZH-TW',
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH',
-    `X-WR-CALNAME:${escapeIcsText(`天心仙姑・${calendar.ownerName} ${calendar.year} 行動月曆`)}`,
+    `X-WR-CALNAME:${escapeIcsText(`天心仙姑・${calendar.ownerName} 行動月曆`)}`,
     'X-WR-TIMEZONE:Asia/Taipei',
   ];
 
-  // Deduplicate by dateStr for lucky days just in case
+  // Deduplicate by dateStr for lucky days
   const emittedLuckyDates = new Set<string>();
 
   for (const m of allowedMonths) {
-    // 1. Monthly focus event on the 1st day of the solar-term month
-    const monthStartDt = ymdToIcsDate(m.startDate);
-    const monthNextDt = nextDayIcsDate(m.startDate);
-    const monthSummary = `【天心月曆】${m.keyword}（${m.solarTermName}換月・${m.ganZhi}）`;
-    const monthDesc = [
-      `${calendar.year} 命理第 ${m.index} 月（${m.startDate} ～ ${m.endDate}）`,
-      `月柱：${m.ganZhi}（${m.tenGod}｜${m.isFavorable ? '喜用神加分' : m.isUnfavorable ? '忌神提醒' : '平穩轉換'}）`,
-      `適合做：${m.goodFor.join('、')}`,
-      `先避開：${m.avoid.join('、')}`,
-      `— 天心仙姑八字行動月曆（bazi.yuhuang.site）`,
-    ].join('\n');
+    // 1. Monthly focus event on the 1st visible day of the solar-term month (strictly within range)
+    const eventStart = m.startDate < rangeStart ? rangeStart : m.startDate;
+    if (eventStart <= rangeEnd && eventStart >= rangeStart) {
+      const monthStartDt = ymdToIcsDate(eventStart);
+      const monthNextDt = nextDayIcsDate(eventStart);
+      const monthSummary = `【天心月曆】${m.keyword}（${m.solarTermName}換月・${m.ganZhi}）`;
+      const monthDesc = [
+        `節氣月區間：${m.startDate} ～ ${m.endDate}`,
+        `月柱：${m.ganZhi}（${m.tenGod}｜${m.isFavorable ? '喜用神加分' : m.isUnfavorable ? '忌神提醒' : '平穩轉換'}）`,
+        `適合做：${m.goodFor.join('、')}`,
+        `先避開：${m.avoid.join('、')}`,
+        `— 天心仙姑八字行動月曆（bazi.yuhuang.site）`,
+      ].join('\n');
 
-    lines.push(
-      'BEGIN:VEVENT',
-      `UID:tianxin-month-${calendar.year}-${m.index}-${monthStartDt}@bazi.yuhuang.site`,
-      `DTSTAMP:${nowStamp}`,
-      `DTSTART;VALUE=DATE:${monthStartDt}`,
-      `DTEND;VALUE=DATE:${monthNextDt}`,
-      `SUMMARY:${escapeIcsText(monthSummary)}`,
-      `DESCRIPTION:${escapeIcsText(monthDesc)}`,
-      'TRANSP:TRANSPARENT',
-      'END:VEVENT'
-    );
+      lines.push(
+        'BEGIN:VEVENT',
+        `UID:tianxin-month-${monthStartDt}-${m.ganZhi}@bazi.yuhuang.site`,
+        `DTSTAMP:${nowStamp}`,
+        `DTSTART;VALUE=DATE:${monthStartDt}`,
+        `DTEND;VALUE=DATE:${monthNextDt}`,
+        `SUMMARY:${escapeIcsText(monthSummary)}`,
+        `DESCRIPTION:${escapeIcsText(monthDesc)}`,
+        'TRANSP:TRANSPARENT',
+        'END:VEVENT'
+      );
+    }
 
-    // 2. Lucky days (strictly excluding avoid days and out-of-range locked days)
+    // 2. Lucky days (strictly excluding avoid days and any date outside [rangeStart, rangeEnd])
     for (const day of m.luckyDays) {
       if (day.isAvoid) continue;
-      if (!unlocked && rangeStart && rangeEnd) {
-        if (day.dateStr < rangeStart || day.dateStr > rangeEnd) continue;
-      }
+      if (day.dateStr < rangeStart || day.dateStr > rangeEnd) continue;
       if (emittedLuckyDates.has(day.dateStr)) continue;
       emittedLuckyDates.add(day.dateStr);
 
@@ -119,7 +118,7 @@ export function generateBaziCalendarIcs(
   return lines.join('\r\n') + '\r\n';
 }
 
-export function downloadIcsFile(icsContent: string, filename: string): void {
+export function downloadIcsFile(icsContent: string, filename = '天心仙姑行動月曆.ics'): void {
   const blob = new Blob([icsContent], { type: 'text/calendar;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');

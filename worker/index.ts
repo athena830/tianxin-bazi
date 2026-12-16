@@ -76,6 +76,138 @@ function generateMerchantTradeNo(): string {
   return `TX${stamp}${rand}`.slice(0, 20);
 }
 
+// ==================== ROLLING 1-YEAR CALENDAR SUBSCRIPTION HELPERS ====================
+function formatYmdWorker(y: number, m: number, d: number): string {
+  return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+}
+
+function getTaiwanTodayYmdWorker(now: Date = new Date()): string {
+  const tw = new Date(now.getTime() + 8 * 60 * 60 * 1000);
+  return formatYmdWorker(tw.getUTCFullYear(), tw.getUTCMonth() + 1, tw.getUTCDate());
+}
+
+function parseYmdWorker(ymd: string): Date {
+  const [y, m, d] = ymd.split('-').map(Number);
+  return new Date(Date.UTC(y || 2027, (m || 1) - 1, d || 1));
+}
+
+function addDaysYmdWorker(ymd: string, days: number): string {
+  const dt = parseYmdWorker(ymd);
+  dt.setUTCDate(dt.getUTCDate() + days);
+  return formatYmdWorker(dt.getUTCFullYear(), dt.getUTCMonth() + 1, dt.getUTCDate());
+}
+
+function diffDaysYmdWorker(fromYmd: string, toYmd: string): number {
+  const ms = parseYmdWorker(toYmd).getTime() - parseYmdWorker(fromYmd).getTime();
+  return Math.round(ms / (24 * 60 * 60 * 1000));
+}
+
+function addOneYearInclusiveYmdWorker(startYmd: string): string {
+  const [y, m, d] = startYmd.split('-').map(Number);
+  const dt = new Date(Date.UTC((y || 2027) + 1, (m || 1) - 1, d || 1));
+  dt.setUTCDate(dt.getUTCDate() - 1);
+  return formatYmdWorker(dt.getUTCFullYear(), dt.getUTCMonth() + 1, dt.getUTCDate());
+}
+
+async function extendCalendarSubscription(
+  env: Env,
+  userId: string,
+  source: string,
+  nowDate: Date = new Date()
+): Promise<{ unlockStart: string; unlockEnd: string }> {
+  const todayYmd = getTaiwanTodayYmdWorker(nowDate);
+  const nowIso = nowDate.toISOString();
+
+  const existing = await env.DB.prepare(
+    `SELECT unlock_start, unlock_end FROM calendar_subscriptions WHERE line_user_id = ?1`
+  )
+    .bind(userId)
+    .first<{ unlock_start: string; unlock_end: string }>();
+
+  let unlockStart: string;
+  let unlockEnd: string;
+
+  if (existing?.unlock_end && existing.unlock_end >= todayYmd) {
+    // Early renewal: preserve existing start date and extend 1 full year from the day after old unlock_end
+    unlockStart = existing.unlock_start || todayYmd;
+    const nextPeriodStart = addDaysYmdWorker(existing.unlock_end, 1);
+    unlockEnd = addOneYearInclusiveYmdWorker(nextPeriodStart);
+  } else {
+    // New purchase or expired renewal: 1 full year starting today (inclusive, e.g. 2027-01-06 ~ 2028-01-05)
+    unlockStart = todayYmd;
+    unlockEnd = addOneYearInclusiveYmdWorker(todayYmd);
+  }
+
+  await env.DB.prepare(
+    `INSERT INTO calendar_subscriptions (line_user_id, unlock_start, unlock_end, last_source, updated_at)
+     VALUES (?1, ?2, ?3, ?4, ?5)
+     ON CONFLICT(line_user_id) DO UPDATE SET
+       unlock_start = excluded.unlock_start,
+       unlock_end = excluded.unlock_end,
+       last_source = excluded.last_source,
+       updated_at = excluded.updated_at`
+  )
+    .bind(userId, unlockStart, unlockEnd, source, nowIso)
+    .run();
+
+  return { unlockStart, unlockEnd };
+}
+
+function evaluateCalendarSubscription(
+  unlockStart: string,
+  unlockEnd: string,
+  todayYmd: string
+): {
+  status: 'active' | 'grace' | 'free';
+  unlockStart: string | null;
+  unlockEnd: string | null;
+  daysRemaining: number | null;
+  isExpiringSoon: boolean;
+  canDownloadIcs: boolean;
+} {
+  if (!unlockStart || !unlockEnd) {
+    return {
+      status: 'free',
+      unlockStart: null,
+      unlockEnd: null,
+      daysRemaining: null,
+      isExpiringSoon: false,
+      canDownloadIcs: true,
+    };
+  }
+  const daysRemaining = diffDaysYmdWorker(todayYmd, unlockEnd);
+  if (daysRemaining >= 0) {
+    return {
+      status: 'active',
+      unlockStart,
+      unlockEnd,
+      daysRemaining,
+      isExpiringSoon: daysRemaining <= 30,
+      canDownloadIcs: true,
+    };
+  }
+  if (daysRemaining >= -30) {
+    // Grace period: within 30 days after expiry -> still viewable, .ics download blocked until renewed
+    return {
+      status: 'grace',
+      unlockStart,
+      unlockEnd,
+      daysRemaining,
+      isExpiringSoon: false,
+      canDownloadIcs: false,
+    };
+  }
+  // Past 30-day grace period -> return to rolling 2-month free preview
+  return {
+    status: 'free',
+    unlockStart: null,
+    unlockEnd: null,
+    daysRemaining,
+    isExpiringSoon: false,
+    canDownloadIcs: true,
+  };
+}
+
 async function fulfillPaidEcpayOrder(
   env: Env,
   merchantTradeNo: string,
@@ -117,24 +249,11 @@ async function fulfillPaidEcpayOrder(
       )
         .bind(order.user_id)
         .run();
-    } else if (order.product_type === 'calendar_2027') {
-      const oneYearLater = new Date(nowDate);
-      oneYearLater.setUTCFullYear(oneYearLater.getUTCFullYear() + 1);
-      const yearEndIso = '2028-02-04T23:59:59.000Z';
-      const unlockedUntil =
-        oneYearLater.toISOString() > yearEndIso ? oneYearLater.toISOString() : yearEndIso;
-
-      await env.DB.prepare(
-        `INSERT INTO calendar_access (line_user_id, target_year, started_at, unlocked, unlocked_until, unlock_source, updated_at)
-         VALUES (?1, 2027, ?2, 1, ?3, ?4, ?2)
-         ON CONFLICT(line_user_id, target_year) DO UPDATE SET
-           unlocked = 1,
-           unlocked_until = excluded.unlocked_until,
-           unlock_source = excluded.unlock_source,
-           updated_at = excluded.updated_at`
-      )
-        .bind(order.user_id, now, unlockedUntil, `ecpay:${merchantTradeNo}`)
-        .run();
+    } else if (
+      order.product_type === 'calendar_annual' ||
+      order.product_type === 'calendar_2027'
+    ) {
+      await extendCalendarSubscription(env, order.user_id, `ecpay:${merchantTradeNo}`, nowDate);
     } else if (order.product_type === 'life_report' && order.coupon_code) {
       await env.DB.batch([
         env.DB.prepare(`UPDATE coupons SET used_count = used_count + 1 WHERE code = ?1`).bind(
@@ -1148,12 +1267,13 @@ ${body.chessStagesSummary}
         }
 
         const body = (await request.json()) as {
-          productType?: 'life_report' | 'calendar_2027' | 'quick_chess_3pack';
+          productType?: 'life_report' | 'calendar_annual' | 'calendar_2027' | 'quick_chess_3pack';
           couponCode?: string;
         };
         const productType = body.productType;
         if (
           productType !== 'life_report' &&
+          productType !== 'calendar_annual' &&
           productType !== 'calendar_2027' &&
           productType !== 'quick_chess_3pack'
         ) {
@@ -1206,9 +1326,9 @@ ${body.chessStagesSummary}
           if (amount <= 0) {
             return jsonResponse({ ok: false, error: '0 元優惠碼請直接免費啟封，無需結帳' }, 400);
           }
-        } else if (productType === 'calendar_2027') {
+        } else if (productType === 'calendar_annual' || productType === 'calendar_2027') {
           amount = 49;
-          itemName = '天心仙姑2027行動月曆整年解鎖';
+          itemName = '天心仙姑行動月曆一年期解鎖';
         } else {
           amount = 49;
           itemName = '天心仙姑象棋單卦券3張組';
@@ -1299,75 +1419,61 @@ ${body.chessStagesSummary}
         });
       }
 
-      // === 2027 ACTION CALENDAR: STATUS & ONE-TIME UNLOCK CODE (LINE User Scoped) ===
+      // === ROLLING 1-YEAR ACTION CALENDAR: STATUS & ONE-TIME UNLOCK CODE (LINE User Scoped) ===
       if (pathname === '/api/calendar/status' && request.method === 'GET') {
-        const year = Math.max(2026, Math.min(2035, Number(url.searchParams.get('year')) || 2027));
-        const now = new Date().toISOString();
-
-        await env.DB.prepare(
-          `INSERT OR IGNORE INTO calendar_access (line_user_id, target_year, started_at, unlocked, unlocked_until, unlock_source, updated_at)
-           VALUES (?1, ?2, ?3, 0, '', '', ?3)`
-        )
-          .bind(user.id, year, now)
-          .run();
-
+        const todayYmd = getTaiwanTodayYmdWorker();
         const row = await env.DB.prepare(
-          `SELECT started_at, unlocked, unlocked_until, unlock_source
-           FROM calendar_access WHERE line_user_id = ?1 AND target_year = ?2`
+          `SELECT unlock_start, unlock_end FROM calendar_subscriptions WHERE line_user_id = ?1`
         )
-          .bind(user.id, year)
-          .first<{
-            started_at: string;
-            unlocked: number;
-            unlocked_until: string;
-            unlock_source: string;
-          }>();
+          .bind(user.id)
+          .first<{ unlock_start: string; unlock_end: string }>();
 
-        const unlockedUntil = row?.unlocked_until || null;
-        const isUnlocked =
-          row?.unlocked === 1 && (!unlockedUntil || unlockedUntil >= now);
+        const state = evaluateCalendarSubscription(
+          row?.unlock_start || '',
+          row?.unlock_end || '',
+          todayYmd
+        );
 
         return jsonResponse({
           ok: true,
-          year,
-          startedAt: row?.started_at || now,
-          unlocked: isUnlocked,
-          unlockedUntil,
-          freeMonths: 2,
+          todayYmd,
+          status: state.status,
+          unlockStart: state.unlockStart,
+          unlockEnd: state.unlockEnd,
+          daysRemaining: state.daysRemaining,
+          isExpiringSoon: state.isExpiringSoon,
+          canDownloadIcs: state.canDownloadIcs,
         });
       }
 
       if (pathname === '/api/calendar/redeem-code' && request.method === 'POST') {
-        const body = (await request.json()) as { code?: string; year?: number };
+        const body = (await request.json()) as { code?: string };
         const code = (body.code || '').trim().toUpperCase();
-        const year = Math.max(2026, Math.min(2035, Number(body.year) || 2027));
         if (!code) {
           return jsonResponse({ ok: false, error: '請輸入解鎖碼' }, 400);
         }
 
         const codeRow = await env.DB.prepare(
-          `SELECT code, target_year, used_by_user_id FROM calendar_unlock_codes WHERE code = ?1`
+          `SELECT code, used_by_user_id FROM calendar_unlock_codes WHERE code = ?1`
         )
           .bind(code)
-          .first<{ code: string; target_year: number; used_by_user_id: string }>();
+          .first<{ code: string; used_by_user_id: string }>();
 
-        if (!codeRow || codeRow.target_year !== year) {
+        if (!codeRow) {
           return jsonResponse({ ok: false, error: '解鎖碼無效，請確認大小寫與拼字' }, 404);
         }
         if (codeRow.used_by_user_id && codeRow.used_by_user_id !== user.id) {
-          return jsonResponse({ ok: false, error: '此解鎖碼已被其他帳號使用過，一組碼僅限綁定一個帳號' }, 409);
+          return jsonResponse(
+            { ok: false, error: '此解鎖碼已被其他帳號使用過，一組碼僅限綁定一個帳號' },
+            409
+          );
         }
         if (codeRow.used_by_user_id === user.id) {
-          return jsonResponse({ ok: false, error: '您已使用過此解鎖碼，帳號已完成解鎖' }, 409);
+          return jsonResponse({ ok: false, error: '您已使用過此解鎖碼，不可重複使用' }, 409);
         }
 
         const nowDate = new Date();
-        const now = nowDate.toISOString();
-        const oneYearLater = new Date(nowDate);
-        oneYearLater.setUTCFullYear(oneYearLater.getUTCFullYear() + 1);
-        const yearEndIso = `${year + 1}-02-04T23:59:59.000Z`;
-        const unlockedUntil =
-          oneYearLater.toISOString() > yearEndIso ? oneYearLater.toISOString() : yearEndIso;
+        const nowIso = nowDate.toISOString();
 
         // Atomic one-time claim + bind to user.id
         const claimRes = await env.DB.prepare(
@@ -1375,27 +1481,36 @@ ${body.chessStagesSummary}
            SET used_by_user_id = ?1, used_at = ?2
            WHERE code = ?3 AND used_by_user_id = ''`
         )
-          .bind(user.id, now, code)
+          .bind(user.id, nowIso, code)
           .run();
 
         if ((claimRes.meta?.changes ?? 0) === 0) {
           return jsonResponse({ ok: false, error: '此解鎖碼剛被使用，請聯繫天心仙姑確認' }, 409);
         }
 
-        await env.DB.prepare(
-          `INSERT INTO calendar_access (line_user_id, target_year, started_at, unlocked, unlocked_until, unlock_source, updated_at)
-           VALUES (?1, ?2, ?3, 1, ?4, ?5, ?3)
-           ON CONFLICT(line_user_id, target_year) DO UPDATE SET
-             unlocked = 1,
-             unlocked_until = excluded.unlocked_until,
-             unlock_source = excluded.unlock_source,
-             updated_at = excluded.updated_at`
-        )
-          .bind(user.id, year, now, unlockedUntil, `code:${code}`)
-          .run();
+        const period = await extendCalendarSubscription(env, user.id, `code:${code}`, nowDate);
+        const todayYmd = getTaiwanTodayYmdWorker(nowDate);
+        const state = evaluateCalendarSubscription(period.unlockStart, period.unlockEnd, todayYmd);
 
-        console.log(JSON.stringify({ event: 'calendar_code_redeemed', code, userId: user.id, year }));
-        return jsonResponse({ ok: true, unlocked: true, unlockedUntil });
+        console.log(
+          JSON.stringify({
+            event: 'calendar_code_redeemed',
+            code,
+            userId: user.id,
+            unlockStart: period.unlockStart,
+            unlockEnd: period.unlockEnd,
+          })
+        );
+        return jsonResponse({
+          ok: true,
+          todayYmd,
+          status: state.status,
+          unlockStart: period.unlockStart,
+          unlockEnd: period.unlockEnd,
+          daysRemaining: state.daysRemaining,
+          isExpiringSoon: state.isExpiringSoon,
+          canDownloadIcs: state.canDownloadIcs,
+        });
       }
 
       // === ADMIN CALENDAR UNLOCK CODES (Owner LINE ID only) ===
@@ -1404,13 +1519,12 @@ ${body.chessStagesSummary}
           return jsonResponse({ error: 'Forbidden' }, 403);
         }
         const rows = await env.DB.prepare(
-          `SELECT code, target_year, label, used_by_user_id, used_at, created_at
+          `SELECT code, label, used_by_user_id, used_at, created_at
            FROM calendar_unlock_codes
            ORDER BY CASE WHEN used_by_user_id = '' THEN 0 ELSE 1 END, created_at DESC
            LIMIT 50`
         ).all<{
           code: string;
-          target_year: number;
           label: string;
           used_by_user_id: string;
           used_at: string;
@@ -1420,7 +1534,6 @@ ${body.chessStagesSummary}
         return jsonResponse({
           items: (rows.results || []).map((r) => ({
             code: r.code,
-            targetYear: r.target_year,
             label: r.label,
             used: Boolean(r.used_by_user_id),
             usedAt: r.used_at,
@@ -1433,24 +1546,23 @@ ${body.chessStagesSummary}
         if (!isAdminUser(user.id, env)) {
           return jsonResponse({ error: 'Forbidden' }, 403);
         }
-        const body = (await request.json()) as { code?: string; label?: string; year?: number };
-        const year = Math.max(2026, Math.min(2035, Number(body.year) || 2027));
+        const body = (await request.json()) as { code?: string; label?: string };
         const randomSuffix = Math.random().toString(36).slice(2, 8).toUpperCase();
         const code =
           (body.code || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '') ||
-          `CAL${String(year).slice(2)}-${randomSuffix}`;
-        const label = (body.label || '手動收款解鎖碼').trim().slice(0, 40);
+          `CAL-${randomSuffix}`;
+        const label = (body.label || '一年期手動收款解鎖碼').trim().slice(0, 40);
         const now = new Date().toISOString();
 
         await env.DB.prepare(
           `INSERT INTO calendar_unlock_codes (code, target_year, label, used_by_user_id, used_at, created_at)
-           VALUES (?1, ?2, ?3, '', '', ?4)`
+           VALUES (?1, 0, ?2, '', '', ?3)`
         )
-          .bind(code, year, label, now)
+          .bind(code, label, now)
           .run();
 
-        console.log(JSON.stringify({ event: 'admin_calendar_code_created', code, year }));
-        return jsonResponse({ ok: true, code, targetYear: year, label }, 201);
+        console.log(JSON.stringify({ event: 'admin_calendar_code_created', code }));
+        return jsonResponse({ ok: true, code, label }, 201);
       }
 
       // === QUICK CHESS HISTORY (Scoped strictly to user.id) ===

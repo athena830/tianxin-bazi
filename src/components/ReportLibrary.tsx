@@ -318,7 +318,7 @@ export const ReportLibrary: React.FC<ReportLibraryProps> = ({
                           }}
                           className="flex items-center gap-1 px-2 py-1 rounded-lg bg-[#D4AF37]/15 border border-[#D4AF37]/40 text-[11px] font-bold text-[#F3D57C] hover:bg-[#D4AF37]/25 transition"
                         >
-                          <Calendar className="w-3 h-3" /> 2027月曆
+                          <Calendar className="w-3 h-3" /> 行動月曆
                         </button>
                       )}
                       <button

@@ -772,7 +772,7 @@ export const ReportReader: React.FC<ReportReaderProps> = ({
                 onClick={() => onOpenCalendar(report)}
                 className="w-full py-3.5 px-3 rounded-xl bg-gradient-to-r from-[#2B1424] to-[#1A1328] border border-[#D4AF37]/55 text-[#F3D57C] text-xs font-black hover:brightness-110 transition flex items-center justify-center gap-1.5 shadow-lg"
               >
-                <Calendar className="w-4 h-4 shrink-0" /> 看我的 2027 行動月曆（前 2 個月免費）
+                <Calendar className="w-4 h-4 shrink-0" /> 看我的行動月曆（免費看本月＋下個月）
               </button>
             )}
 

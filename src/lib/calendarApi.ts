@@ -1,77 +1,93 @@
+import type { CalendarSubscriptionStatus } from '../types/calendar';
+import { getTaiwanTodayYmd } from './calendarEngine';
+
 export interface CalendarServerStatus {
-  startedAt: string;
-  unlocked: boolean;
-  unlockedUntil: string | null;
+  todayYmd: string;
+  status: CalendarSubscriptionStatus; // 'active' | 'grace' | 'free'
+  unlockStart: string | null; // YYYY-MM-DD
+  unlockEnd: string | null;   // YYYY-MM-DD
+  daysRemaining: number | null;
+  isExpiringSoon: boolean;
+  canDownloadIcs: boolean;
   fromCloud: boolean;
 }
 
 export interface AdminCalendarCode {
   code: string;
-  targetYear: number;
   label: string;
   used: boolean;
   usedAt: string;
   createdAt: string;
 }
 
-const LOCAL_START_KEY = 'tianxin_calendar_started_at_v1';
-
-function getOrCreateLocalStart(): string {
+export async function fetchCalendarStatus(): Promise<CalendarServerStatus> {
+  const fallbackToday = getTaiwanTodayYmd();
   try {
-    const existing = localStorage.getItem(LOCAL_START_KEY);
-    if (existing) return existing;
-    const now = new Date().toISOString();
-    localStorage.setItem(LOCAL_START_KEY, now);
-    return now;
-  } catch {
-    return new Date().toISOString();
-  }
-}
-
-export async function fetchCalendarStatus(year: number): Promise<CalendarServerStatus> {
-  try {
-    const res = await fetch(`/api/calendar/status?year=${year}`, { credentials: 'include' });
+    const res = await fetch('/api/calendar/status', { credentials: 'include' });
     if (res.ok) {
       const data = (await res.json()) as {
         ok?: boolean;
-        startedAt?: string;
-        unlocked?: boolean;
-        unlockedUntil?: string | null;
+        todayYmd?: string;
+        status?: CalendarSubscriptionStatus;
+        unlockStart?: string | null;
+        unlockEnd?: string | null;
+        daysRemaining?: number | null;
+        isExpiringSoon?: boolean;
+        canDownloadIcs?: boolean;
       };
-      if (data.ok && data.startedAt) {
+      if (data.ok && data.status) {
         return {
-          startedAt: data.startedAt,
-          unlocked: Boolean(data.unlocked),
-          unlockedUntil: data.unlockedUntil || null,
+          todayYmd: data.todayYmd || fallbackToday,
+          status: data.status,
+          unlockStart: data.unlockStart || null,
+          unlockEnd: data.unlockEnd || null,
+          daysRemaining: typeof data.daysRemaining === 'number' ? data.daysRemaining : null,
+          isExpiringSoon: Boolean(data.isExpiringSoon),
+          canDownloadIcs: data.canDownloadIcs !== false,
           fromCloud: true,
         };
       }
     }
   } catch {
-    // Fallback to local start date when unauthenticated or local static preview
+    // Fallback to rolling free preview when unauthenticated or offline
   }
   return {
-    startedAt: getOrCreateLocalStart(),
-    unlocked: false,
-    unlockedUntil: null,
+    todayYmd: fallbackToday,
+    status: 'free',
+    unlockStart: null,
+    unlockEnd: null,
+    daysRemaining: null,
+    isExpiringSoon: false,
+    canDownloadIcs: true,
     fromCloud: false,
   };
 }
 
-export async function redeemCalendarUnlockCode(
-  code: string,
-  year: number
-): Promise<{ ok: boolean; unlockedUntil?: string | null; error?: string }> {
+export async function redeemCalendarUnlockCode(code: string): Promise<{
+  ok: boolean;
+  status?: CalendarSubscriptionStatus;
+  unlockStart?: string | null;
+  unlockEnd?: string | null;
+  daysRemaining?: number | null;
+  isExpiringSoon?: boolean;
+  canDownloadIcs?: boolean;
+  error?: string;
+}> {
   try {
     const res = await fetch('/api/calendar/redeem-code', {
       method: 'POST',
       credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ code, year }),
+      body: JSON.stringify({ code }),
     });
     const data = (await res.json()) as {
       ok?: boolean;
-      unlockedUntil?: string | null;
+      status?: CalendarSubscriptionStatus;
+      unlockStart?: string | null;
+      unlockEnd?: string | null;
+      daysRemaining?: number | null;
+      isExpiringSoon?: boolean;
+      canDownloadIcs?: boolean;
       error?: string;
       requireLogin?: boolean;
     };
@@ -81,9 +97,17 @@ export async function redeemCalendarUnlockCode(
     if (!res.ok || !data.ok) {
       return { ok: false, error: data.error || '解鎖碼無效或已使用' };
     }
-    return { ok: true, unlockedUntil: data.unlockedUntil || null };
+    return {
+      ok: true,
+      status: data.status || 'active',
+      unlockStart: data.unlockStart || null,
+      unlockEnd: data.unlockEnd || null,
+      daysRemaining: typeof data.daysRemaining === 'number' ? data.daysRemaining : null,
+      isExpiringSoon: Boolean(data.isExpiringSoon),
+      canDownloadIcs: data.canDownloadIcs !== false,
+    };
   } catch {
-    return { ok: false, error: '無法連線驗證解鎖碼，請於正式環境或啟動 Worker 後再試' };
+    return { ok: false, error: '無法連線驗證解鎖碼，請稍後再試' };
   }
 }
 
@@ -101,7 +125,6 @@ export async function fetchAdminCalendarCodes(): Promise<AdminCalendarCode[]> {
 export async function createAdminCalendarCode(payload: {
   code?: string;
   label?: string;
-  year?: number;
 }): Promise<{ ok: boolean; code?: string; error?: string }> {
   try {
     const res = await fetch('/api/admin/calendar-codes', {

@@ -2,12 +2,14 @@ import { Solar } from 'lunar-javascript';
 import type { BaziChart, Wuxing } from '../types/bazi';
 import type { CalendarMonth, CalendarResult, LuckyDay, LuckyDayType } from '../types/calendar';
 
-// ==================== CENTRALIZED PRICING & FREE-TRIAL CONSTANTS ====================
-export const FREE_MONTHS = 2;
-export const CALENDAR_TARGET_YEAR = 2027;
+// ==================== CENTRALIZED PRICING & ROLLING SUBSCRIPTION CONSTANTS ====================
+export const FREE_SOLAR_MONTHS = 2;
+export const GRACE_PERIOD_DAYS = 30;
+export const RENEWAL_REMINDER_DAYS = 30;
 export const CALENDAR_ORIGINAL_PRICE_TWD = 99;
 export const CALENDAR_PRICE_TWD = 49;
 export const CALENDAR_PRICE_LABEL = `限時優惠 NT$${CALENDAR_PRICE_TWD}／年`;
+export const CALENDAR_ICS_FILENAME = '天心仙姑行動月曆.ics';
 
 // ==================== ASTROLOGICAL LOOKUP TABLES ====================
 const GAN_WUXING: Record<string, Wuxing> = {
@@ -295,22 +297,42 @@ export function formatYmd(y: number, m: number, d: number): string {
   return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
 }
 
-export function addMonthsToYmd(startYmd: string, months: number): string {
+export function getTaiwanTodayYmd(now: Date = new Date()): string {
+  const tw = new Date(now.getTime() + 8 * 60 * 60 * 1000);
+  return formatYmd(tw.getUTCFullYear(), tw.getUTCMonth() + 1, tw.getUTCDate());
+}
+
+export function addDaysToYmd(ymd: string, days: number): string {
+  const dt = parseYmdToUtc(ymd);
+  dt.setUTCDate(dt.getUTCDate() + days);
+  return formatYmd(dt.getUTCFullYear(), dt.getUTCMonth() + 1, dt.getUTCDate());
+}
+
+/**
+ * Adds 1 calendar year inclusively: e.g. 2027-01-06 -> 2028-01-05; 2028-02-29 -> 2029-02-28.
+ */
+export function addOneYearInclusiveYmd(startYmd: string): string {
   const [y, m, d] = startYmd.split('-').map(Number);
-  const dt = new Date(Date.UTC(y, (m || 1) - 1 + months, d || 1));
-  // Inclusive end date = day before +months
+  const dt = new Date(Date.UTC((y || 2027) + 1, (m || 1) - 1, d || 1));
   dt.setUTCDate(dt.getUTCDate() - 1);
   return formatYmd(dt.getUTCFullYear(), dt.getUTCMonth() + 1, dt.getUTCDate());
 }
 
-function getSolarTermDatesForYear(targetYear: number): Array<{ name: string; dateStr: string }> {
-  // Scan from targetYear-01-01 to (targetYear+1)-02-10 so the annual subscription covers
-  // targetYear Jan (小寒) all the way through (targetYear+1) 立春前一日 (Feb 3) — 13 solar-term months.
-  const found: Array<{ name: string; dateStr: string }> = [];
-  const start = new Date(Date.UTC(targetYear, 0, 1));
-  const end = new Date(Date.UTC(targetYear + 1, 1, 10));
+interface SolarTermInterval {
+  name: string;
+  startDate: string; // YYYY-MM-DD (inclusive)
+  endDate: string;   // YYYY-MM-DD (inclusive)
+}
 
-  for (let cur = new Date(start); cur <= end; cur.setUTCDate(cur.getUTCDate() + 1)) {
+function getSolarTermIntervalsForRange(rangeStart: string, rangeEnd: string): SolarTermInterval[] {
+  const startYear = Number(rangeStart.slice(0, 4)) || 2026;
+  const endYear = Number(rangeEnd.slice(0, 4)) || startYear + 1;
+  // Scan with generous padding (1.5 months before & after) so boundary solar terms are always captured
+  const scanStart = new Date(Date.UTC(startYear - 1, 10, 1));
+  const scanEnd = new Date(Date.UTC(endYear + 1, 1, 20));
+
+  const markers: Array<{ name: string; dateStr: string }> = [];
+  for (let cur = new Date(scanStart); cur <= scanEnd; cur.setUTCDate(cur.getUTCDate() + 1)) {
     const y = cur.getUTCFullYear();
     const m = cur.getUTCMonth() + 1;
     const d = cur.getUTCDate();
@@ -319,14 +341,52 @@ function getSolarTermDatesForYear(targetYear: number): Array<{ name: string; dat
     if (!rawTerm) continue;
     const term = S2T_TERM[rawTerm] || rawTerm;
     if ((JIE_TERMS as readonly string[]).includes(term)) {
-      found.push({ name: term, dateStr: formatYmd(y, m, d) });
+      markers.push({ name: term, dateStr: formatYmd(y, m, d) });
     }
   }
 
-  // Starts with 小寒 of targetYear (Jan) through 立春 of targetYear+1 (14 markers -> 13 months, ending Feb 3 next year)
-  const firstXiaoHan = found.findIndex((f) => f.name === '小寒');
-  if (firstXiaoHan === -1) return found.slice(0, 14);
-  return found.slice(firstXiaoHan, firstXiaoHan + 14);
+  const intervals: SolarTermInterval[] = [];
+  for (let i = 0; i < markers.length - 1; i++) {
+    const startDate = markers[i].dateStr;
+    const endDate = prevDayYmd(markers[i + 1].dateStr);
+    if (endDate >= rangeStart && startDate <= rangeEnd) {
+      intervals.push({ name: markers[i].name, startDate, endDate });
+    }
+  }
+  return intervals;
+}
+
+/**
+ * Returns the rolling free preview window: current solar-term month start -> next solar-term month end.
+ */
+export function getFreePreviewRange(todayYmd: string = getTaiwanTodayYmd()): {
+  startDate: string;
+  endDate: string;
+  currentTermName: string;
+  nextTermName: string;
+} {
+  const probeEnd = addDaysToYmd(todayYmd, 75);
+  const intervals = getSolarTermIntervalsForRange(todayYmd, probeEnd);
+  const currentIdx = intervals.findIndex(
+    (iv) => iv.startDate <= todayYmd && iv.endDate >= todayYmd
+  );
+  const first = currentIdx >= 0 ? intervals[currentIdx] : intervals[0];
+  const second = currentIdx >= 0 ? intervals[currentIdx + 1] : intervals[1];
+
+  if (first && second) {
+    return {
+      startDate: first.startDate,
+      endDate: second.endDate,
+      currentTermName: first.name,
+      nextTermName: second.name,
+    };
+  }
+  return {
+    startDate: todayYmd,
+    endDate: addDaysToYmd(todayYmd, 59),
+    currentTermName: first?.name || '',
+    nextTermName: second?.name || '',
+  };
 }
 
 function parseYmdToUtc(ymd: string): Date {
@@ -340,11 +400,12 @@ function prevDayYmd(ymd: string): string {
   return formatYmd(dt.getUTCFullYear(), dt.getUTCMonth() + 1, dt.getUTCDate());
 }
 
-// ==================== PURE CALENDAR CALCULATION ENGINE ====================
-export function calculateBaziCalendar(
+// ==================== PURE CALENDAR CALCULATION ENGINE (DATE-RANGE BASED) ====================
+export function calculateBaziCalendarForRange(
   chart: BaziChart,
   ownerName: string,
-  targetYear: number = CALENDAR_TARGET_YEAR
+  rangeStart: string,
+  rangeEnd: string
 ): CalendarResult {
   const dm = chart.dayMaster;
   const dmWx = chart.dayMasterWuxing;
@@ -360,19 +421,23 @@ export function calculateBaziCalendar(
   const monthClashBranch = BRANCH_CLASH[chart.pillars.month.zhi] || '';
   const stemCombineTarget = STEM_COMBINE[dm] || '';
 
-  const markers = getSolarTermDatesForYear(targetYear);
+  const intervals = getSolarTermIntervalsForRange(rangeStart, rangeEnd);
   const months: CalendarMonth[] = [];
   const allLuckyDays: LuckyDay[] = [];
   const allAvoidDays: LuckyDay[] = [];
 
-  for (let i = 0; i < Math.min(13, markers.length - 1); i++) {
-    const startDate = markers[i].dateStr;
-    const endDate = prevDayYmd(markers[i + 1].dateStr);
-    const solarTermName = markers[i].name;
+  for (let i = 0; i < intervals.length; i++) {
+    const iv = intervals[i];
+    const fullStartDate = iv.startDate;
+    const fullEndDate = iv.endDate;
+    const startDate = fullStartDate < rangeStart ? rangeStart : fullStartDate;
+    const endDate = fullEndDate > rangeEnd ? rangeEnd : fullEndDate;
+    const isPartial = startDate !== fullStartDate || endDate !== fullEndDate;
+    const solarTermName = iv.name;
 
-    // Sample midpoint of the solar-term month to get exact lunar-javascript month pillar
-    const startUtc = parseYmdToUtc(startDate);
-    const midUtc = new Date(startUtc);
+    // Sample midpoint of the TRUE solar-term month to get exact lunar-javascript month pillar
+    const fullStartUtc = parseYmdToUtc(fullStartDate);
+    const midUtc = new Date(fullStartUtc);
     midUtc.setUTCDate(midUtc.getUTCDate() + 10);
     const midEc = Solar.fromYmdHms(
       midUtc.getUTCFullYear(),
@@ -403,12 +468,13 @@ export function calculateBaziCalendar(
         ? `${tpl.keyword.replace('月', '')}・桃花月`
         : tpl.keyword;
 
-    // Scan every single day in [startDate, endDate]
+    // Scan ONLY days within the clipped [startDate, endDate] range
     const rawLucky: LuckyDay[] = [];
     const rawAvoid: LuckyDay[] = [];
-    const endUtc = parseYmdToUtc(endDate);
+    const scanStartUtc = parseYmdToUtc(startDate);
+    const scanEndUtc = parseYmdToUtc(endDate);
 
-    for (let cur = new Date(startUtc); cur <= endUtc; cur.setUTCDate(cur.getUTCDate() + 1)) {
+    for (let cur = new Date(scanStartUtc); cur <= scanEndUtc; cur.setUTCDate(cur.getUTCDate() + 1)) {
       const y = cur.getUTCFullYear();
       const m = cur.getUTCMonth() + 1;
       const d = cur.getUTCDate();
@@ -581,9 +647,13 @@ export function calculateBaziCalendar(
 
     months.push({
       index: i + 1,
+      year: Number(startDate.slice(0, 4)),
       solarTermName,
       startDate,
       endDate,
+      fullStartDate,
+      fullEndDate,
+      isPartial,
       ganZhi: mGanZhi,
       gan: mGan,
       zhi: mZhi,
@@ -603,7 +673,8 @@ export function calculateBaziCalendar(
   }
 
   return {
-    year: targetYear,
+    rangeStart,
+    rangeEnd,
     ownerName,
     dayMaster: dm,
     dayMasterWuxing: dmWx,
@@ -616,29 +687,10 @@ export function calculateBaziCalendar(
   };
 }
 
-/**
- * Computes which months & days fall within the user's 2-month free window.
- * - Before targetYear begins (e.g. Dec 2026): free range is Jan–Feb of targetYear (2027-01-01 ~ 2027-02-28).
- * - Once in targetYear (2027+): free range starts from the user's first open date for FREE_MONTHS (2 months).
- */
-export function computeFreeWindow(
-  startedAtIso: string,
-  targetYear: number = CALENDAR_TARGET_YEAR
-): { freeRangeStart: string; freeRangeEnd: string } {
-  const startedDate = startedAtIso.slice(0, 10);
-  const yearStart = `${targetYear}-01-01`;
-  const anchor = startedDate < yearStart ? yearStart : startedDate;
-  return {
-    freeRangeStart: anchor,
-    freeRangeEnd: addMonthsToYmd(anchor, FREE_MONTHS),
-  };
-}
-
-export function isMonthInFreeWindow(
+export function isMonthInRange(
   month: CalendarMonth,
-  freeRangeStart: string,
-  freeRangeEnd: string
+  rangeStart: string,
+  rangeEnd: string
 ): boolean {
-  // Month overlaps the [freeRangeStart, freeRangeEnd] window
-  return month.endDate >= freeRangeStart && month.startDate <= freeRangeEnd;
+  return month.endDate >= rangeStart && month.startDate <= rangeEnd;
 }

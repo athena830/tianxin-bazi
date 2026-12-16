@@ -86,8 +86,7 @@ export const AdminReviewModal: React.FC<AdminReviewModalProps> = ({
     e.preventDefault();
     setCreatingCalCode(true);
     const res = await createAdminCalendarCode({
-      label: newCalLabel.trim() || 'IG 手動收款解鎖碼',
-      year: 2027,
+      label: newCalLabel.trim() || '一年期手動收款解鎖碼',
     });
     setCreatingCalCode(false);
     if (!res.ok || !res.code) {
@@ -97,9 +96,9 @@ export const AdminReviewModal: React.FC<AdminReviewModalProps> = ({
     setNewCalLabel('');
     try {
       await navigator.clipboard.writeText(res.code);
-      showMsg(`✓ 已產生並複製 2027 月曆解鎖碼：${res.code}`);
+      showMsg(`✓ 已產生並複製行動月曆解鎖碼：${res.code}`);
     } catch {
-      showMsg(`✓ 已產生 2027 月曆解鎖碼：${res.code}`);
+      showMsg(`✓ 已產生行動月曆解鎖碼：${res.code}`);
     }
     await loadAll();
   };
@@ -517,10 +516,10 @@ export const AdminReviewModal: React.FC<AdminReviewModalProps> = ({
                 className="rounded-2xl p-3.5 bg-[#16221C] border border-emerald-500/35 space-y-2.5"
               >
                 <p className="text-xs font-bold text-emerald-300 flex items-center gap-1">
-                  <Calendar className="w-3.5 h-3.5" /> 產生 2027 行動月曆一次性解鎖碼
+                  <Calendar className="w-3.5 h-3.5" /> 產生行動月曆一年期一次性解鎖碼
                 </p>
                 <p className="text-[11px] text-zinc-300">
-                  每組碼僅能綁定一個 LINE 帳號，用過即失效（適合手動收款後私訊給客人）。
+                  每組碼僅能綁定一個 LINE 帳號，用過即失效（輸入即開通或續費一年，適合手動收款後私訊給客人）。
                 </p>
                 <input
                   type="text"
@@ -540,7 +539,7 @@ export const AdminReviewModal: React.FC<AdminReviewModalProps> = ({
 
               <div className="space-y-2">
                 {calendarCodes.length === 0 ? (
-                  <p className="text-center text-xs text-zinc-300 py-6">尚未產生過 2027 月曆解鎖碼</p>
+                  <p className="text-center text-xs text-zinc-300 py-6">尚未產生過行動月曆解鎖碼</p>
                 ) : (
                   calendarCodes.map((cc) => (
                     <div

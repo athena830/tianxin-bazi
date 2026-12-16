@@ -2,6 +2,8 @@ import type { Wuxing } from './bazi';
 
 export type LuckyDayType = 'wealth' | 'noble' | 'peach' | 'career' | 'avoid';
 
+export type CalendarSubscriptionStatus = 'active' | 'grace' | 'free';
+
 export interface LuckyDay {
   dateStr: string; // YYYY-MM-DD
   year: number;
@@ -22,10 +24,14 @@ export interface LuckyDay {
 }
 
 export interface CalendarMonth {
-  index: number; // 1..12 (立春 = 1)
-  solarTermName: string; // 立春, 驚蟄, ...
-  startDate: string; // YYYY-MM-DD
-  endDate: string; // YYYY-MM-DD
+  index: number; // 1..N sequential within the queried range
+  year: number; // Calendar year of startDate
+  solarTermName: string; // 小寒, 立春, 驚蟄, ...
+  startDate: string; // YYYY-MM-DD (clipped to requested rangeStart)
+  endDate: string; // YYYY-MM-DD (clipped to requested rangeEnd)
+  fullStartDate: string; // YYYY-MM-DD (true solar-term month start)
+  fullEndDate: string; // YYYY-MM-DD (true solar-term month end)
+  isPartial: boolean;
   ganZhi: string;
   gan: string;
   zhi: string;
@@ -41,7 +47,8 @@ export interface CalendarMonth {
 }
 
 export interface CalendarResult {
-  year: number;
+  rangeStart: string; // YYYY-MM-DD
+  rangeEnd: string; // YYYY-MM-DD
   ownerName: string;
   dayMaster: string;
   dayMasterWuxing: Wuxing;
@@ -51,13 +58,4 @@ export interface CalendarResult {
   months: CalendarMonth[];
   allLuckyDays: LuckyDay[];
   allAvoidDays: LuckyDay[];
-}
-
-export interface CalendarAccessState {
-  startedAt: string; // ISO string
-  freeRangeStart: string; // YYYY-MM-DD
-  freeRangeEnd: string; // YYYY-MM-DD
-  unlocked: boolean;
-  unlockedUntil: string | null;
-  isExpiringSoon: boolean;
 }
