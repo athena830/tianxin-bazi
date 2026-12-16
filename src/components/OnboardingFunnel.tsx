@@ -92,7 +92,7 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
 
   // Birth & preference states
   const [name, setName] = useState(savedDraft?.name ?? '');
-  const [gender, setGender] = useState<Gender>(savedDraft?.gender ?? 'female');
+  const [gender, setGender] = useState<Gender | null>(savedDraft?.gender ?? null);
   const [calendarType, setCalendarType] = useState<CalendarType>(
     savedDraft?.calendarType ?? 'solar'
   );
@@ -250,7 +250,7 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
       createdAt: new Date().toISOString(),
       targetRelation: '本人／已獲本人同意',
       name: ownerName,
-      gender,
+      gender: gender ?? 'female',
       calendarType,
       year,
       month,
@@ -329,7 +329,7 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
       createdAt: new Date().toISOString(),
       targetRelation: '本人／已獲本人同意',
       name: name.trim() || '善信',
-      gender,
+      gender: gender ?? 'female',
       calendarType,
       year,
       month,
@@ -465,7 +465,7 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
 
   const canGoNext =
     step === 1
-      ? name.trim().length > 0
+      ? name.trim().length > 0 && gender !== null
       : step === 6
       ? chartChoice === 'reuse'
         ? Boolean(selectedSealedChart)
@@ -575,7 +575,9 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
             </div>
 
             <div className="space-y-2">
-              <p className="text-xs text-zinc-400">選擇性別（決定八字大運順逆排法）</p>
+              <p className="text-xs text-zinc-400">
+                選擇性別（<span className="text-[#FF9BB0] font-bold">必選</span>，決定八字大運順逆排法）
+              </p>
               <div className="grid grid-cols-2 gap-3">
                 {[
                   { id: 'female' as Gender, label: '女性（坤造）' },
@@ -588,13 +590,18 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
                     className={`py-3.5 rounded-xl border text-sm font-bold transition ${
                       gender === g.id
                         ? 'bg-[#C81E3A]/25 border-[#C81E3A] text-white'
-                        : 'bg-white/[0.03] border-white/10 text-zinc-300'
+                        : 'bg-white/[0.03] border-white/10 text-zinc-300 hover:border-white/25'
                     }`}
                   >
                     {g.label}
                   </button>
                 ))}
               </div>
+              {name.trim().length > 0 && gender === null && (
+                <p className="text-[11px] text-[#F3D57C]">
+                  請點選「女性」或「男性」以繼續下一步
+                </p>
+              )}
             </div>
           </div>
         )}
