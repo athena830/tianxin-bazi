@@ -31,6 +31,10 @@ import { downloadIcsFile, generateBaziCalendarIcs } from '../lib/ics';
 
 interface BaziCalendarProps {
   report: GeneratedReport;
+  isSample?: boolean;
+  savedReports?: GeneratedReport[];
+  onSelectReport?: (report: GeneratedReport) => void;
+  onStartOwnReport?: () => void;
   lineUser: LineUser | null;
   onLineLogin: () => void;
   onBack: () => void;
@@ -72,6 +76,10 @@ function formatSlashDate(ymd: string): string {
 
 export const BaziCalendar: React.FC<BaziCalendarProps> = ({
   report,
+  isSample = false,
+  savedReports = [],
+  onSelectReport,
+  onStartOwnReport,
   lineUser,
   onLineLogin,
   onBack,
@@ -159,6 +167,10 @@ export const BaziCalendar: React.FC<BaziCalendarProps> = ({
   };
 
   const handleDownloadIcs = () => {
+    if (isSample) {
+      showToast('此為林沐晴範例月曆，請先切換或排你自己的命盤再下載 .ics');
+      return;
+    }
     const ics = generateBaziCalendarIcs(calendar, accessibleMonths, {
       freeRangeStart,
       freeRangeEnd,
@@ -229,13 +241,19 @@ export const BaziCalendar: React.FC<BaziCalendarProps> = ({
           <p className="text-[10px] text-[#E8C96D]">依節氣換月・貴人／進財／桃花日</p>
         </div>
 
-        <button
-          type="button"
-          onClick={handleDownloadIcs}
-          className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#D4AF37]/20 border border-[#D4AF37]/50 text-[#F3D57C] text-[11px] font-bold hover:bg-[#D4AF37]/30 transition shrink-0"
-        >
-          <Download className="w-3.5 h-3.5" /> .ics
-        </button>
+        {isSample ? (
+          <span className="px-2.5 py-1 rounded-lg bg-amber-500/20 border border-amber-400/45 text-amber-200 text-[10px] font-bold shrink-0">
+            範例預覽
+          </span>
+        ) : (
+          <button
+            type="button"
+            onClick={handleDownloadIcs}
+            className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#D4AF37]/20 border border-[#D4AF37]/50 text-[#F3D57C] text-[11px] font-bold hover:bg-[#D4AF37]/30 transition shrink-0"
+          >
+            <Download className="w-3.5 h-3.5" /> .ics
+          </button>
+        )}
       </header>
 
       {toast && (
@@ -245,6 +263,40 @@ export const BaziCalendar: React.FC<BaziCalendarProps> = ({
       )}
 
       <div className="px-4 pt-5 space-y-4">
+        {/* Sample Preview Banner */}
+        {isSample && (
+          <div className="rounded-2xl px-3.5 py-2.5 bg-amber-500/15 border border-amber-400/45 text-xs text-amber-100 leading-relaxed">
+            <span className="font-black text-[#FFE184]">✦ 範例預覽：</span>
+            目前顯示的是「{ownerName}」的範例月曆，僅供預覽版面與好日子解析；下載專屬 <code className="text-[#FFE184]">.ics</code> 需先選擇或排你自己的命盤。
+          </div>
+        )}
+
+        {/* Quick Chart Switcher when user has multiple real reports */}
+        {!isSample && savedReports.length > 1 && onSelectReport && (
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+            <span className="text-[11px] text-zinc-400 shrink-0">切換命盤：</span>
+            {savedReports.map((r) => {
+              const clean = r.input.name.replace(/（.*?）|\(.*?\)/g, '').trim() || '善信';
+              const active = r.id === report.id;
+              return (
+                <button
+                  key={r.id}
+                  type="button"
+                  onClick={() => onSelectReport(r)}
+                  className={`px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap border transition shrink-0 ${
+                    active
+                      ? 'bg-[#D4AF37]/25 border-[#D4AF37] text-[#FFE184]'
+                      : 'bg-white/[0.05] border-white/12 text-zinc-300 hover:border-white/30'
+                  }`}
+                >
+                  {clean}（{r.chart.dayMaster}
+                  {r.chart.dayMasterWuxing}）
+                </button>
+              );
+            })}
+          </div>
+        )}
+
         {/* Bazi Consistency Summary Card (Exact read from report.chart) */}
         <section className="rounded-2xl p-4 bg-gradient-to-b from-[#1A1322] to-[#121018] border border-[#D4AF37]/35 space-y-3">
           <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -317,20 +369,93 @@ export const BaziCalendar: React.FC<BaziCalendarProps> = ({
             </div>
           )}
 
-          <button
-            type="button"
-            onClick={handleDownloadIcs}
-            className="w-full py-3 rounded-xl bg-gradient-to-r from-[#D4AF37] to-[#B68E25] text-[#170C10] font-black text-xs hover:brightness-110 transition shadow-lg flex items-center justify-center gap-1.5"
-          >
-            <Download className="w-4 h-4" />
-            {unlocked
-              ? `一鍵下載 ${CALENDAR_TARGET_YEAR} 整年行事曆 (.ics)`
-              : `一鍵下載免費 ${FREE_MONTHS} 個月行事曆 (.ics)`}
-          </button>
+          {isSample ? (
+            <div className="rounded-2xl bg-black/40 border border-[#D4AF37]/40 p-3.5 space-y-2.5">
+              {savedReports.length > 0 && onSelectReport ? (
+                <>
+                  <p className="text-xs font-black text-[#F3D57C]">
+                    👇 請先選擇你的個人命盤，才能下載專屬 .ics 行事曆
+                  </p>
+                  <p className="text-[11px] text-zinc-300 leading-relaxed">
+                    範例月曆不可下載。點選下方收藏庫中的命盤，立即切換成該命盤的 2027 行動月曆並免費下載前 {FREE_MONTHS} 個月：
+                  </p>
+                  <div className="space-y-1.5">
+                    {savedReports.map((r) => {
+                      const clean = r.input.name.replace(/（.*?）|\(.*?\)/g, '').trim() || '善信';
+                      return (
+                        <button
+                          key={r.id}
+                          type="button"
+                          onClick={() => {
+                            onSelectReport(r);
+                            showToast(`✓ 已切換為「${clean}」的 2027 行動月曆`);
+                          }}
+                          className="w-full px-3 py-2.5 rounded-xl bg-gradient-to-r from-[#D4AF37]/20 to-[#B68E25]/15 border border-[#D4AF37]/50 hover:border-[#F3D57C] text-left flex items-center justify-between gap-2 transition"
+                        >
+                          <div className="min-w-0">
+                            <p className="text-xs font-black text-white truncate">
+                              📅 套用「{clean}」的 2027 行動月曆
+                            </p>
+                            <p className="text-[10px] text-zinc-300 mt-0.5">
+                              {r.chart.dayMaster}
+                              {r.chart.dayMasterWuxing}日主 · {r.input.year}/{r.input.month}/{r.input.day}
+                            </p>
+                          </div>
+                          <span className="text-[11px] font-black text-[#F3D57C] shrink-0">
+                            切換並下載 ›
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </>
+              ) : (
+                <>
+                  <p className="text-xs font-black text-[#F3D57C]">
+                    🔒 範例月曆不提供下載・請先排你的專屬命盤
+                  </p>
+                  <p className="text-[11px] text-zinc-300 leading-relaxed">
+                    每個人的貴人日、進財日與桃花日皆依出生八字精算，排完你自己的命書即可免費下載前 {FREE_MONTHS} 個月專屬 <code className="text-[#F3D57C]">.ics</code> 行事曆。
+                  </p>
+                  {onStartOwnReport && (
+                    <button
+                      type="button"
+                      onClick={onStartOwnReport}
+                      className="w-full py-3 rounded-xl bg-gradient-to-r from-[#C81E3A] to-[#9E142C] text-white font-black text-xs hover:brightness-110 transition shadow-lg"
+                    >
+                      立即排我的命書・領免費 {FREE_MONTHS} 個月行動月曆 ›
+                    </button>
+                  )}
+                  {!lineUser && (
+                    <button
+                      type="button"
+                      onClick={onLineLogin}
+                      className="w-full py-2.5 rounded-xl bg-[#06C755]/20 border border-[#06C755]/50 text-[#7CF0A6] font-bold text-xs hover:bg-[#06C755]/30 transition"
+                    >
+                      已有命盤？用 LINE 登入載入個人收藏庫
+                    </button>
+                  )}
+                </>
+              )}
+            </div>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={handleDownloadIcs}
+                className="w-full py-3 rounded-xl bg-gradient-to-r from-[#D4AF37] to-[#B68E25] text-[#170C10] font-black text-xs hover:brightness-110 transition shadow-lg flex items-center justify-center gap-1.5"
+              >
+                <Download className="w-4 h-4" />
+                {unlocked
+                  ? `一鍵下載 ${CALENDAR_TARGET_YEAR} 整年行事曆 (.ics)`
+                  : `一鍵下載免費 ${FREE_MONTHS} 個月行事曆 (.ics)`}
+              </button>
 
-          <p className="text-[10px] text-zinc-300 leading-relaxed text-center">
-            支援 Google 日曆與 Apple 行事曆（全天事件，不含「大事緩一天」避開日，多標籤自動合併為單一事件）
-          </p>
+              <p className="text-[10px] text-zinc-300 leading-relaxed text-center">
+                支援 Google 日曆與 Apple 行事曆（全天事件，不含「大事緩一天」避開日，多標籤自動合併為單一事件）
+              </p>
+            </>
+          )}
         </section>
 
         {/* Category Filter Pills */}

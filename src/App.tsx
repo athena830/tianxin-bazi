@@ -290,6 +290,10 @@ export default function App() {
     return (
       <BaziCalendar
         report={calendarReport}
+        isSample={calendarReport.id === demoReport.id}
+        savedReports={reports}
+        onSelectReport={(r) => setCalendarReport(r)}
+        onStartOwnReport={() => setView('onboarding')}
         lineUser={lineUser}
         onLineLogin={startLineLogin}
         onBack={() => setView(calendarReturnView)}
