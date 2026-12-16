@@ -201,7 +201,7 @@ export const AdminReviewModal: React.FC<AdminReviewModalProps> = ({
             <Shield className="w-4 h-4 text-[#F3D57C]" />
             <div>
               <h3 className="font-serif-tc text-base font-black text-white">仙姑專屬管理後台</h3>
-              <p className="text-[11px] text-[#E8C96D]">評價審核・單卦測試券・命書優惠碼</p>
+              <p className="text-[11px] text-[#E8C96D]">評價審核・單卦測試券・終身命盤優惠碼</p>
             </div>
           </div>
           <div className="flex items-center gap-1.5">

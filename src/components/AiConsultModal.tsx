@@ -26,7 +26,7 @@ export const AiConsultModal: React.FC<AiConsultModalProps> = ({ open, report, on
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
       role: 'xiangu',
-      text: `${report.input.name}，命書看完了還有哪裡不甘心？這張「免費提問券」仙姑給你開特例——把你最卡關的那件事直接丟過來問吧。`,
+      text: `${report.input.name}，終身命盤看完了還有哪裡不甘心？這張「免費提問券」仙姑給你開特例——把你最卡關的那件事直接丟過來問吧。`,
     },
   ]);
   const [inputText, setInputText] = useState('');

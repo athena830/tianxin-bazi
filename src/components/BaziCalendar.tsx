@@ -299,7 +299,7 @@ export const BaziCalendar: React.FC<BaziCalendarProps> = ({
               請先切換為你自己的命盤再解鎖
             </h2>
             <p className="text-xs text-zinc-200 leading-relaxed">
-              行動月曆解鎖採<strong className="text-white">「單一命盤獨立解鎖制」</strong>（一次付費僅解鎖指定那一份命盤一年，NT$49／年）。目前為「{ownerName}」範例命盤，請先選擇你的命盤或排一份自己的命書後再解鎖。
+              行動月曆解鎖採<strong className="text-white">「單一命盤獨立解鎖制」</strong>（一次付費僅解鎖指定那一份命盤一年，NT$49／年，每年續費一次・不自動扣款）。目前為「{ownerName}」範例命盤，請先選擇你的命盤或排一份自己的終身命盤後再解鎖。
             </p>
           </div>
           {savedReports.length > 0 && onSelectReport ? (
@@ -328,7 +328,7 @@ export const BaziCalendar: React.FC<BaziCalendarProps> = ({
                 onClick={onStartOwnReport}
                 className="w-full py-3.5 rounded-xl bg-gradient-to-r from-[#C81E3A] to-[#9E142C] text-white font-black text-xs hover:brightness-110 transition shadow-lg"
               >
-                立即排我的八字命書・開啟專屬行動月曆 ›
+                立即排我的終身命盤・免費看本月＋下個月好日子 ›
               </button>
             )
           )}
@@ -712,8 +712,8 @@ export const BaziCalendar: React.FC<BaziCalendarProps> = ({
                     🔒 範例月曆不提供下載・請先排你的專屬命盤
                   </p>
                   <p className="text-[11px] text-zinc-300 leading-relaxed">
-                    每個人的貴人日、進財日與桃花日皆依出生八字精算，排完你自己的命書即可免費下載本月與下個月專屬{' '}
-                    <code className="text-[#F3D57C]">.ics</code> 行事曆。
+                    每個人的貴人日、進財日與桃花日皆依出生八字精算，排完你自己的終身命盤即可免費下載本月與下個月專屬{' '}
+                    <code className="text-[#F3D57C]">.ics</code> 行事曆（解鎖一整年 NT$49／年，每年續費一次・不自動扣款）。
                   </p>
                   {onStartOwnReport && (
                     <button
@@ -721,7 +721,7 @@ export const BaziCalendar: React.FC<BaziCalendarProps> = ({
                       onClick={onStartOwnReport}
                       className="w-full py-3 rounded-xl bg-gradient-to-r from-[#C81E3A] to-[#9E142C] text-white font-black text-xs hover:brightness-110 transition shadow-lg"
                     >
-                      立即排我的命書・免費看本月＋下個月好日子 ›
+                      立即排我的終身命盤・免費看本月＋下個月好日子 ›
                     </button>
                   )}
                   {!lineUser && (

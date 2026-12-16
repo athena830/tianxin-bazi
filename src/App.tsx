@@ -559,7 +559,7 @@ export default function App() {
           <div className="relative z-10 space-y-1.5">
             <div className="flex items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#D4AF37]/20 border border-[#D4AF37]/50 text-[#FFE184] text-[10px] font-black tracking-wider">
-                <Calendar className="w-3 h-3" /> 排完命書必用・專屬新功能
+                <Calendar className="w-3 h-3" /> 排完終身命盤必用・專屬新功能
               </span>
               <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#C81E3A] text-white font-black">
                 本月＋下個月免費
@@ -572,7 +572,7 @@ export default function App() {
             </h2>
 
             <p className="text-xs text-zinc-200 leading-relaxed">
-              排完命書免重填生辰，免費看本月和下個月的好日子，<strong className="text-white">NT$49 解鎖一整年</strong>（每年續費一次・不自動扣款），一鍵下載 <code className="text-[#F3D57C]">.ics</code> 匯入 Google／Apple 行事曆。
+              排完終身命盤免重填生辰，免費看本月和下個月的好日子，<strong className="text-white">NT$49 解鎖一整年</strong>（每年續費一次・不自動扣款），一鍵下載 <code className="text-[#F3D57C]">.ics</code> 匯入 Google／Apple 行事曆。
             </p>
           </div>
 
@@ -632,7 +632,8 @@ export default function App() {
         </h2>
 
         <p className="text-[11px] text-zinc-300">
-          排完完整終身命盤後留下真實心得，審核上架即贈 <span className="text-[#F3D57C] font-bold">3 張象棋單卦券</span> 🎟️
+          排完完整終身命盤後留下真實心得，審核上架即贈{' '}
+          <span className="text-[#F3D57C] font-bold">3 張象棋單卦券</span> 🎟️
         </p>
 
         {(() => {

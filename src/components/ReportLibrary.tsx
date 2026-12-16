@@ -287,7 +287,7 @@ export const ReportLibrary: React.FC<ReportLibraryProps> = ({
                   >
                     <img
                       src="/images/cover-xiangu.jpg"
-                      alt="天心仙姑命書"
+                      alt="天心仙姑終身命盤"
                       className="w-16 h-16 rounded-xl object-cover object-top border border-[#D4AF37]/30 shrink-0 bg-[#2B1018]"
                     />
                     <div className="flex-1 min-w-0 space-y-1">

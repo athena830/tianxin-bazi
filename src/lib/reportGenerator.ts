@@ -427,7 +427,7 @@ export function generateTianxinReport(
           tone: 'crimson',
           text: `${
             isDemo
-              ? '以下示範完整命書中「關卡與化解」的呈現方式，把最該留意預防的兩道關卡直接講明：'
+              ? '以下示範完整終身命盤中「關卡與化解」的呈現方式，把最該留意預防的兩道關卡直接講明：'
               : '依你選擇願意面對完整真相，仙姑把最該防的兩道關卡直接講明：'
           }\n\n1. 感情與婚姻防線：${
             s2.analysis.formations.some((f) => f.name.includes('分離') || f.name.includes('破壞') || f.name.includes('偏桃花'))
@@ -453,7 +453,7 @@ export function generateTianxinReport(
       title: '雙盤掀底：你演得越體面，心裡就越孤獨',
       hook: `「${name}，坐好。別拿你在外人面前那套懂事體面敷衍我——八字照出你的骨，32 顆象棋照出你的局，今天我一句不留情，全攤開給你看。」`,
       previewBullets: [
-        { tag: '雙盤總覽 ☯️', text: `${dm}${dmWx}日主（${chart.strength}）× 32 顆象棋終生命盤全開` },
+        { tag: '雙盤總覽 ☯️', text: `${dm}${dmWx}日主（${chart.strength}）× 32 顆象棋終身命盤全開` },
         { tag: '真實處境 🎭', text: `總格中央「${w0.centerSummary}」× 學習格「${w1.centerSummary}」揭露你反覆內耗的根源` },
         { tag: '注意與破解 🗡️', text: '點破你最容易吃暗虧的性格盲點，與天心親授破解之法' },
       ],
@@ -483,7 +483,7 @@ export function generateTianxinReport(
                     label: isDemo ? '✦ 範例提問切入點' : '✦ 仙姑收下你的心事',
                     tone: 'crimson' as const,
                     text: isDemo
-                      ? `本範例以「${input.worryNote.trim()}」為切入點——對照總格棋面，卡住的往往不是不夠努力，而是用「消耗自己」的方式打牌。完整命書會依你的真實提問逐章拆局。`
+                      ? `本範例以「${input.worryNote.trim()}」為切入點——對照總格棋面，卡住的往往不是不夠努力，而是用「消耗自己」的方式打牌。完整終身命盤會依你的真實提問逐章拆局。`
                       : `你進壇前寫下的那句話（「${input.worryNote.trim()}」），跟你的總格棋面幾乎完全吻合——你現在卡住的點，不是你不夠努力，而是你一直在用「消耗自己」的方式打這副牌。往下看，仙姑一步步幫你拆局。`,
                   },
                 ]
@@ -812,7 +812,7 @@ export function generateTianxinReport(
               type: 'callout',
               label: '🗡️ 天心仙姑行動破解清單（對準冰山根源 × 用神調頻）',
               tone: 'gold',
-              text: `${formatBulletList(w4.remedies)}\n\n${name}，32 顆終生命盤總收穫 ${chessLifeChart.totalGains} 分、總付出 ${chessLifeChart.totalLosses} 分——把冰山下的執念放下、順著${favLabel}踏實執行，天心仙姑陪你走出屬於自己的好局。`,
+              text: `${formatBulletList(w4.remedies)}\n\n${name}，32 顆終身命盤總收穫 ${chessLifeChart.totalGains} 分、總付出 ${chessLifeChart.totalLosses} 分——把冰山下的執念放下、順著${favLabel}踏實執行，天心仙姑陪你走出屬於自己的好局。`,
             },
           ],
         },

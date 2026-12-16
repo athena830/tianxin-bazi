@@ -102,11 +102,11 @@ export const ReportReader: React.FC<ReportReaderProps> = ({
           section: sAction,
         });
       }
-      list.push({ kind: 'summary', label: '範例總結與排我的命書', chapterNum: 5 });
+      list.push({ kind: 'summary', label: '範例總結與排我的終身命盤', chapterNum: 5 });
       return list;
     }
 
-    const list: ReaderPage[] = [{ kind: 'cover', label: '命書封面', chapterNum: 0 }];
+    const list: ReaderPage[] = [{ kind: 'cover', label: '終身命盤封面', chapterNum: 0 }];
     for (const ch of report.chapters) {
       list.push({
         kind: 'chapter_intro',
@@ -169,7 +169,7 @@ export const ReportReader: React.FC<ReportReaderProps> = ({
 
   const handleDownloadSummary = () => {
     const lines = [
-      `【天心仙姑・真言八字命書摘要】`,
+      `【天心仙姑・終身命盤摘要】`,
       `善信：${displayTitle.name}（${report.input.gender === 'female' ? '女' : '男'}）`,
       `生辰：${report.chart.solarDateStr} / ${report.chart.lunarDateStr}`,
       `四柱：${report.chart.pillars.year.gan}${report.chart.pillars.year.zhi}年 ${report.chart.pillars.month.gan}${report.chart.pillars.month.zhi}月 ${report.chart.pillars.day.gan}${report.chart.pillars.day.zhi}日 ${report.chart.pillars.hour.gan}${report.chart.pillars.hour.zhi}時`,
@@ -185,7 +185,7 @@ export const ReportReader: React.FC<ReportReaderProps> = ({
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `天心仙姑命書摘要_${displayTitle.name}.txt`;
+    a.download = `天心仙姑終身命盤摘要_${displayTitle.name}.txt`;
     a.click();
     URL.revokeObjectURL(url);
     showToast('已下載各章摘要檔案！');
@@ -195,7 +195,7 @@ export const ReportReader: React.FC<ReportReaderProps> = ({
     const shareText = `我在「天心仙姑 八字 × 32 顆象棋」測出【${report.chart.dayMaster}${report.chart.dayMasterWuxing}日主・${report.chart.dominantTenGod}主格】，喜用神是「${report.chart.favorableElements.join('、')}」！\nhttps://bazi.yuhuang.site`;
     try {
       await navigator.clipboard.writeText(shareText);
-      showToast('已複製命書精華文案與連結！');
+      showToast('已複製終身命盤精華文案與連結！');
     } catch {
       showToast('分享文案已準備好');
     }
@@ -223,7 +223,7 @@ export const ReportReader: React.FC<ReportReaderProps> = ({
               Tianxin Xiangu Sacred Bazi
             </p>
             <h1 className="font-serif-tc text-2xl font-black text-white">
-              {displayTitle.name} 的真言命書已啟封
+              {displayTitle.name} 的終身命盤已啟封
             </h1>
             <p className="text-xs text-zinc-300 leading-relaxed">
               {report.chart.dayMaster}
@@ -236,7 +236,7 @@ export const ReportReader: React.FC<ReportReaderProps> = ({
             onClick={() => setShowSplash(false)}
             className="px-8 py-3.5 rounded-full bg-gradient-to-r from-[#C81E3A] to-[#9E142C] text-white font-bold text-sm crimson-glow hover:brightness-110 transition"
           >
-            點擊掀開命書
+            點擊掀開終身命盤
           </button>
         </div>
       </div>
@@ -301,7 +301,7 @@ export const ReportReader: React.FC<ReportReaderProps> = ({
         {previewMode && (
           <div className="px-4 py-1.5 bg-gradient-to-r from-[#3A101C] via-[#261224] to-[#3A101C] border-t border-[#D4AF37]/30 flex items-center justify-between gap-2">
             <p className="text-[11px] text-[#F7DF94] font-medium leading-snug">
-              ✦ 這是範例，你的命書會依你的出生資料排
+              ✦ 這是範例，你的終身命盤會依你的出生資料排
             </p>
             {onStartOwnReport && (
               <button
@@ -309,7 +309,7 @@ export const ReportReader: React.FC<ReportReaderProps> = ({
                 onClick={onStartOwnReport}
                 className="shrink-0 px-2.5 py-0.5 rounded-full bg-[#C81E3A] text-white text-[10px] font-bold hover:brightness-110 transition"
               >
-                排我的命書
+                排我的終身命盤
               </button>
             )}
           </div>
@@ -335,7 +335,7 @@ export const ReportReader: React.FC<ReportReaderProps> = ({
           <div className="relative min-h-[72vh] flex flex-col justify-end overflow-hidden bg-gradient-to-b from-[#2B1018] to-[#0D0C10]">
             <SafeImage
               src="/images/cover-xiangu.jpg"
-              alt="天心仙姑命書封面"
+              alt="天心仙姑終身命盤封面"
               fallbackTitle={displayTitle.name}
               fallbackSubtitle={displayTitle.subtitle}
               className="absolute inset-0 w-full h-full"
@@ -345,7 +345,7 @@ export const ReportReader: React.FC<ReportReaderProps> = ({
 
             <div className="relative z-10 px-6 pb-8 pt-40 space-y-4">
               <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#C81E3A]/90 text-white text-xs font-bold tracking-wider">
-                <span>✦ {previewMode ? '5 頁精選預覽' : '專屬啟封命書'}</span>
+                <span>✦ {previewMode ? '5 頁精選預覽' : '專屬啟封終身命盤'}</span>
                 <span>·</span>
                 <span>
                   {report.chart.dayMaster}
@@ -729,7 +729,8 @@ export const ReportReader: React.FC<ReportReaderProps> = ({
                   ✦ 兩套命盤，看你一生——輪到排你自己的終身命盤
                 </p>
                 <p className="text-xs text-zinc-200 leading-relaxed">
-                  八字看先天命盤，象棋卜卦 32 支看 0 到 80 歲，雙盤對照，寫成你的完整 <span className="text-[#F3D57C] font-bold">18 頁終身命盤</span>（含總格、事業格、情感格與 0–80 歲流年）。
+                  八字看先天命盤，象棋卜卦 32 支看 0 到 80 歲，雙盤對照，寫成你的完整{' '}
+                  <span className="text-[#F3D57C] font-bold">18 頁終身命盤</span>（含總格、事業格、情感格與 0–80 歲流年）。
                 </p>
                 {(() => {
                   const lifePrice = getLifeReportPriceInfo();
@@ -818,7 +819,7 @@ export const ReportReader: React.FC<ReportReaderProps> = ({
               onClick={onOpenLibrary}
               className="w-full py-3 rounded-xl bg-white/[0.06] border border-white/15 text-xs text-zinc-200 hover:text-white transition"
             >
-              前往「報告收藏庫」查看全部命書 ›
+              前往「報告收藏庫」查看全部終身命盤 ›
             </button>
           </div>
         )}
@@ -879,7 +880,7 @@ export const ReportReader: React.FC<ReportReaderProps> = ({
                 onClick={onStartOwnReport}
                 className="flex items-center gap-1 px-2.5 py-2 rounded-xl bg-[#C81E3A] text-white text-xs font-bold hover:brightness-110 transition whitespace-nowrap"
               >
-                <Flame className="w-3.5 h-3.5 text-[#F3D57C] shrink-0" /> 排我的命書
+                <Flame className="w-3.5 h-3.5 text-[#F3D57C] shrink-0" /> 排我的終身命盤
               </button>
             ) : (
               <button
@@ -918,7 +919,7 @@ export const ReportReader: React.FC<ReportReaderProps> = ({
             <div className="flex items-center justify-between px-5 py-4 border-b border-white/10 shrink-0">
               <div>
                 <h3 className="font-serif-tc text-base font-bold text-white">
-                  {previewMode ? `精選預覽目錄（共 ${pages.length} 頁）` : `命書目錄（共 ${pages.length} 頁）`}
+                  {previewMode ? `精選預覽目錄（共 ${pages.length} 頁）` : `終身命盤目錄（共 ${pages.length} 頁）`}
                 </h3>
                 <p className="text-[11px] text-zinc-300 mt-0.5">點選任一卡片即可直接跳頁閱讀</p>
               </div>
@@ -952,7 +953,7 @@ export const ReportReader: React.FC<ReportReaderProps> = ({
                     ? p.chapter.badge
                     : p.kind === 'section'
                     ? previewMode
-                      ? `第 ${idx + 1} 頁`
+                      ? ''
                       : `${p.section.chapterNum}-${p.section.sectionNum}`
                     : '總結';
 
@@ -968,7 +969,7 @@ export const ReportReader: React.FC<ReportReaderProps> = ({
                       ? p.label
                       : p.section.title
                     : previewMode
-                    ? '總結與排我的命書'
+                    ? '總結與排我的終身命盤'
                     : '報告摘要與行動總結';
 
                 const cardDesc =
@@ -1001,7 +1002,7 @@ export const ReportReader: React.FC<ReportReaderProps> = ({
                       />
                       <div className="absolute inset-0 bg-gradient-to-t from-[#1C1826] via-transparent to-black/20" />
                       <span className="absolute top-2 left-2 text-[10px] px-2 py-0.5 rounded bg-black/80 border border-[#D4AF37]/45 text-[#F3D57C] font-bold">
-                        第 {idx + 1} 頁 · {tagBadge}
+                        {tagBadge ? `第 ${idx + 1} 頁 · ${tagBadge}` : `第 ${idx + 1} 頁`}
                       </span>
                     </div>
                     <div className="p-2.5 space-y-1">

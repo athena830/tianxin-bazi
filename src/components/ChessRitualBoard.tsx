@@ -317,7 +317,7 @@ export const ChessRitualBoard: React.FC<ChessRitualBoardProps> = ({ mode, onPiec
             ) : manualConfirmed ? (
               <div className="rounded-xl bg-emerald-500/10 border border-emerald-500/35 p-3.5 space-y-2">
                 <p className="text-xs font-bold text-emerald-300 flex items-center gap-1.5">
-                  <CheckCircle2 className="w-4 h-4" /> 已核對並封印 32 顆終生命盤！
+                  <CheckCircle2 className="w-4 h-4" /> 已核對並封印 32 顆終身命盤！
                 </p>
                 <p className="text-[11px] text-zinc-300 leading-relaxed">
                   請點擊下方「下一步」綁定收藏庫，即刻將八字先天命盤與 32 支象棋雙盤對照，寫成你的 0–80 歲終身命盤。
@@ -371,7 +371,7 @@ export const ChessRitualBoard: React.FC<ChessRitualBoardProps> = ({ mode, onPiec
               className="mt-0.5 accent-[#C81E3A] w-4 h-4 shrink-0"
             />
             <span className="text-[11px] text-zinc-200 leading-relaxed">
-              我確認目前為本人靜心排盤，且了解象棋終生命盤<strong className="text-[#FF9BB0]">一生僅定盤一次、不再重排</strong>。
+              我確認目前為本人靜心排盤，且了解象棋終身命盤<strong className="text-[#FF9BB0]">一生僅定盤一次、不再重排</strong>。
             </span>
           </label>
 
@@ -429,7 +429,7 @@ export const ChessRitualBoard: React.FC<ChessRitualBoardProps> = ({ mode, onPiec
               )}
               {ritualPhase === 'revealed' && (
                 <span className="text-emerald-400 font-bold flex items-center gap-1">
-                  <CheckCircle2 className="w-4 h-4" /> 32 顆象棋終生命盤已全亮定局！
+                  <CheckCircle2 className="w-4 h-4" /> 32 顆象棋終身命盤已全亮定局！
                 </span>
               )}
             </span>
@@ -492,7 +492,7 @@ export const ChessRitualBoard: React.FC<ChessRitualBoardProps> = ({ mode, onPiec
                     32 顆蓋牌已全數歸位！
                   </p>
                   <p className="text-[11px] text-zinc-300 leading-relaxed">
-                    深吸一口氣，點擊下方按鈕依序翻開全部 32 顆象棋，見證你一生一次的終生命盤（總格至 80 歲）。
+                    深吸一口氣，點擊下方按鈕依序翻開全部 32 顆象棋，見證你一生一次的終身命盤（總格至 80 歲）。
                   </p>
                   <button
                     type="button"
@@ -513,7 +513,7 @@ export const ChessRitualBoard: React.FC<ChessRitualBoardProps> = ({ mode, onPiec
 
               {ritualPhase === 'revealed' && (
                 <div className="rounded-2xl bg-emerald-500/10 border border-emerald-500/35 p-4 space-y-2">
-                  <p className="text-xs font-bold text-emerald-300">✦ 32 顆終生命盤已全亮定局</p>
+                  <p className="text-xs font-bold text-emerald-300">✦ 32 顆終身命盤已全亮定局</p>
                   <p className="text-[11px] text-zinc-300 leading-relaxed">
                     這副 32 顆象棋命盤已鎖定為一生一次的專屬命盤。點擊下方「下一步」完成歸檔，即刻由天心仙姑結合八字為你解盤！
                   </p>

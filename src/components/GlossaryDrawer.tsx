@@ -102,7 +102,7 @@ export const GlossaryDrawer: React.FC<GlossaryDrawerProps> = ({
               onClick={onClose}
               className="text-xs text-zinc-400 hover:text-zinc-200 underline"
             >
-              先跳過，直接回到命書
+              先跳過，直接回到命盤
             </button>
           </div>
         ) : (

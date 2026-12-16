@@ -63,7 +63,7 @@ export const ChessLifeChartCard: React.FC<ChessLifeChartCardProps> = ({
       <div className="flex items-start justify-between gap-2 pb-3 border-b border-white/10">
         <div>
           <span className="text-[11px] font-bold text-[#F3D57C] flex items-center gap-1">
-            <Lock className="w-3 h-3" /> 一生一次・32 顆象棋終生命盤
+            <Lock className="w-3 h-3" /> 一生一次・32 顆象棋終身命盤
           </span>
           <p className="text-[11px] text-zinc-300 mt-0.5">
             總格至 80 歲全盤｜總收穫{' '}
@@ -231,7 +231,7 @@ export const ChessLifeChartCard: React.FC<ChessLifeChartCardProps> = ({
               </div>
             )}
             <p className="text-[10px] text-zinc-300 leading-relaxed">
-              完整情境劇情、注意事項與天心破解之法詳見下方命書內文
+              完整情境劇情、注意事項與天心破解之法詳見下方命盤內文
             </p>
           </div>
         </div>

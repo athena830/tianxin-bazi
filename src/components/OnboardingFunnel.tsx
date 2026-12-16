@@ -289,7 +289,7 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
 
     // Paid tiers (NT$680 / NT$199 / NT$99): require LINE login so order & 18-page report bind cleanly
     if (!lineUser) {
-      setPayError('請先於上方點擊「用 LINE 登入並綁定收藏庫」，再前往綠界結帳（資料會自動保留，付款後命書永久綁定您的帳號）');
+      setPayError('請先於上方點擊「用 LINE 登入並綁定收藏庫」，再前往綠界結帳（資料會自動保留，付款後終身命盤永久綁定您的帳號）');
       return;
     }
 
@@ -361,7 +361,7 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
       {
         image: '/images/ch1-essence.jpg',
         quote:
-          '好，記住規矩：排自己或幫別人排都可以，但替他人排盤前一定要先經過本人同意，且以具血緣關係的親屬為佳。接下來報上生辰、洗牌落定 32 顆象棋終生命盤，今天我把從總格到 80 歲的劇本一次說清楚。',
+          '好，記住規矩：排自己或幫別人排都可以，但替他人排盤前一定要先經過本人同意，且以具血緣關係的親屬為佳。接下來報上生辰、洗牌落定 32 顆象棋終身命盤，今天我把從總格到 80 歲的劇本一次說清楚。',
         choices: ['明白，開始雙盤定局'],
       },
     ];
@@ -453,13 +453,13 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
       : '/images/ch4-destiny.jpg';
 
   const stepPrompts = [
-    '排象棋終生命盤有六條鐵則，先看清楚並確認只為「本人」排盤。',
+    '排象棋終身命盤有六條鐵則，先看清楚並確認排盤對象。',
     '報上你的稱呼與性別——乾造坤造大運走法可完全相反。',
     '出生年月日給我，國曆或農曆都可以，我會自動換算節氣。',
     '幾點出生的？時柱決定晚年財庫與歸宿，真的忘記也能選不知道。',
     '在哪裡出生的？我幫你套用真太陽時校正，排盤才夠精準。',
     '現在心裡最卡關的是哪一塊？有什麼想偷偷問的也可以寫下來。',
-    '關鍵儀式：洗牌並定下你一生一次的「32 顆象棋終生命盤」（總格至 80 歲）！',
+    '關鍵儀式：洗牌並定下你一生一次的「32 顆象棋終身命盤」（總格至 80 歲）！',
     '最後一步：留個 Email 方便你之後在「報告收藏庫」隨時回來翻（可選填）。',
   ];
 
@@ -803,7 +803,7 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
           <div className="space-y-4">
             <div className="flex items-center justify-between">
               <h2 className="font-serif-tc text-lg font-black text-white">
-                32 顆象棋終生命盤（總格至 80 歲）
+                32 顆象棋終身命盤（總格至 80 歲）
               </h2>
               <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#C81E3A]/25 text-[#FF9BB0] font-bold">
                 一生一次
@@ -863,7 +863,7 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
                       >
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-xs font-bold text-[#F3D57C] flex items-center gap-1.5 min-w-0 truncate">
-                            <Lock className="w-3.5 h-3.5 shrink-0" /> {sc.ownerName} 的終生命盤
+                            <Lock className="w-3.5 h-3.5 shrink-0" /> {sc.ownerName} 的終身命盤
                           </span>
                           <div
                             className="flex items-center gap-1.5 shrink-0"
@@ -995,7 +995,7 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
                   <ShieldCheck className="w-4 h-4 text-[#06C755]" /> 推薦：用 LINE 登入永久保存
                 </p>
                 <p className="text-[11px] text-zinc-400 leading-relaxed">
-                  登入後這份 32 顆象棋命盤與八字命書會自動隔離保存在你的個人雲端收藏庫。點擊登入會自動保留你剛填好的生辰與 32 顆棋局，不會遺失！
+                  登入後這份終身命盤（八字先天命盤＋32 支象棋命盤）會自動隔離保存在你的個人雲端收藏庫。點擊登入會自動保留你剛填好的生辰與 32 顆棋局，不會遺失！
                 </p>
                 <button
                   type="button"
@@ -1027,7 +1027,7 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
                 · {birthCity}
               </p>
               <p className="text-[#FF9BB0]">
-                ✓ 已定盤 32 顆象棋終生命盤（一生一次永久封印）
+                ✓ 已定盤 32 顆象棋終身命盤（一生一次永久封印）
               </p>
             </div>
 
@@ -1158,7 +1158,7 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
           >
             <Sparkles className="w-4 h-4" />
             {redeeming
-              ? '正在核銷優惠碼並啟封命書…'
+              ? '正在核銷優惠碼並啟封終身命盤…'
               : payingEcpay
               ? '正在前往綠界安全結帳頁…'
               : finalPrice === 0

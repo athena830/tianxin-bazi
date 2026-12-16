@@ -199,7 +199,7 @@ export const ReviewFormCard: React.FC<ReviewFormCardProps> = ({
           <p className="text-[11px] text-zinc-300 leading-relaxed">
             匿名顯示為「{city}・{maskedName}」（{dayMasterTag}）
             {isLifeReport
-              ? '，每份命書限評一次，審核上架後自動發放 3 張單卦券。'
+              ? '，每份終身命盤限評一次，審核上架後自動發放 3 張單卦券。'
               : '，經仙姑審核後將刊登於首頁（單卦回饋不另贈單卦券）。'}
           </p>
         </div>
