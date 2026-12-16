@@ -50,14 +50,20 @@ export interface CreateEcpayResult {
 
 export async function createEcpayOrder(
   productType: EcpayProductType,
-  couponCode?: string
+  couponCode?: string,
+  extra?: { chartId?: string; chartLabel?: string }
 ): Promise<CreateEcpayResult> {
   try {
     const res = await fetch('/api/payments/ecpay/create', {
       method: 'POST',
       credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ productType, couponCode: couponCode || '' }),
+      body: JSON.stringify({
+        productType,
+        couponCode: couponCode || '',
+        chartId: extra?.chartId || '',
+        chartLabel: extra?.chartLabel || '',
+      }),
     });
     const data = (await res.json()) as CreateEcpayResult;
     if (res.status === 401 || data.requireLogin) {

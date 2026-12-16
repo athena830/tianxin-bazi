@@ -17,13 +17,29 @@ export interface AdminCalendarCode {
   label: string;
   used: boolean;
   usedAt: string;
+  usedChartId?: string;
+  usedChartLabel?: string;
   createdAt: string;
 }
 
-export async function fetchCalendarStatus(): Promise<CalendarServerStatus> {
+export async function fetchCalendarStatus(chartId: string): Promise<CalendarServerStatus> {
   const fallbackToday = getTaiwanTodayYmd();
+  if (!chartId) {
+    return {
+      todayYmd: fallbackToday,
+      status: 'free',
+      unlockStart: null,
+      unlockEnd: null,
+      daysRemaining: null,
+      isExpiringSoon: false,
+      canDownloadIcs: true,
+      fromCloud: false,
+    };
+  }
   try {
-    const res = await fetch('/api/calendar/status', { credentials: 'include' });
+    const res = await fetch(`/api/calendar/status?chartId=${encodeURIComponent(chartId)}`, {
+      credentials: 'include',
+    });
     if (res.ok) {
       const data = (await res.json()) as {
         ok?: boolean;
@@ -63,7 +79,11 @@ export async function fetchCalendarStatus(): Promise<CalendarServerStatus> {
   };
 }
 
-export async function redeemCalendarUnlockCode(code: string): Promise<{
+export async function redeemCalendarUnlockCode(
+  code: string,
+  chartId: string,
+  chartLabel: string
+): Promise<{
   ok: boolean;
   status?: CalendarSubscriptionStatus;
   unlockStart?: string | null;
@@ -78,7 +98,7 @@ export async function redeemCalendarUnlockCode(code: string): Promise<{
       method: 'POST',
       credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ code }),
+      body: JSON.stringify({ code, chartId, chartLabel }),
     });
     const data = (await res.json()) as {
       ok?: boolean;

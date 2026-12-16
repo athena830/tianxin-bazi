@@ -519,7 +519,7 @@ export const AdminReviewModal: React.FC<AdminReviewModalProps> = ({
                   <Calendar className="w-3.5 h-3.5" /> 產生行動月曆一年期一次性解鎖碼
                 </p>
                 <p className="text-[11px] text-zinc-300">
-                  每組碼僅能綁定一個 LINE 帳號，用過即失效（輸入即開通或續費一年，適合手動收款後私訊給客人）。
+                  每組碼僅能解鎖單一命盤一次，用過即失效（綁定當下所選命盤，無法解鎖第二份命盤）。
                 </p>
                 <input
                   type="text"
@@ -565,7 +565,10 @@ export const AdminReviewModal: React.FC<AdminReviewModalProps> = ({
                             {cc.used ? '已使用' : '可用'}
                           </span>
                         </div>
-                        <p className="text-[11px] text-zinc-300 truncate">{cc.label}</p>
+                        <p className="text-[11px] text-zinc-300 truncate">
+                          {cc.label}
+                          {cc.used && cc.usedChartLabel ? ` · 命盤：${cc.usedChartLabel}` : ''}
+                        </p>
                       </div>
                       {!cc.used && (
                         <button

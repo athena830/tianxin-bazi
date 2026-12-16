@@ -104,14 +104,29 @@ export const BaziCalendar: React.FC<BaziCalendarProps> = ({
   const [toast, setToast] = useState<string | null>(null);
   const unlockBoxRef = useRef<HTMLDivElement>(null);
 
+  // Clean owner name & chart identifier label
+  const ownerName =
+    report.input.name
+      .replace(/（32顆雙修範例）|（32 顆象棋・雙修範例）|\(32顆雙修範例\)/g, '')
+      .trim() || '善信';
+
+  const chartLabel = `${ownerName}（${report.input.year}/${report.input.month}/${report.input.day}・${report.chart.dayMaster}${report.chart.dayMasterWuxing}日主）`;
+
   const handleEcpayCheckout = async () => {
     setPayError(null);
+    if (isSample) {
+      setPayError('範例命盤不可付費解鎖，請先切換或排你自己的命盤');
+      return;
+    }
     if (!lineUser) {
       onLineLogin();
       return;
     }
     setPaying(true);
-    const res = await createEcpayOrder('calendar_annual');
+    const res = await createEcpayOrder('calendar_annual', undefined, {
+      chartId: report.id,
+      chartLabel,
+    });
     if (!res.ok || !res.actionUrl || !res.fields) {
       setPaying(false);
       setPayError(res.error || '無法建立綠界訂單，請稍後再試或改用下方解鎖碼');
@@ -120,16 +135,22 @@ export const BaziCalendar: React.FC<BaziCalendarProps> = ({
     submitEcpayCheckoutForm(res.actionUrl, res.fields);
   };
 
-  // Clean owner name
-  const ownerName =
-    report.input.name
-      .replace(/（32顆雙修範例）|（32 顆象棋・雙修範例）|\(32顆雙修範例\)/g, '')
-      .trim() || '善信';
-
-  // Sync rolling subscription state from D1 (bound to LINE user)
+  // Sync per-chart rolling subscription state from D1 (strictly bound to (lineUser.id, report.id))
   useEffect(() => {
     let active = true;
-    fetchCalendarStatus().then((st) => {
+    // Reset immediately when switching charts so previous chart's expiry never flashes
+    setSubStatus('free');
+    setUnlockStart(null);
+    setUnlockEnd(null);
+    setDaysRemaining(null);
+    setIsExpiringSoon(false);
+    setCanDownloadIcs(true);
+    setRedeemMsg(null);
+    setPayError(null);
+
+    if (isSample) return () => { active = false; };
+
+    fetchCalendarStatus(report.id).then((st) => {
       if (!active) return;
       setTodayYmd(st.todayYmd);
       setSubStatus(st.status);
@@ -142,7 +163,7 @@ export const BaziCalendar: React.FC<BaziCalendarProps> = ({
     return () => {
       active = false;
     };
-  }, [lineUser?.id]);
+  }, [report.id, lineUser?.id, isSample]);
 
   // Scroll to top on mount
   useEffect(() => {
@@ -220,10 +241,17 @@ export const BaziCalendar: React.FC<BaziCalendarProps> = ({
   const handleRedeemCode = async (e: React.FormEvent) => {
     e.preventDefault();
     setRedeemMsg(null);
+    if (isSample) {
+      setRedeemMsg({
+        type: 'err',
+        text: '範例命盤不可套用解鎖碼，請先切換為你自己的命盤再輸入。',
+      });
+      return;
+    }
     if (!lineUser) {
       setRedeemMsg({
         type: 'err',
-        text: '請先登入 LINE 帳號再輸入解鎖碼，解鎖狀態才會永久綁定帳號、換手機也能用。',
+        text: '請先登入 LINE 帳號再輸入解鎖碼，解鎖狀態才會永久綁定這份命盤。',
       });
       return;
     }
@@ -233,7 +261,7 @@ export const BaziCalendar: React.FC<BaziCalendarProps> = ({
       return;
     }
     setRedeeming(true);
-    const res = await redeemCalendarUnlockCode(cleaned);
+    const res = await redeemCalendarUnlockCode(cleaned, report.id, chartLabel);
     setRedeeming(false);
     if (!res.ok) {
       setRedeemMsg({ type: 'err', text: res.error || '解鎖碼無效或已使用' });
@@ -249,9 +277,9 @@ export const BaziCalendar: React.FC<BaziCalendarProps> = ({
     const untilText = res.unlockEnd ? formatSlashDate(res.unlockEnd) : '';
     setRedeemMsg({
       type: 'ok',
-      text: `✓ 驗證成功！已為您的 LINE 帳號解鎖至 ${untilText}。`,
+      text: `✓ 驗證成功！已為「${ownerName}」這份命盤解鎖至 ${untilText}。`,
     });
-    showToast(`🎉 已解鎖行動月曆至 ${untilText}！`);
+    showToast(`🎉 已為「${ownerName}」解鎖行動月曆至 ${untilText}！`);
   };
 
   const p = report.chart.pillars;
@@ -272,7 +300,9 @@ export const BaziCalendar: React.FC<BaziCalendarProps> = ({
           <p className="font-serif-tc text-sm font-black text-white truncate">
             你的行動月曆
           </p>
-          <p className="text-[10px] text-[#E8C96D]">依節氣換月・貴人／進財／桃花日</p>
+          <p className="text-[10px] text-[#E8C96D] truncate">
+            {ownerName}（{report.input.year}/{report.input.month}/{report.input.day}）· 依節氣換月
+          </p>
         </div>
 
         {isSample ? (
@@ -344,7 +374,7 @@ export const BaziCalendar: React.FC<BaziCalendarProps> = ({
         <section className="rounded-2xl p-4 bg-gradient-to-b from-[#1A1322] to-[#121018] border border-[#D4AF37]/35 space-y-3">
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <span className="text-xs font-bold text-[#F3D57C] flex items-center gap-1.5">
-              <CalendarIcon className="w-4 h-4" /> {ownerName}・沿用本命八字排盤
+              <CalendarIcon className="w-4 h-4" /> 目前命盤：{ownerName}（{report.input.year}/{report.input.month}/{report.input.day}）
             </span>
             <span className="text-[11px] px-2 py-0.5 rounded-full bg-white/10 text-zinc-100 font-bold">
               {calendar.dayMaster}
@@ -752,20 +782,67 @@ export const BaziCalendar: React.FC<BaziCalendarProps> = ({
           })}
         </section>
 
-        {/* Bottom Action Card: Strictly either Unlock (for free users) OR Renewal (for active/grace users) */}
+        {/* Bottom Action Card: Strictly either Sample Guard, Unlock (for free), OR Renewal (for active/grace) */}
         <section
           ref={unlockBoxRef}
           className="rounded-3xl p-5 bg-gradient-to-b from-[#2B121D] via-[#18121E] to-[#121018] border border-[#D4AF37]/50 space-y-4 shadow-2xl"
         >
-          {subStatus === 'free' ? (
+          {isSample ? (
+            <div className="space-y-3">
+              <div className="space-y-1">
+                <span className="inline-block text-[10px] px-2.5 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/45 text-amber-200 font-bold">
+                  SAMPLE PREVIEW
+                </span>
+                <h2 className="font-serif-tc text-lg font-black text-white">
+                  請先切換為你自己的命盤再解鎖
+                </h2>
+                <p className="text-xs text-zinc-200 leading-relaxed">
+                  行動月曆解鎖採<strong className="text-white">「單一命盤獨立解鎖制」</strong>（一次付費僅解鎖指定那一份命盤一年，NT$49／年）。目前為「{ownerName}」範例命盤，請先選擇你的命盤或排一份自己的命書後再解鎖。
+                </p>
+              </div>
+              {savedReports.length > 0 && onSelectReport ? (
+                <div className="space-y-1.5">
+                  {savedReports.map((r) => {
+                    const clean = r.input.name.replace(/（.*?）|\(.*?\)/g, '').trim() || '善信';
+                    return (
+                      <button
+                        key={r.id}
+                        type="button"
+                        onClick={() => {
+                          onSelectReport(r);
+                          showToast(`✓ 已切換為「${clean}」的行動月曆`);
+                        }}
+                        className="w-full py-2.5 px-3 rounded-xl bg-[#D4AF37]/20 border border-[#D4AF37]/50 text-[#F3D57C] text-xs font-black hover:bg-[#D4AF37]/30 transition"
+                      >
+                        切換為「{clean}（{r.input.year}/{r.input.month}/{r.input.day}）」的行動月曆 ›
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : (
+                onStartOwnReport && (
+                  <button
+                    type="button"
+                    onClick={onStartOwnReport}
+                    className="w-full py-3.5 rounded-xl bg-gradient-to-r from-[#C81E3A] to-[#9E142C] text-white font-black text-xs hover:brightness-110 transition shadow-lg"
+                  >
+                    立即排我的八字命書・開啟專屬行動月曆 ›
+                  </button>
+                )
+              )}
+            </div>
+          ) : subStatus === 'free' ? (
             <>
               <div className="space-y-1">
                 <span className="inline-block text-[10px] px-2.5 py-0.5 rounded-full bg-[#D4AF37]/20 border border-[#D4AF37]/50 text-[#F3D57C] font-bold">
-                  UNLOCK 1 FULL YEAR
+                  UNLOCK THIS CHART · 1 YEAR
                 </span>
                 <h2 className="font-serif-tc text-lg font-black text-white">
-                  解鎖行動月曆一整年
+                  解鎖這份命盤的一年行事曆
                 </h2>
+                <p className="text-[11px] text-[#FFE184] font-bold">
+                  對象命盤：{chartLabel}
+                </p>
                 <p className="text-xs font-bold text-[#F3D57C]">
                   <span className="line-through text-zinc-400 font-normal mr-1.5">
                     原價 NT${CALENDAR_ORIGINAL_PRICE_TWD}／年
@@ -777,7 +854,7 @@ export const BaziCalendar: React.FC<BaziCalendarProps> = ({
                   <strong className="text-white">
                     {formatSlashDate(addOneYearInclusiveYmd(todayYmd))}
                   </strong>
-                  ），期間內全部好日子（含「為什麼」解析）可看並一鍵下載 .ics，綁定 LINE 帳號換手機也能隨時用。
+                  ），僅解鎖這一份命盤的全部好日子與 .ics 匯入（其他命盤維持免費預覽，需各自解鎖）。
                 </p>
               </div>
 
@@ -788,24 +865,24 @@ export const BaziCalendar: React.FC<BaziCalendarProps> = ({
                     onClick={onLineLogin}
                     className="w-full py-3.5 rounded-xl bg-[#06C755] hover:bg-[#05b34c] text-white font-black text-xs transition shadow-lg"
                   >
-                    用 LINE 登入後解鎖一年（{CALENDAR_PRICE_LABEL}）
+                    用 LINE 登入後解鎖這份命盤的一年行事曆（NT$49／年）
                   </button>
                   <p className="text-[11px] text-zinc-300 text-center">
-                    一次付費看一年・每年續費一次・不自動扣款
+                    一次付費僅解鎖這一份命盤一年・每年續費一次・不自動扣款
                   </p>
                 </div>
               ) : (
-                <div className="space-y-3">
+                <div className="space-y-2">
                   <button
                     type="button"
                     disabled={paying}
                     onClick={handleEcpayCheckout}
                     className="w-full py-3.5 rounded-xl bg-gradient-to-r from-[#C81E3A] to-[#9E142C] text-white font-black text-sm crimson-glow hover:brightness-110 disabled:opacity-50 transition"
                   >
-                    {paying ? '正在前往綠界安全結帳頁…' : `解鎖一年（${CALENDAR_PRICE_LABEL}）立即付款`}
+                    {paying ? '正在前往綠界安全結帳頁…' : '解鎖這份命盤的一年行事曆 NT$49／年'}
                   </button>
                   <p className="text-[11px] text-zinc-300 text-center">
-                    一次付費看一年・每年續費一次・不自動扣款
+                    一次付費僅解鎖這一份命盤一年・每年續費一次・不自動扣款
                   </p>
                 </div>
               )}
@@ -814,11 +891,16 @@ export const BaziCalendar: React.FC<BaziCalendarProps> = ({
             <>
               <div className="space-y-1">
                 <span className="inline-block text-[10px] px-2.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 font-bold">
-                  {subStatus === 'grace' ? 'RENEW SUBSCRIPTION' : 'ACTIVE · ANNUAL RENEWAL'}
+                  {subStatus === 'grace' ? 'RENEW THIS CHART' : 'ACTIVE · ANNUAL RENEWAL'}
                 </span>
                 <h2 className="font-serif-tc text-lg font-black text-white">
-                  {subStatus === 'grace' ? '續費恢復行動月曆與 .ics 下載' : '續費行動月曆（延長一年）'}
+                  {subStatus === 'grace'
+                    ? '續費恢復這份命盤的行事曆與 .ics 下載'
+                    : '續費這份命盤的一年行事曆（延長一年）'}
                 </h2>
+                <p className="text-[11px] text-[#FFE184] font-bold">
+                  對象命盤：{chartLabel}
+                </p>
                 <p className="text-xs font-bold text-[#F3D57C]">
                   {subStatus === 'grace' && unlockEnd
                     ? `原訂閱已於 ${formatSlashDate(unlockEnd)} 到期`
@@ -828,8 +910,8 @@ export const BaziCalendar: React.FC<BaziCalendarProps> = ({
                 </p>
                 <p className="text-xs text-zinc-200 leading-relaxed">
                   {subStatus === 'active'
-                    ? '提早續費不吃掉天數：續費成功後，新期間將從舊到期日的隔天自動往後延一整年。'
-                    : '已到期續費將從今日起算一整年，完成付款後立即恢復 .ics 行事曆下載。'}
+                    ? '提早續費不吃掉天數：續費成功後，這份命盤的到期日將從舊到期日的隔天自動往後延一整年。'
+                    : '已到期續費將從今日起算一整年，完成付款後立即恢復這份命盤的 .ics 行事曆下載。'}
                 </p>
               </div>
 
@@ -840,10 +922,10 @@ export const BaziCalendar: React.FC<BaziCalendarProps> = ({
                   onClick={handleEcpayCheckout}
                   className="w-full py-3.5 rounded-xl bg-gradient-to-r from-[#C81E3A] to-[#9E142C] text-white font-black text-sm crimson-glow hover:brightness-110 disabled:opacity-50 transition"
                 >
-                  {paying ? '正在前往綠界安全結帳頁…' : `立即續費一年（${CALENDAR_PRICE_LABEL}）`}
+                  {paying ? '正在前往綠界安全結帳頁…' : '續費這份命盤的一年行事曆 NT$49／年'}
                 </button>
                 <p className="text-[11px] text-zinc-300 text-center">
-                  每年續費一次・不自動扣款
+                  僅續費這一份命盤・每年續費一次・不自動扣款
                 </p>
               </div>
             </>
@@ -853,7 +935,7 @@ export const BaziCalendar: React.FC<BaziCalendarProps> = ({
             <p className="text-xs text-rose-300 font-bold text-center">{payError}</p>
           )}
 
-          {lineUser && (
+          {!isSample && lineUser && (
             <div className="space-y-3 pt-1">
               <a
                 href="https://lin.ee/Y32sNpjt"
@@ -864,13 +946,13 @@ export const BaziCalendar: React.FC<BaziCalendarProps> = ({
                 付款有問題？私訊天心仙姑「月曆」協助開通 <ExternalLink className="w-3.5 h-3.5" />
               </a>
 
-              {/* One-Time Unlock Code Form (Validated on Workers + D1, 1 code = 1 LINE account) */}
+              {/* One-Time Unlock Code Form (Validated on Workers + D1, 1 code = 1 chart) */}
               <form
                 onSubmit={handleRedeemCode}
                 className="pt-3 border-t border-white/10 space-y-2"
               >
                 <label className="text-xs text-zinc-200 font-bold flex items-center gap-1.5">
-                  <KeyRound className="w-3.5 h-3.5 text-[#F3D57C]" /> 已有解鎖碼？輸入立即開通／續費一年
+                  <KeyRound className="w-3.5 h-3.5 text-[#F3D57C]" /> 已有解鎖碼？輸入立即解鎖「{ownerName}」一年
                 </label>
                 <div className="flex items-center gap-2">
                   <input

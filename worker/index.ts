@@ -109,9 +109,13 @@ function addOneYearInclusiveYmdWorker(startYmd: string): string {
   return formatYmdWorker(dt.getUTCFullYear(), dt.getUTCMonth() + 1, dt.getUTCDate());
 }
 
+const SAMPLE_CHART_ID = 'report_demo_linmuqing';
+
 async function extendCalendarSubscription(
   env: Env,
   userId: string,
+  chartId: string,
+  chartLabel: string,
   source: string,
   nowDate: Date = new Date()
 ): Promise<{ unlockStart: string; unlockEnd: string }> {
@@ -119,35 +123,38 @@ async function extendCalendarSubscription(
   const nowIso = nowDate.toISOString();
 
   const existing = await env.DB.prepare(
-    `SELECT unlock_start, unlock_end FROM calendar_subscriptions WHERE line_user_id = ?1`
+    `SELECT unlock_start, unlock_end
+     FROM calendar_chart_subscriptions
+     WHERE line_user_id = ?1 AND chart_id = ?2`
   )
-    .bind(userId)
+    .bind(userId, chartId)
     .first<{ unlock_start: string; unlock_end: string }>();
 
   let unlockStart: string;
   let unlockEnd: string;
 
   if (existing?.unlock_end && existing.unlock_end >= todayYmd) {
-    // Early renewal: preserve existing start date and extend 1 full year from the day after old unlock_end
+    // Early renewal for this specific chart: keep start date and extend 1 full year from old unlock_end + 1 day
     unlockStart = existing.unlock_start || todayYmd;
     const nextPeriodStart = addDaysYmdWorker(existing.unlock_end, 1);
     unlockEnd = addOneYearInclusiveYmdWorker(nextPeriodStart);
   } else {
-    // New purchase or expired renewal: 1 full year starting today (inclusive, e.g. 2027-01-06 ~ 2028-01-05)
+    // New purchase or expired renewal for this specific chart: 1 full year starting today
     unlockStart = todayYmd;
     unlockEnd = addOneYearInclusiveYmdWorker(todayYmd);
   }
 
   await env.DB.prepare(
-    `INSERT INTO calendar_subscriptions (line_user_id, unlock_start, unlock_end, last_source, updated_at)
-     VALUES (?1, ?2, ?3, ?4, ?5)
-     ON CONFLICT(line_user_id) DO UPDATE SET
+    `INSERT INTO calendar_chart_subscriptions (line_user_id, chart_id, chart_label, unlock_start, unlock_end, last_source, updated_at)
+     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
+     ON CONFLICT(line_user_id, chart_id) DO UPDATE SET
+       chart_label = CASE WHEN excluded.chart_label != '' THEN excluded.chart_label ELSE calendar_chart_subscriptions.chart_label END,
        unlock_start = excluded.unlock_start,
        unlock_end = excluded.unlock_end,
        last_source = excluded.last_source,
        updated_at = excluded.updated_at`
   )
-    .bind(userId, unlockStart, unlockEnd, source, nowIso)
+    .bind(userId, chartId, chartLabel, unlockStart, unlockEnd, source, nowIso)
     .run();
 
   return { unlockStart, unlockEnd };
@@ -215,7 +222,7 @@ async function fulfillPaidEcpayOrder(
   paymentType: string
 ): Promise<{ productType: string; userId: string } | null> {
   const order = await env.DB.prepare(
-    `SELECT merchant_trade_no, user_id, product_type, amount, coupon_code, fulfilled
+    `SELECT merchant_trade_no, user_id, product_type, amount, coupon_code, chart_id, chart_label, fulfilled
      FROM orders WHERE merchant_trade_no = ?1`
   )
     .bind(merchantTradeNo)
@@ -225,6 +232,8 @@ async function fulfillPaidEcpayOrder(
       product_type: string;
       amount: number;
       coupon_code: string;
+      chart_id: string;
+      chart_label: string;
       fulfilled: number;
     }>();
 
@@ -253,7 +262,16 @@ async function fulfillPaidEcpayOrder(
       order.product_type === 'calendar_annual' ||
       order.product_type === 'calendar_2027'
     ) {
-      await extendCalendarSubscription(env, order.user_id, `ecpay:${merchantTradeNo}`, nowDate);
+      if (order.chart_id && order.chart_id !== SAMPLE_CHART_ID) {
+        await extendCalendarSubscription(
+          env,
+          order.user_id,
+          order.chart_id,
+          order.chart_label || '',
+          `ecpay:${merchantTradeNo}`,
+          nowDate
+        );
+      }
     } else if (order.product_type === 'life_report' && order.coupon_code) {
       await env.DB.batch([
         env.DB.prepare(`UPDATE coupons SET used_count = used_count + 1 WHERE code = ?1`).bind(
@@ -1269,6 +1287,8 @@ ${body.chessStagesSummary}
         const body = (await request.json()) as {
           productType?: 'life_report' | 'calendar_annual' | 'calendar_2027' | 'quick_chess_3pack';
           couponCode?: string;
+          chartId?: string;
+          chartLabel?: string;
         };
         const productType = body.productType;
         if (
@@ -1283,6 +1303,8 @@ ${body.chessStagesSummary}
         let amount = 0;
         let itemName = '';
         let appliedCouponCode = '';
+        let orderChartId = '';
+        let orderChartLabel = '';
 
         if (productType === 'life_report') {
           amount = 680;
@@ -1327,6 +1349,15 @@ ${body.chessStagesSummary}
             return jsonResponse({ ok: false, error: '0 元優惠碼請直接免費啟封，無需結帳' }, 400);
           }
         } else if (productType === 'calendar_annual' || productType === 'calendar_2027') {
+          const cid = (body.chartId || '').trim().slice(0, 100);
+          if (!cid || cid === SAMPLE_CHART_ID) {
+            return jsonResponse(
+              { ok: false, error: '請先切換或建立您自己的命盤，再解鎖該命盤的一年行動月曆' },
+              400
+            );
+          }
+          orderChartId = cid;
+          orderChartLabel = (body.chartLabel || '').trim().slice(0, 60);
           amount = 49;
           itemName = '天心仙姑行動月曆一年期解鎖';
         } else {
@@ -1339,10 +1370,19 @@ ${body.chessStagesSummary}
         const tradeDate = formatTaiwanTradeDate(now);
 
         await env.DB.prepare(
-          `INSERT INTO orders (merchant_trade_no, user_id, product_type, amount, coupon_code, status, created_at)
-           VALUES (?1, ?2, ?3, ?4, ?5, 'pending', ?6)`
+          `INSERT INTO orders (merchant_trade_no, user_id, product_type, amount, coupon_code, chart_id, chart_label, status, created_at)
+           VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 'pending', ?8)`
         )
-          .bind(merchantTradeNo, user.id, productType, amount, appliedCouponCode, now.toISOString())
+          .bind(
+            merchantTradeNo,
+            user.id,
+            productType,
+            amount,
+            appliedCouponCode,
+            orderChartId,
+            orderChartLabel,
+            now.toISOString()
+          )
           .run();
 
         const params: Record<string, string> = {
@@ -1419,13 +1459,31 @@ ${body.chessStagesSummary}
         });
       }
 
-      // === ROLLING 1-YEAR ACTION CALENDAR: STATUS & ONE-TIME UNLOCK CODE (LINE User Scoped) ===
+      // === ROLLING 1-YEAR ACTION CALENDAR: PER-CHART STATUS & ONE-TIME UNLOCK CODE ===
       if (pathname === '/api/calendar/status' && request.method === 'GET') {
         const todayYmd = getTaiwanTodayYmdWorker();
+        const chartId = (url.searchParams.get('chartId') || '').trim().slice(0, 100);
+
+        if (!chartId || chartId === SAMPLE_CHART_ID) {
+          return jsonResponse({
+            ok: true,
+            chartId,
+            todayYmd,
+            status: 'free',
+            unlockStart: null,
+            unlockEnd: null,
+            daysRemaining: null,
+            isExpiringSoon: false,
+            canDownloadIcs: true,
+          });
+        }
+
         const row = await env.DB.prepare(
-          `SELECT unlock_start, unlock_end FROM calendar_subscriptions WHERE line_user_id = ?1`
+          `SELECT unlock_start, unlock_end
+           FROM calendar_chart_subscriptions
+           WHERE line_user_id = ?1 AND chart_id = ?2`
         )
-          .bind(user.id)
+          .bind(user.id, chartId)
           .first<{ unlock_start: string; unlock_end: string }>();
 
         const state = evaluateCalendarSubscription(
@@ -1436,6 +1494,7 @@ ${body.chessStagesSummary}
 
         return jsonResponse({
           ok: true,
+          chartId,
           todayYmd,
           status: state.status,
           unlockStart: state.unlockStart,
@@ -1447,10 +1506,23 @@ ${body.chessStagesSummary}
       }
 
       if (pathname === '/api/calendar/redeem-code' && request.method === 'POST') {
-        const body = (await request.json()) as { code?: string };
+        const body = (await request.json()) as {
+          code?: string;
+          chartId?: string;
+          chartLabel?: string;
+        };
         const code = (body.code || '').trim().toUpperCase();
+        const chartId = (body.chartId || '').trim().slice(0, 100);
+        const chartLabel = (body.chartLabel || '').trim().slice(0, 60);
+
         if (!code) {
           return jsonResponse({ ok: false, error: '請輸入解鎖碼' }, 400);
+        }
+        if (!chartId || chartId === SAMPLE_CHART_ID) {
+          return jsonResponse(
+            { ok: false, error: '請先切換為您自己的命盤再輸入解鎖碼（範例命盤不可解鎖）' },
+            400
+          );
         }
 
         const codeRow = await env.DB.prepare(
@@ -1464,31 +1536,41 @@ ${body.chessStagesSummary}
         }
         if (codeRow.used_by_user_id && codeRow.used_by_user_id !== user.id) {
           return jsonResponse(
-            { ok: false, error: '此解鎖碼已被其他帳號使用過，一組碼僅限綁定一個帳號' },
+            { ok: false, error: '此解鎖碼已被其他帳號使用過，一組碼僅限解鎖一份命盤' },
             409
           );
         }
         if (codeRow.used_by_user_id === user.id) {
-          return jsonResponse({ ok: false, error: '您已使用過此解鎖碼，不可重複使用' }, 409);
+          return jsonResponse(
+            { ok: false, error: '此解鎖碼已使用過（每組解鎖碼僅能解鎖一份命盤一次）' },
+            409
+          );
         }
 
         const nowDate = new Date();
         const nowIso = nowDate.toISOString();
 
-        // Atomic one-time claim + bind to user.id
+        // Atomic one-time claim + bind to (user.id, chartId)
         const claimRes = await env.DB.prepare(
           `UPDATE calendar_unlock_codes
-           SET used_by_user_id = ?1, used_at = ?2
-           WHERE code = ?3 AND used_by_user_id = ''`
+           SET used_by_user_id = ?1, used_at = ?2, used_chart_id = ?3, used_chart_label = ?4
+           WHERE code = ?5 AND used_by_user_id = ''`
         )
-          .bind(user.id, nowIso, code)
+          .bind(user.id, nowIso, chartId, chartLabel, code)
           .run();
 
         if ((claimRes.meta?.changes ?? 0) === 0) {
           return jsonResponse({ ok: false, error: '此解鎖碼剛被使用，請聯繫天心仙姑確認' }, 409);
         }
 
-        const period = await extendCalendarSubscription(env, user.id, `code:${code}`, nowDate);
+        const period = await extendCalendarSubscription(
+          env,
+          user.id,
+          chartId,
+          chartLabel,
+          `code:${code}`,
+          nowDate
+        );
         const todayYmd = getTaiwanTodayYmdWorker(nowDate);
         const state = evaluateCalendarSubscription(period.unlockStart, period.unlockEnd, todayYmd);
 
@@ -1497,12 +1579,14 @@ ${body.chessStagesSummary}
             event: 'calendar_code_redeemed',
             code,
             userId: user.id,
+            chartId,
             unlockStart: period.unlockStart,
             unlockEnd: period.unlockEnd,
           })
         );
         return jsonResponse({
           ok: true,
+          chartId,
           todayYmd,
           status: state.status,
           unlockStart: period.unlockStart,
@@ -1519,7 +1603,7 @@ ${body.chessStagesSummary}
           return jsonResponse({ error: 'Forbidden' }, 403);
         }
         const rows = await env.DB.prepare(
-          `SELECT code, label, used_by_user_id, used_at, created_at
+          `SELECT code, label, used_by_user_id, used_at, used_chart_id, used_chart_label, created_at
            FROM calendar_unlock_codes
            ORDER BY CASE WHEN used_by_user_id = '' THEN 0 ELSE 1 END, created_at DESC
            LIMIT 50`
@@ -1528,6 +1612,8 @@ ${body.chessStagesSummary}
           label: string;
           used_by_user_id: string;
           used_at: string;
+          used_chart_id: string;
+          used_chart_label: string;
           created_at: string;
         }>();
 
@@ -1537,6 +1623,8 @@ ${body.chessStagesSummary}
             label: r.label,
             used: Boolean(r.used_by_user_id),
             usedAt: r.used_at,
+            usedChartId: r.used_chart_id || '',
+            usedChartLabel: r.used_chart_label || '',
             createdAt: r.created_at,
           })),
         });
