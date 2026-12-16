@@ -284,6 +284,213 @@ export const BaziCalendar: React.FC<BaziCalendarProps> = ({
 
   const p = report.chart.pillars;
 
+  const renderActionCard = (attachRef: boolean) => (
+    <section
+      ref={attachRef ? unlockBoxRef : undefined}
+      className="rounded-3xl p-5 bg-gradient-to-b from-[#2B121D] via-[#18121E] to-[#121018] border border-[#D4AF37]/50 space-y-4 shadow-2xl"
+    >
+      {isSample ? (
+        <div className="space-y-3">
+          <div className="space-y-1">
+            <span className="inline-block text-[10px] px-2.5 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/45 text-amber-200 font-bold">
+              SAMPLE PREVIEW
+            </span>
+            <h2 className="font-serif-tc text-lg font-black text-white">
+              請先切換為你自己的命盤再解鎖
+            </h2>
+            <p className="text-xs text-zinc-200 leading-relaxed">
+              行動月曆解鎖採<strong className="text-white">「單一命盤獨立解鎖制」</strong>（一次付費僅解鎖指定那一份命盤一年，NT$49／年）。目前為「{ownerName}」範例命盤，請先選擇你的命盤或排一份自己的命書後再解鎖。
+            </p>
+          </div>
+          {savedReports.length > 0 && onSelectReport ? (
+            <div className="space-y-1.5">
+              {savedReports.map((r) => {
+                const clean = r.input.name.replace(/（.*?）|\(.*?\)/g, '').trim() || '善信';
+                return (
+                  <button
+                    key={r.id}
+                    type="button"
+                    onClick={() => {
+                      onSelectReport(r);
+                      showToast(`✓ 已切換為「${clean}」的行動月曆`);
+                    }}
+                    className="w-full py-2.5 px-3 rounded-xl bg-[#D4AF37]/20 border border-[#D4AF37]/50 text-[#F3D57C] text-xs font-black hover:bg-[#D4AF37]/30 transition"
+                  >
+                    切換為「{clean}（{r.input.year}/{r.input.month}/{r.input.day}）」的行動月曆 ›
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            onStartOwnReport && (
+              <button
+                type="button"
+                onClick={onStartOwnReport}
+                className="w-full py-3.5 rounded-xl bg-gradient-to-r from-[#C81E3A] to-[#9E142C] text-white font-black text-xs hover:brightness-110 transition shadow-lg"
+              >
+                立即排我的八字命書・開啟專屬行動月曆 ›
+              </button>
+            )
+          )}
+        </div>
+      ) : subStatus === 'free' ? (
+        <>
+          <div className="space-y-1">
+            <span className="inline-block text-[10px] px-2.5 py-0.5 rounded-full bg-[#D4AF37]/20 border border-[#D4AF37]/50 text-[#F3D57C] font-bold">
+              UNLOCK THIS CHART · 1 YEAR
+            </span>
+            <h2 className="font-serif-tc text-lg font-black text-white">
+              解鎖這份命盤的一年行事曆
+            </h2>
+            <p className="text-[11px] text-[#FFE184] font-bold">
+              對象命盤：{chartLabel}
+            </p>
+            <p className="text-xs font-bold text-[#F3D57C]">
+              <span className="line-through text-zinc-400 font-normal mr-1.5">
+                原價 NT${CALENDAR_ORIGINAL_PRICE_TWD}／年
+              </span>
+              {CALENDAR_PRICE_LABEL}
+            </p>
+            <p className="text-xs text-zinc-200 leading-relaxed">
+              購買日起算一整年（今日解鎖可用至{' '}
+              <strong className="text-white">
+                {formatSlashDate(addOneYearInclusiveYmd(todayYmd))}
+              </strong>
+              ），僅解鎖這一份命盤的全部好日子與 .ics 匯入（其他命盤維持免費預覽，需各自解鎖）。
+            </p>
+          </div>
+
+          {!lineUser ? (
+            <div className="space-y-2">
+              <button
+                type="button"
+                onClick={onLineLogin}
+                className="w-full py-3.5 rounded-xl bg-[#06C755] hover:bg-[#05b34c] text-white font-black text-xs transition shadow-lg"
+              >
+                用 LINE 登入後解鎖這份命盤的一年行事曆（NT$49／年）
+              </button>
+              <p className="text-[11px] text-zinc-300 text-center">
+                一次付費僅解鎖這一份命盤一年・每年續費一次・不自動扣款
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              <button
+                type="button"
+                disabled={paying}
+                onClick={handleEcpayCheckout}
+                className="w-full py-3.5 rounded-xl bg-gradient-to-r from-[#C81E3A] to-[#9E142C] text-white font-black text-sm crimson-glow hover:brightness-110 disabled:opacity-50 transition"
+              >
+                {paying ? '正在前往綠界安全結帳頁…' : '解鎖這份命盤的一年行事曆 NT$49／年'}
+              </button>
+              <p className="text-[11px] text-zinc-300 text-center">
+                一次付費僅解鎖這一份命盤一年・每年續費一次・不自動扣款
+              </p>
+            </div>
+          )}
+        </>
+      ) : (
+        <>
+          <div className="space-y-1">
+            <span className="inline-block text-[10px] px-2.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 font-bold">
+              {subStatus === 'grace' ? 'RENEW THIS CHART' : 'ACTIVE · ANNUAL RENEWAL'}
+            </span>
+            <h2 className="font-serif-tc text-lg font-black text-white">
+              {subStatus === 'grace'
+                ? '續費恢復這份命盤的行事曆與 .ics 下載'
+                : '續費這份命盤的一年行事曆（延長一年）'}
+            </h2>
+            <p className="text-[11px] text-[#FFE184] font-bold">
+              對象命盤：{chartLabel}
+            </p>
+            <p className="text-xs font-bold text-[#F3D57C]">
+              {subStatus === 'grace' && unlockEnd
+                ? `原訂閱已於 ${formatSlashDate(unlockEnd)} 到期`
+                : unlockEnd
+                ? `目前已解鎖至 ${formatSlashDate(unlockEnd)}`
+                : ''}
+            </p>
+            <p className="text-xs text-zinc-200 leading-relaxed">
+              {subStatus === 'active'
+                ? '提早續費不吃掉天數：續費成功後，這份命盤的到期日將從舊到期日的隔天自動往後延一整年。'
+                : '已到期續費將從今日起算一整年，完成付款後立即恢復這份命盤的 .ics 行事曆下載。'}
+            </p>
+          </div>
+
+          <div className="space-y-2">
+            <button
+              type="button"
+              disabled={paying}
+              onClick={handleEcpayCheckout}
+              className="w-full py-3.5 rounded-xl bg-gradient-to-r from-[#C81E3A] to-[#9E142C] text-white font-black text-sm crimson-glow hover:brightness-110 disabled:opacity-50 transition"
+            >
+              {paying ? '正在前往綠界安全結帳頁…' : '續費這份命盤的一年行事曆 NT$49／年'}
+            </button>
+            <p className="text-[11px] text-zinc-300 text-center">
+              僅續費這一份命盤・每年續費一次・不自動扣款
+            </p>
+          </div>
+        </>
+      )}
+
+      {payError && (
+        <p className="text-xs text-rose-300 font-bold text-center">{payError}</p>
+      )}
+
+      {!isSample && lineUser && (
+        <div className="space-y-3 pt-1">
+          <a
+            href="https://lin.ee/Y32sNpjt"
+            target="_blank"
+            rel="noreferrer"
+            className="w-full py-2.5 rounded-xl bg-white/[0.06] border border-white/15 text-zinc-200 text-xs font-medium flex items-center justify-center gap-1.5 hover:bg-white/10 transition"
+          >
+            付款有問題？私訊天心仙姑「月曆」協助開通 <ExternalLink className="w-3.5 h-3.5" />
+          </a>
+
+          {/* One-Time Unlock Code Form (Validated on Workers + D1, 1 code = 1 chart) */}
+          <form
+            onSubmit={handleRedeemCode}
+            className="pt-3 border-t border-white/10 space-y-2"
+          >
+            <label className="text-xs text-zinc-200 font-bold flex items-center gap-1.5">
+              <KeyRound className="w-3.5 h-3.5 text-[#F3D57C]" /> 已有解鎖碼？輸入立即解鎖「{ownerName}」一年
+            </label>
+            <div className="flex items-center gap-2">
+              <input
+                type="text"
+                value={unlockCode}
+                onChange={(e) => {
+                  setUnlockCode(e.target.value.toUpperCase());
+                  setRedeemMsg(null);
+                }}
+                placeholder="輸入解鎖碼（如 CAL-XXXXXX）"
+                className="flex-1 px-3 py-2.5 rounded-xl bg-black/45 border border-white/20 text-xs text-white font-mono placeholder:text-zinc-400 focus:outline-none focus:border-[#D4AF37]"
+              />
+              <button
+                type="submit"
+                disabled={redeeming}
+                className="px-4 py-2.5 rounded-xl bg-[#D4AF37] text-[#170C10] text-xs font-black hover:brightness-110 disabled:opacity-50 shrink-0"
+              >
+                {redeeming ? '驗證中…' : '套用'}
+              </button>
+            </div>
+            {redeemMsg && (
+              <p
+                className={`text-xs font-bold flex items-center gap-1 ${
+                  redeemMsg.type === 'ok' ? 'text-emerald-300' : 'text-rose-300'
+                }`}
+              >
+                {redeemMsg.type === 'ok' && <CheckCircle2 className="w-3.5 h-3.5" />}
+                {redeemMsg.text}
+              </p>
+            )}
+          </form>
+        </div>
+      )}
+    </section>
+  );
+
   return (
     <div className="min-h-screen w-full max-w-[430px] mx-auto shrine-bg border-x border-white/5 pb-16 relative">
       {/* Sticky Top Header */}
@@ -562,6 +769,9 @@ export const BaziCalendar: React.FC<BaziCalendarProps> = ({
           )}
         </section>
 
+        {/* Top Full Purchase / Renewal Card (Right below Free Preview card so users don't have to scroll to bottom) */}
+        {!isSample && subStatus !== 'active' && renderActionCard(false)}
+
         {/* Category Filter Pills */}
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
           {FILTER_OPTIONS.map((opt) => (
@@ -783,210 +993,7 @@ export const BaziCalendar: React.FC<BaziCalendarProps> = ({
         </section>
 
         {/* Bottom Action Card: Strictly either Sample Guard, Unlock (for free), OR Renewal (for active/grace) */}
-        <section
-          ref={unlockBoxRef}
-          className="rounded-3xl p-5 bg-gradient-to-b from-[#2B121D] via-[#18121E] to-[#121018] border border-[#D4AF37]/50 space-y-4 shadow-2xl"
-        >
-          {isSample ? (
-            <div className="space-y-3">
-              <div className="space-y-1">
-                <span className="inline-block text-[10px] px-2.5 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/45 text-amber-200 font-bold">
-                  SAMPLE PREVIEW
-                </span>
-                <h2 className="font-serif-tc text-lg font-black text-white">
-                  請先切換為你自己的命盤再解鎖
-                </h2>
-                <p className="text-xs text-zinc-200 leading-relaxed">
-                  行動月曆解鎖採<strong className="text-white">「單一命盤獨立解鎖制」</strong>（一次付費僅解鎖指定那一份命盤一年，NT$49／年）。目前為「{ownerName}」範例命盤，請先選擇你的命盤或排一份自己的命書後再解鎖。
-                </p>
-              </div>
-              {savedReports.length > 0 && onSelectReport ? (
-                <div className="space-y-1.5">
-                  {savedReports.map((r) => {
-                    const clean = r.input.name.replace(/（.*?）|\(.*?\)/g, '').trim() || '善信';
-                    return (
-                      <button
-                        key={r.id}
-                        type="button"
-                        onClick={() => {
-                          onSelectReport(r);
-                          showToast(`✓ 已切換為「${clean}」的行動月曆`);
-                        }}
-                        className="w-full py-2.5 px-3 rounded-xl bg-[#D4AF37]/20 border border-[#D4AF37]/50 text-[#F3D57C] text-xs font-black hover:bg-[#D4AF37]/30 transition"
-                      >
-                        切換為「{clean}（{r.input.year}/{r.input.month}/{r.input.day}）」的行動月曆 ›
-                      </button>
-                    );
-                  })}
-                </div>
-              ) : (
-                onStartOwnReport && (
-                  <button
-                    type="button"
-                    onClick={onStartOwnReport}
-                    className="w-full py-3.5 rounded-xl bg-gradient-to-r from-[#C81E3A] to-[#9E142C] text-white font-black text-xs hover:brightness-110 transition shadow-lg"
-                  >
-                    立即排我的八字命書・開啟專屬行動月曆 ›
-                  </button>
-                )
-              )}
-            </div>
-          ) : subStatus === 'free' ? (
-            <>
-              <div className="space-y-1">
-                <span className="inline-block text-[10px] px-2.5 py-0.5 rounded-full bg-[#D4AF37]/20 border border-[#D4AF37]/50 text-[#F3D57C] font-bold">
-                  UNLOCK THIS CHART · 1 YEAR
-                </span>
-                <h2 className="font-serif-tc text-lg font-black text-white">
-                  解鎖這份命盤的一年行事曆
-                </h2>
-                <p className="text-[11px] text-[#FFE184] font-bold">
-                  對象命盤：{chartLabel}
-                </p>
-                <p className="text-xs font-bold text-[#F3D57C]">
-                  <span className="line-through text-zinc-400 font-normal mr-1.5">
-                    原價 NT${CALENDAR_ORIGINAL_PRICE_TWD}／年
-                  </span>
-                  {CALENDAR_PRICE_LABEL}
-                </p>
-                <p className="text-xs text-zinc-200 leading-relaxed">
-                  購買日起算一整年（今日解鎖可用至{' '}
-                  <strong className="text-white">
-                    {formatSlashDate(addOneYearInclusiveYmd(todayYmd))}
-                  </strong>
-                  ），僅解鎖這一份命盤的全部好日子與 .ics 匯入（其他命盤維持免費預覽，需各自解鎖）。
-                </p>
-              </div>
-
-              {!lineUser ? (
-                <div className="space-y-2">
-                  <button
-                    type="button"
-                    onClick={onLineLogin}
-                    className="w-full py-3.5 rounded-xl bg-[#06C755] hover:bg-[#05b34c] text-white font-black text-xs transition shadow-lg"
-                  >
-                    用 LINE 登入後解鎖這份命盤的一年行事曆（NT$49／年）
-                  </button>
-                  <p className="text-[11px] text-zinc-300 text-center">
-                    一次付費僅解鎖這一份命盤一年・每年續費一次・不自動扣款
-                  </p>
-                </div>
-              ) : (
-                <div className="space-y-2">
-                  <button
-                    type="button"
-                    disabled={paying}
-                    onClick={handleEcpayCheckout}
-                    className="w-full py-3.5 rounded-xl bg-gradient-to-r from-[#C81E3A] to-[#9E142C] text-white font-black text-sm crimson-glow hover:brightness-110 disabled:opacity-50 transition"
-                  >
-                    {paying ? '正在前往綠界安全結帳頁…' : '解鎖這份命盤的一年行事曆 NT$49／年'}
-                  </button>
-                  <p className="text-[11px] text-zinc-300 text-center">
-                    一次付費僅解鎖這一份命盤一年・每年續費一次・不自動扣款
-                  </p>
-                </div>
-              )}
-            </>
-          ) : (
-            <>
-              <div className="space-y-1">
-                <span className="inline-block text-[10px] px-2.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 font-bold">
-                  {subStatus === 'grace' ? 'RENEW THIS CHART' : 'ACTIVE · ANNUAL RENEWAL'}
-                </span>
-                <h2 className="font-serif-tc text-lg font-black text-white">
-                  {subStatus === 'grace'
-                    ? '續費恢復這份命盤的行事曆與 .ics 下載'
-                    : '續費這份命盤的一年行事曆（延長一年）'}
-                </h2>
-                <p className="text-[11px] text-[#FFE184] font-bold">
-                  對象命盤：{chartLabel}
-                </p>
-                <p className="text-xs font-bold text-[#F3D57C]">
-                  {subStatus === 'grace' && unlockEnd
-                    ? `原訂閱已於 ${formatSlashDate(unlockEnd)} 到期`
-                    : unlockEnd
-                    ? `目前已解鎖至 ${formatSlashDate(unlockEnd)}`
-                    : ''}
-                </p>
-                <p className="text-xs text-zinc-200 leading-relaxed">
-                  {subStatus === 'active'
-                    ? '提早續費不吃掉天數：續費成功後，這份命盤的到期日將從舊到期日的隔天自動往後延一整年。'
-                    : '已到期續費將從今日起算一整年，完成付款後立即恢復這份命盤的 .ics 行事曆下載。'}
-                </p>
-              </div>
-
-              <div className="space-y-2">
-                <button
-                  type="button"
-                  disabled={paying}
-                  onClick={handleEcpayCheckout}
-                  className="w-full py-3.5 rounded-xl bg-gradient-to-r from-[#C81E3A] to-[#9E142C] text-white font-black text-sm crimson-glow hover:brightness-110 disabled:opacity-50 transition"
-                >
-                  {paying ? '正在前往綠界安全結帳頁…' : '續費這份命盤的一年行事曆 NT$49／年'}
-                </button>
-                <p className="text-[11px] text-zinc-300 text-center">
-                  僅續費這一份命盤・每年續費一次・不自動扣款
-                </p>
-              </div>
-            </>
-          )}
-
-          {payError && (
-            <p className="text-xs text-rose-300 font-bold text-center">{payError}</p>
-          )}
-
-          {!isSample && lineUser && (
-            <div className="space-y-3 pt-1">
-              <a
-                href="https://lin.ee/Y32sNpjt"
-                target="_blank"
-                rel="noreferrer"
-                className="w-full py-2.5 rounded-xl bg-white/[0.06] border border-white/15 text-zinc-200 text-xs font-medium flex items-center justify-center gap-1.5 hover:bg-white/10 transition"
-              >
-                付款有問題？私訊天心仙姑「月曆」協助開通 <ExternalLink className="w-3.5 h-3.5" />
-              </a>
-
-              {/* One-Time Unlock Code Form (Validated on Workers + D1, 1 code = 1 chart) */}
-              <form
-                onSubmit={handleRedeemCode}
-                className="pt-3 border-t border-white/10 space-y-2"
-              >
-                <label className="text-xs text-zinc-200 font-bold flex items-center gap-1.5">
-                  <KeyRound className="w-3.5 h-3.5 text-[#F3D57C]" /> 已有解鎖碼？輸入立即解鎖「{ownerName}」一年
-                </label>
-                <div className="flex items-center gap-2">
-                  <input
-                    type="text"
-                    value={unlockCode}
-                    onChange={(e) => {
-                      setUnlockCode(e.target.value.toUpperCase());
-                      setRedeemMsg(null);
-                    }}
-                    placeholder="輸入解鎖碼（如 CAL-XXXXXX）"
-                    className="flex-1 px-3 py-2.5 rounded-xl bg-black/45 border border-white/20 text-xs text-white font-mono placeholder:text-zinc-400 focus:outline-none focus:border-[#D4AF37]"
-                  />
-                  <button
-                    type="submit"
-                    disabled={redeeming}
-                    className="px-4 py-2.5 rounded-xl bg-[#D4AF37] text-[#170C10] text-xs font-black hover:brightness-110 disabled:opacity-50 shrink-0"
-                  >
-                    {redeeming ? '驗證中…' : '套用'}
-                  </button>
-                </div>
-                {redeemMsg && (
-                  <p
-                    className={`text-xs font-bold flex items-center gap-1 ${
-                      redeemMsg.type === 'ok' ? 'text-emerald-300' : 'text-rose-300'
-                    }`}
-                  >
-                    {redeemMsg.type === 'ok' && <CheckCircle2 className="w-3.5 h-3.5" />}
-                    {redeemMsg.text}
-                  </p>
-                )}
-              </form>
-            </div>
-          )}
-        </section>
+        {renderActionCard(true)}
       </div>
     </div>
   );
