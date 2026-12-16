@@ -729,8 +729,7 @@ export const ReportReader: React.FC<ReportReaderProps> = ({
                   ✦ 兩套命盤，看你一生——輪到排你自己的終身命盤
                 </p>
                 <p className="text-xs text-zinc-200 leading-relaxed">
-                  八字看先天命盤，象棋卜卦 32 支看 0 到 80 歲，雙盤對照，寫成你的完整&nbsp;
-                  <span className="text-[#F3D57C] font-bold">18 頁終身命盤</span>（含總格、事業格、情感格與 0–80 歲流年）。
+                  八字看先天命盤，象棋卜卦 32 支看 0 到 80 歲，雙盤對照，寫成你的完整 <span className="text-[#F3D57C] font-bold ml-0.5">18 頁終身命盤</span>（含總格、事業格、情感格與 0–80 歲流年）。
                 </p>
                 {(() => {
                   const lifePrice = getLifeReportPriceInfo();
