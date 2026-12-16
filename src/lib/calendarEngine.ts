@@ -304,10 +304,11 @@ export function addMonthsToYmd(startYmd: string, months: number): string {
 }
 
 function getSolarTermDatesForYear(targetYear: number): Array<{ name: string; dateStr: string }> {
-  // Scan from targetYear-01-01 to (targetYear+1)-01-12 so 12 solar-term months align cleanly with Jan (小寒) .. Dec (大雪)
+  // Scan from targetYear-01-01 to (targetYear+1)-02-10 so the annual subscription covers
+  // targetYear Jan (小寒) all the way through (targetYear+1) 立春前一日 (Feb 3) — 13 solar-term months.
   const found: Array<{ name: string; dateStr: string }> = [];
   const start = new Date(Date.UTC(targetYear, 0, 1));
-  const end = new Date(Date.UTC(targetYear + 1, 0, 12));
+  const end = new Date(Date.UTC(targetYear + 1, 1, 10));
 
   for (let cur = new Date(start); cur <= end; cur.setUTCDate(cur.getUTCDate() + 1)) {
     const y = cur.getUTCFullYear();
@@ -322,10 +323,10 @@ function getSolarTermDatesForYear(targetYear: number): Array<{ name: string; dat
     }
   }
 
-  // Starts with 小寒 of targetYear (Jan) through 小寒 of targetYear+1 (13 markers -> 12 months Jan..Dec)
+  // Starts with 小寒 of targetYear (Jan) through 立春 of targetYear+1 (14 markers -> 13 months, ending Feb 3 next year)
   const firstXiaoHan = found.findIndex((f) => f.name === '小寒');
-  if (firstXiaoHan === -1) return found.slice(0, 13);
-  return found.slice(firstXiaoHan, firstXiaoHan + 13);
+  if (firstXiaoHan === -1) return found.slice(0, 14);
+  return found.slice(firstXiaoHan, firstXiaoHan + 14);
 }
 
 function parseYmdToUtc(ymd: string): Date {
@@ -364,7 +365,7 @@ export function calculateBaziCalendar(
   const allLuckyDays: LuckyDay[] = [];
   const allAvoidDays: LuckyDay[] = [];
 
-  for (let i = 0; i < Math.min(12, markers.length - 1); i++) {
+  for (let i = 0; i < Math.min(13, markers.length - 1); i++) {
     const startDate = markers[i].dateStr;
     const endDate = prevDayYmd(markers[i + 1].dateStr);
     const solarTermName = markers[i].name;

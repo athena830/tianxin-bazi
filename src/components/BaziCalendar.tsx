@@ -344,7 +344,7 @@ export const BaziCalendar: React.FC<BaziCalendarProps> = ({
                     <Unlock className="w-4 h-4" /> 已解鎖 {CALENDAR_TARGET_YEAR} 整年行動月曆
                   </p>
                   <p className="text-[11px] text-zinc-200">
-                    12 個節氣月重點與全年好日子皆已開放，可一鍵匯入行事曆。
+                    完整 {calendar.months.length} 個節氣月（一路涵蓋至 {CALENDAR_TARGET_YEAR + 1}/02/03 立春前）與全年好日子皆已開放，可一鍵匯入行事曆。
                     {unlockedUntil && `（有效至 ${formatSlashDate(unlockedUntil.slice(0, 10))}）`}
                   </p>
                 </>
@@ -519,7 +519,9 @@ export const BaziCalendar: React.FC<BaziCalendarProps> = ({
                   <div className="space-y-0.5">
                     <div className="flex items-center gap-1.5 flex-wrap">
                       <span className="text-[11px] font-bold text-[#F3D57C]">
-                        第 {m.index} 月 · {m.solarTermName}換月
+                        {m.index <= 12
+                          ? `第 ${m.index} 月 · ${m.solarTermName}換月`
+                          : `${CALENDAR_TARGET_YEAR + 1} 年 1 月（跨年立春前）· ${m.solarTermName}換月`}
                       </span>
                       <span className="text-[10px] px-2 py-0.5 rounded bg-black/45 text-zinc-200 border border-white/10">
                         {m.ganZhi}月（{m.tenGod}）
@@ -671,7 +673,7 @@ export const BaziCalendar: React.FC<BaziCalendarProps> = ({
                       </p>
                       <p className="text-[11px] text-zinc-300">
                         整年 <span className="line-through text-zinc-400">原價 NT${CALENDAR_ORIGINAL_PRICE_TWD}</span>{' '}
-                        <strong className="text-[#F3D57C]">{CALENDAR_PRICE_LABEL}</strong> 解鎖 12 個月完整好日子與整年 .ics 匯入
+                        <strong className="text-[#F3D57C]">{CALENDAR_PRICE_LABEL}</strong> 解鎖全年完整好日子（一路至 {CALENDAR_TARGET_YEAR + 1}/02/03 立春前）與 .ics 匯入
                       </p>
                     </div>
                     <button
@@ -708,7 +710,7 @@ export const BaziCalendar: React.FC<BaziCalendarProps> = ({
                 {CALENDAR_PRICE_LABEL}
               </p>
               <p className="text-xs text-zinc-200 leading-relaxed">
-                一次解鎖全部 12 個節氣月重點、全年 {calendar.allLuckyDays.length} 個好日子（含「為什麼」解析）與整年 .ics 一鍵匯入，綁定 LINE 帳號換手機也能隨時下載。
+                一次解鎖完整 {calendar.months.length} 個節氣月重點（涵蓋 {CALENDAR_TARGET_YEAR}/01/05 至 {CALENDAR_TARGET_YEAR + 1}/02/03 立春前）、全年 {calendar.allLuckyDays.length} 個好日子（含「為什麼」解析）與整年 .ics 一鍵匯入，綁定 LINE 帳號換手機也能隨時下載。
               </p>
             </div>
 
