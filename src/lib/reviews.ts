@@ -1,3 +1,5 @@
+import { getLifeReportPriceInfo } from './pricing';
+
 export interface PublicReview {
   id: string;
   displayNameMasked: string;
@@ -152,13 +154,14 @@ export async function validateCoupon(
     if (!res.ok || !data.ok || !data.code || typeof data.finalPrice !== 'number') {
       return { ok: false, error: data.error || '優惠碼無效或已停用' };
     }
+    const priceInfo = getLifeReportPriceInfo();
     return {
       ok: true,
       coupon: {
         code: data.code,
         label: data.label || '',
-        originalPrice: data.originalPrice ?? 2000,
-        onlinePrice: data.onlinePrice ?? 680,
+        originalPrice: data.originalPrice ?? priceInfo.originalPrice,
+        onlinePrice: data.onlinePrice ?? priceInfo.currentPrice,
         finalPrice: data.finalPrice,
         maxUsesPerUser: data.maxUsesPerUser ?? 0,
       },

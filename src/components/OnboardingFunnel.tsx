@@ -7,6 +7,7 @@ import {
   savePendingLifeOrder,
   submitEcpayCheckoutForm,
 } from '../lib/payments';
+import { getLifeReportPriceInfo } from '../lib/pricing';
 import { redeemFreeCoupon, validateCoupon, type CouponInfo } from '../lib/reviews';
 import { CITY_LONGITUDES } from '../lib/baziEngine';
 import {
@@ -200,7 +201,8 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
     setConfirmDeleteSealedId(null);
   };
 
-  // Coupon & Checkout state (Original NT$2000 -> Online NT$680)
+  // Coupon & Checkout state (centralized pricing from src/lib/pricing.ts)
+  const lifePrice = getLifeReportPriceInfo();
   const [couponInput, setCouponInput] = useState('');
   const [appliedCoupon, setAppliedCoupon] = useState<CouponInfo | null>(null);
   const [couponChecking, setCouponChecking] = useState(false);
@@ -209,7 +211,9 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
   const [payError, setPayError] = useState<string | null>(null);
   const [redeeming, setRedeeming] = useState(false);
 
-  const finalPrice = appliedCoupon ? appliedCoupon.finalPrice : 680;
+  const finalPrice = appliedCoupon
+    ? Math.min(lifePrice.currentPrice, appliedCoupon.finalPrice)
+    : lifePrice.currentPrice;
 
   const handleApplyCoupon = async () => {
     setCouponError(null);
@@ -514,6 +518,15 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
               <p>4. 涵蓋學習、感情、婚姻、人際、事業、財富與健康。</p>
               <p>5. 結合八字十年大運，流年生命劇本至少排到 <strong className="text-white">80 歲</strong>。</p>
               <p>6. 離婚與人生重大劫數，不想知道就不講，想知道會告知化解方向。</p>
+            </div>
+
+            <div className="rounded-2xl bg-gradient-to-r from-[#2A111D] to-[#1A1324] border border-[#D4AF37]/45 px-4 py-3 text-xs space-y-1">
+              <p className="text-[#F3D57C] font-black">
+                ✦ 命書啟封費用：{lifePrice.priceBannerText}
+              </p>
+              <p className="text-[11px] text-zinc-300 leading-relaxed">
+                完成排盤後於最後一步透過綠界安全結帳啟封完整 18 頁終生命書（已買過的命盤永久保存於收藏庫，不會重複收費）。
+              </p>
             </div>
 
             <div className="space-y-2">
@@ -1023,14 +1036,18 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
               <div className="flex items-end justify-between gap-2">
                 <div>
                   <p className="text-xs font-bold text-[#F3D57C]">18 頁八字 × 32 顆象棋終生命書</p>
-                  <p className="text-[11px] text-zinc-300 mt-0.5">
-                    原價 <span className="line-through text-zinc-400">NT$ 2,000</span>
+                  <p className="text-[11px] text-zinc-200 mt-0.5 leading-snug">
                     {appliedCoupon ? (
-                      <span className="ml-2 text-emerald-300 font-bold">
-                        已套用優惠碼折抵
-                      </span>
+                      <>
+                        原價 <span className="line-through text-zinc-400">NT${lifePrice.originalPrice.toLocaleString('en-US')}</span>
+                        <span className="ml-2 text-emerald-300 font-bold">
+                          已套用優惠碼折抵
+                        </span>
+                      </>
                     ) : (
-                      <span className="ml-2 text-[#FF9BB0] font-bold">線上優惠 34 折</span>
+                      <span className="text-[#FFE184] font-bold">
+                        {lifePrice.priceBannerText}
+                      </span>
                     )}
                   </p>
                 </div>

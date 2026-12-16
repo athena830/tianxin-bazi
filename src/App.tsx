@@ -38,6 +38,7 @@ import { ReportLibrary } from './components/ReportLibrary';
 import { QuickChessModal } from './components/QuickChessModal';
 import { AdminReviewModal } from './components/AdminReviewModal';
 import { BaziCalendar } from './components/BaziCalendar';
+import { getLifeReportPriceInfo } from './lib/pricing';
 import { SafeImage } from './components/SafeImage';
 
 type ViewMode = 'home' | 'onboarding' | 'reader' | 'library' | 'calendar';
@@ -108,6 +109,7 @@ export default function App() {
   const [authToast, setAuthToast] = useState<string | null>(null);
   const [liveCount, setLiveCount] = useState(36);
   const demoReport = useMemo(() => createSampleReport(), []);
+  const lifePrice = getLifeReportPriceInfo();
 
   const refreshPublicReviews = async () => {
     const data = await fetchPublicReviews();
@@ -474,12 +476,13 @@ export default function App() {
                 onClick={() => setView('onboarding')}
                 className="w-full py-3.5 rounded-xl bg-gradient-to-r from-[#C81E3A] to-[#9E142C] text-white font-black text-sm crimson-glow hover:brightness-110 active:scale-[0.99] transition flex items-center justify-center gap-2"
               >
-                <Flame className="w-4 h-4 text-[#F3D57C]" /> 排雙修終生命書（18 頁完整版）
+                <Flame className="w-4 h-4 text-[#F3D57C]" /> 排雙修終生命書（18 頁・NT${lifePrice.currentPrice}）
               </button>
 
-              <div className="flex items-center justify-center gap-2 text-[11px] bg-black/45 rounded-lg py-1.5 px-3 border border-[#D4AF37]/25">
-                <span className="text-zinc-400 line-through">原價 NT$ 2,000</span>
-                <span className="text-[#F3D57C] font-black">線上優惠 NT$ 680</span>
+              <div className="flex items-center justify-center text-center text-[11px] bg-black/50 rounded-lg py-1.5 px-3 border border-[#D4AF37]/30">
+                <span className="text-[#F3D57C] font-bold leading-snug">
+                  {lifePrice.priceBannerText}
+                </span>
               </div>
 
               <div className="grid grid-cols-2 gap-2">

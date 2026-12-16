@@ -1,3 +1,5 @@
+import { getLifeReportPriceInfo } from '../src/lib/pricing';
+
 export interface Env {
   DB: D1Database;
   ASSETS: Fetcher;
@@ -741,13 +743,14 @@ ${body.chessStagesSummary}
           }
         }
 
+        const priceInfo = getLifeReportPriceInfo();
         return jsonResponse({
           ok: true,
           code: row.code,
           label: row.label,
-          originalPrice: 2000,
-          onlinePrice: 680,
-          finalPrice: row.final_price,
+          originalPrice: priceInfo.originalPrice,
+          onlinePrice: priceInfo.currentPrice,
+          finalPrice: Math.min(priceInfo.currentPrice, row.final_price),
           maxUsesPerUser: row.max_uses_per_user,
         });
       }
@@ -1307,7 +1310,8 @@ ${body.chessStagesSummary}
         let orderChartLabel = '';
 
         if (productType === 'life_report') {
-          amount = 680;
+          const priceInfo = getLifeReportPriceInfo();
+          amount = priceInfo.currentPrice;
           itemName = '天心仙姑18頁雙修終生命書';
           const code = (body.couponCode || '').trim().toUpperCase();
           if (code) {
@@ -1342,7 +1346,7 @@ ${body.chessStagesSummary}
                 );
               }
             }
-            amount = cRow.final_price;
+            amount = Math.min(priceInfo.currentPrice, cRow.final_price);
             appliedCouponCode = cRow.code;
           }
           if (amount <= 0) {

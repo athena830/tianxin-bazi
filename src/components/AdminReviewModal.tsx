@@ -5,6 +5,7 @@ import {
   fetchAdminCalendarCodes,
   type AdminCalendarCode,
 } from '../lib/calendarApi';
+import { getLifeReportPriceInfo } from '../lib/pricing';
 import {
   adminAdjustSelfTickets,
   fetchAdminCoupons,
@@ -398,7 +399,7 @@ export const AdminReviewModal: React.FC<AdminReviewModalProps> = ({
                 className="rounded-2xl p-3.5 bg-[#191523] border border-[#D4AF37]/35 space-y-2.5"
               >
                 <p className="text-xs font-bold text-[#F3D57C] flex items-center gap-1">
-                  <Plus className="w-3.5 h-3.5" /> 新增或更新優惠碼（命書原價 2,000 / 線上 680）
+                  <Plus className="w-3.5 h-3.5" /> 新增或更新優惠碼（{getLifeReportPriceInfo().shortLabel} / 原價 NT${getLifeReportPriceInfo().originalPrice.toLocaleString('en-US')}）
                 </p>
                 <div className="grid grid-cols-2 gap-2">
                   <input
