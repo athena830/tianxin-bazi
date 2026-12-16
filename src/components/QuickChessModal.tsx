@@ -16,6 +16,7 @@ import {
   type CrossAnalysis,
 } from '../lib/chessEngine';
 import type { LineUser } from '../lib/auth';
+import { createEcpayOrder, submitEcpayCheckoutForm } from '../lib/payments';
 import { consumeQuickChessTicket } from '../lib/reviews';
 import type { SavedQuickChess } from '../lib/storage';
 import { weaveQuickChessReading, type QuickChessDeepReading } from '../lib/storyWeaver';
@@ -63,7 +64,24 @@ export const QuickChessModal: React.FC<QuickChessModalProps> = ({
   const [confirmRedraw, setConfirmRedraw] = useState(false);
   const [consumingTicket, setConsumingTicket] = useState(false);
   const [ticketError, setTicketError] = useState<string | null>(null);
-  const [checkoutNotice, setCheckoutNotice] = useState(false);
+  const [buyingTickets, setBuyingTickets] = useState(false);
+  const [buyError, setBuyError] = useState<string | null>(null);
+
+  const handleBuyTicketsEcpay = async () => {
+    setBuyError(null);
+    if (!lineUser) {
+      onLineLogin?.();
+      return;
+    }
+    setBuyingTickets(true);
+    const res = await createEcpayOrder('quick_chess_3pack');
+    if (!res.ok || !res.actionUrl || !res.fields) {
+      setBuyingTickets(false);
+      setBuyError(res.error || '無法建立綠界訂單，請稍後再試');
+      return;
+    }
+    submitEcpayCheckoutForm(res.actionUrl, res.fields);
+  };
 
   useEffect(() => {
     if (!open) {
@@ -450,20 +468,25 @@ export const QuickChessModal: React.FC<QuickChessModalProps> = ({
 
                   <button
                     type="button"
-                    onClick={() => setCheckoutNotice(true)}
-                    className="w-full py-2.5 px-3 rounded-xl bg-gradient-to-r from-[#D4AF37] to-[#B68E25] text-[#170C10] text-xs font-black hover:brightness-110 transition shadow-lg flex items-center justify-center gap-1.5 flex-wrap"
+                    disabled={buyingTickets}
+                    onClick={handleBuyTicketsEcpay}
+                    className="w-full py-2.5 px-3 rounded-xl bg-gradient-to-r from-[#D4AF37] to-[#B68E25] text-[#170C10] text-xs font-black hover:brightness-110 disabled:opacity-50 transition shadow-lg flex items-center justify-center gap-1.5 flex-wrap"
                   >
-                    <span>🎟️ 立即加購單卦券（3 張組）</span>
-                    <span className="line-through opacity-70 font-bold text-[11px]">原價 NT$ 99</span>
-                    <span className="px-2 py-0.5 rounded-full bg-[#C81E3A] text-white text-[11px] font-black">
-                      限時優惠 NT$ 49
-                    </span>
+                    {buyingTickets ? (
+                      <span>正在前往綠界安全結帳頁…</span>
+                    ) : (
+                      <>
+                        <span>🎟️ 立即加購單卦券（3 張組）</span>
+                        <span className="line-through opacity-70 font-bold text-[11px]">原價 NT$ 99</span>
+                        <span className="px-2 py-0.5 rounded-full bg-[#C81E3A] text-white text-[11px] font-black">
+                          限時優惠 NT$ 49
+                        </span>
+                      </>
+                    )}
                   </button>
 
-                  {checkoutNotice && (
-                    <div className="rounded-xl bg-black/45 border border-[#D4AF37]/40 p-3 text-[11px] text-[#F7DF94] leading-relaxed">
-                      ✦ 線上刷卡金流系統維護升級中。如需立即儲值單卦券，歡迎直接點下方 LINE 官方帳號聯繫小幫手為您快速開通！
-                    </div>
+                  {buyError && (
+                    <p className="text-[11px] text-rose-300 font-bold text-center">{buyError}</p>
                   )}
 
                   <a

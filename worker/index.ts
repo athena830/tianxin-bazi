@@ -6,6 +6,155 @@ export interface Env {
   SESSION_SECRET?: string;
   GEMINI_API_KEY?: string;
   ADMIN_LINE_USER_IDS?: string;
+  ECPAY_MERCHANT_ID?: string;
+  ECPAY_HASH_KEY?: string;
+  ECPAY_HASH_IV?: string;
+  ECPAY_STAGE?: string;
+}
+
+// ==================== ECPAY AIO V5 HELPERS (SHA-256 CheckMacValue) ====================
+function ecpayUrlEncode(input: string): string {
+  // Matches .NET HttpUtility.UrlEncode (UTF-8, lowercase) required by ECPay AIO
+  return encodeURIComponent(input)
+    .replace(/%20/g, '+')
+    .replace(/'/g, '%27')
+    .replace(/~/g, '%7e')
+    .toLowerCase()
+    .replace(/%2d/g, '-')
+    .replace(/%5f/g, '_')
+    .replace(/%2e/g, '.')
+    .replace(/%21/g, '!')
+    .replace(/%2a/g, '*')
+    .replace(/%28/g, '(')
+    .replace(/%29/g, ')');
+}
+
+async function computeEcpayCheckMacValue(
+  params: Record<string, string>,
+  hashKey: string,
+  hashIV: string
+): Promise<string> {
+  const sortedKeys = Object.keys(params)
+    .filter((k) => k !== 'CheckMacValue')
+    .sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()));
+  const raw =
+    `HashKey=${hashKey}&` +
+    sortedKeys.map((k) => `${k}=${params[k]}`).join('&') +
+    `&HashIV=${hashIV}`;
+  const encoded = ecpayUrlEncode(raw);
+  const hashBuf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(encoded));
+  return Array.from(new Uint8Array(hashBuf))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('')
+    .toUpperCase();
+}
+
+function formatTaiwanTradeDate(date: Date): string {
+  // UTC+8 for Taiwan ECPay MerchantTradeDate: yyyy/MM/dd HH:mm:ss
+  const tw = new Date(date.getTime() + 8 * 60 * 60 * 1000);
+  const y = tw.getUTCFullYear();
+  const m = String(tw.getUTCMonth() + 1).padStart(2, '0');
+  const d = String(tw.getUTCDate()).padStart(2, '0');
+  const hh = String(tw.getUTCHours()).padStart(2, '0');
+  const mi = String(tw.getUTCMinutes()).padStart(2, '0');
+  const ss = String(tw.getUTCSeconds()).padStart(2, '0');
+  return `${y}/${m}/${d} ${hh}:${mi}:${ss}`;
+}
+
+function generateMerchantTradeNo(): string {
+  // Max 20 alphanumeric chars, unique per order
+  const now = new Date();
+  const tw = new Date(now.getTime() + 8 * 60 * 60 * 1000);
+  const stamp =
+    String(tw.getUTCFullYear()).slice(2) +
+    String(tw.getUTCMonth() + 1).padStart(2, '0') +
+    String(tw.getUTCDate()).padStart(2, '0') +
+    String(tw.getUTCHours()).padStart(2, '0') +
+    String(tw.getUTCMinutes()).padStart(2, '0') +
+    String(tw.getUTCSeconds()).padStart(2, '0');
+  const rand = Math.random().toString(36).slice(2, 6).toUpperCase().replace(/[^A-Z0-9]/g, 'X');
+  return `TX${stamp}${rand}`.slice(0, 20);
+}
+
+async function fulfillPaidEcpayOrder(
+  env: Env,
+  merchantTradeNo: string,
+  ecpayTradeNo: string,
+  paymentType: string
+): Promise<{ productType: string; userId: string } | null> {
+  const order = await env.DB.prepare(
+    `SELECT merchant_trade_no, user_id, product_type, amount, coupon_code, fulfilled
+     FROM orders WHERE merchant_trade_no = ?1`
+  )
+    .bind(merchantTradeNo)
+    .first<{
+      merchant_trade_no: string;
+      user_id: string;
+      product_type: string;
+      amount: number;
+      coupon_code: string;
+      fulfilled: number;
+    }>();
+
+  if (!order) return null;
+
+  const nowDate = new Date();
+  const now = nowDate.toISOString();
+
+  // Atomic idempotent claim so ReturnURL + OrderResultURL NEVER double-credit
+  const claim = await env.DB.prepare(
+    `UPDATE orders
+     SET status = 'paid', fulfilled = 1, ecpay_trade_no = ?1, payment_type = ?2, paid_at = ?3
+     WHERE merchant_trade_no = ?4 AND fulfilled = 0`
+  )
+    .bind(ecpayTradeNo, paymentType, now, merchantTradeNo)
+    .run();
+
+  if ((claim.meta?.changes ?? 0) === 1) {
+    if (order.product_type === 'quick_chess_3pack') {
+      await env.DB.prepare(
+        `UPDATE users SET quick_chess_tickets = quick_chess_tickets + 3 WHERE line_user_id = ?1`
+      )
+        .bind(order.user_id)
+        .run();
+    } else if (order.product_type === 'calendar_2027') {
+      const oneYearLater = new Date(nowDate);
+      oneYearLater.setUTCFullYear(oneYearLater.getUTCFullYear() + 1);
+      const yearEndIso = '2028-02-04T23:59:59.000Z';
+      const unlockedUntil =
+        oneYearLater.toISOString() > yearEndIso ? oneYearLater.toISOString() : yearEndIso;
+
+      await env.DB.prepare(
+        `INSERT INTO calendar_access (line_user_id, target_year, started_at, unlocked, unlocked_until, unlock_source, updated_at)
+         VALUES (?1, 2027, ?2, 1, ?3, ?4, ?2)
+         ON CONFLICT(line_user_id, target_year) DO UPDATE SET
+           unlocked = 1,
+           unlocked_until = excluded.unlocked_until,
+           unlock_source = excluded.unlock_source,
+           updated_at = excluded.updated_at`
+      )
+        .bind(order.user_id, now, unlockedUntil, `ecpay:${merchantTradeNo}`)
+        .run();
+    } else if (order.product_type === 'life_report' && order.coupon_code) {
+      await env.DB.prepare(
+        `UPDATE coupons SET used_count = used_count + 1 WHERE code = ?1`
+      )
+        .bind(order.coupon_code)
+        .run();
+    }
+
+    console.log(
+      JSON.stringify({
+        event: 'ecpay_order_fulfilled',
+        merchantTradeNo,
+        productType: order.product_type,
+        userId: order.user_id,
+        amount: order.amount,
+      })
+    );
+  }
+
+  return { productType: order.product_type, userId: order.user_id };
 }
 
 const DEFAULT_ADMIN_LINE_IDS = ['U764aef8b9529ab525363445bdec4b1e7'];
@@ -140,7 +289,92 @@ export default {
           storage: 'cloudflare-d1',
           lineConfigured: Boolean(env.LINE_CHANNEL_ID && env.LINE_CHANNEL_SECRET),
           geminiConfigured: Boolean(env.GEMINI_API_KEY),
+          ecpayConfigured: Boolean(
+            env.ECPAY_MERCHANT_ID && env.ECPAY_HASH_KEY && env.ECPAY_HASH_IV
+          ),
         });
+      }
+
+      // === ECPAY SERVER-TO-SERVER PAYMENT NOTIFY (ReturnURL) ===
+      if (pathname === '/api/payments/ecpay/notify' && request.method === 'POST') {
+        if (!env.ECPAY_HASH_KEY || !env.ECPAY_HASH_IV) {
+          return new Response('0|Unconfigured', { status: 500 });
+        }
+        const formData = await request.formData();
+        const params: Record<string, string> = {};
+        for (const [k, v] of formData.entries()) {
+          params[k] = typeof v === 'string' ? v : '';
+        }
+        const receivedMac = (params.CheckMacValue || '').toUpperCase();
+        const expectedMac = await computeEcpayCheckMacValue(
+          params,
+          env.ECPAY_HASH_KEY,
+          env.ECPAY_HASH_IV
+        );
+        if (!receivedMac || receivedMac !== expectedMac) {
+          console.error(JSON.stringify({ event: 'ecpay_notify_mac_mismatch' }));
+          return new Response('0|CheckMacValue Error', { status: 400 });
+        }
+
+        const tradeNo = params.MerchantTradeNo || '';
+        if (params.RtnCode === '1' && tradeNo) {
+          await fulfillPaidEcpayOrder(
+            env,
+            tradeNo,
+            params.TradeNo || '',
+            params.PaymentType || ''
+          );
+        } else if (tradeNo) {
+          await env.DB.prepare(
+            `UPDATE orders SET status = 'failed' WHERE merchant_trade_no = ?1 AND status = 'pending'`
+          )
+            .bind(tradeNo)
+            .run();
+        }
+        return new Response('1|OK', {
+          status: 200,
+          headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+        });
+      }
+
+      // === ECPAY BROWSER REDIRECT RESULT (OrderResultURL) ===
+      if (pathname === '/api/payments/ecpay/result' && request.method === 'POST') {
+        if (!env.ECPAY_HASH_KEY || !env.ECPAY_HASH_IV) {
+          return Response.redirect(`${url.origin}/?payment=error`, 303);
+        }
+        const formData = await request.formData();
+        const params: Record<string, string> = {};
+        for (const [k, v] of formData.entries()) {
+          params[k] = typeof v === 'string' ? v : '';
+        }
+        const receivedMac = (params.CheckMacValue || '').toUpperCase();
+        const expectedMac = await computeEcpayCheckMacValue(
+          params,
+          env.ECPAY_HASH_KEY,
+          env.ECPAY_HASH_IV
+        );
+        const tradeNo = params.MerchantTradeNo || '';
+        if (!receivedMac || receivedMac !== expectedMac) {
+          return Response.redirect(`${url.origin}/?payment=mac_error`, 303);
+        }
+
+        if (params.RtnCode === '1' && tradeNo) {
+          const fulfilled = await fulfillPaidEcpayOrder(
+            env,
+            tradeNo,
+            params.TradeNo || '',
+            params.PaymentType || ''
+          );
+          const prod = fulfilled?.productType || 'unknown';
+          return Response.redirect(
+            `${url.origin}/?payment=success&product=${encodeURIComponent(prod)}&order=${encodeURIComponent(tradeNo)}`,
+            303
+          );
+        }
+        return Response.redirect(
+          `${url.origin}/?payment=pending&order=${encodeURIComponent(tradeNo)}`,
+          303
+        );
       }
 
       // === BACKEND GEMINI AI: QUICK CHESS 3-LAYER READING ===
@@ -833,6 +1067,147 @@ ${body.chessStagesSummary}
           .bind(code)
           .run();
         return jsonResponse({ ok: true, code });
+      }
+
+      // === ECPAY CREATE ORDER (Authenticated LINE User) ===
+      if (pathname === '/api/payments/ecpay/create' && request.method === 'POST') {
+        if (!env.ECPAY_MERCHANT_ID || !env.ECPAY_HASH_KEY || !env.ECPAY_HASH_IV) {
+          return jsonResponse({ ok: false, error: '金流設定尚未完成，請稍後再試' }, 503);
+        }
+
+        const body = (await request.json()) as {
+          productType?: 'life_report' | 'calendar_2027' | 'quick_chess_3pack';
+          couponCode?: string;
+        };
+        const productType = body.productType;
+        if (
+          productType !== 'life_report' &&
+          productType !== 'calendar_2027' &&
+          productType !== 'quick_chess_3pack'
+        ) {
+          return jsonResponse({ ok: false, error: '無效的商品項目' }, 400);
+        }
+
+        let amount = 0;
+        let itemName = '';
+        let appliedCouponCode = '';
+
+        if (productType === 'life_report') {
+          amount = 680;
+          itemName = '天心仙姑18頁雙修終生命書';
+          const code = (body.couponCode || '').trim().toUpperCase();
+          if (code) {
+            const cRow = await env.DB.prepare(
+              `SELECT code, final_price, max_uses, used_count, is_active FROM coupons WHERE code = ?1`
+            )
+              .bind(code)
+              .first<{
+                code: string;
+                final_price: number;
+                max_uses: number;
+                used_count: number;
+                is_active: number;
+              }>();
+            if (!cRow || cRow.is_active !== 1 || (cRow.max_uses > 0 && cRow.used_count >= cRow.max_uses)) {
+              return jsonResponse({ ok: false, error: '優惠碼無效或已達使用上限' }, 400);
+            }
+            amount = cRow.final_price;
+            appliedCouponCode = cRow.code;
+          }
+          if (amount <= 0) {
+            return jsonResponse({ ok: false, error: '0 元優惠碼請直接免費啟封，無需結帳' }, 400);
+          }
+        } else if (productType === 'calendar_2027') {
+          amount = 49;
+          itemName = '天心仙姑2027行動月曆整年解鎖';
+        } else {
+          amount = 49;
+          itemName = '天心仙姑象棋單卦券3張組';
+        }
+
+        const merchantTradeNo = generateMerchantTradeNo();
+        const now = new Date();
+        const tradeDate = formatTaiwanTradeDate(now);
+
+        await env.DB.prepare(
+          `INSERT INTO orders (merchant_trade_no, user_id, product_type, amount, coupon_code, status, created_at)
+           VALUES (?1, ?2, ?3, ?4, ?5, 'pending', ?6)`
+        )
+          .bind(merchantTradeNo, user.id, productType, amount, appliedCouponCode, now.toISOString())
+          .run();
+
+        const params: Record<string, string> = {
+          MerchantID: env.ECPAY_MERCHANT_ID.trim(),
+          MerchantTradeNo: merchantTradeNo,
+          MerchantTradeDate: tradeDate,
+          PaymentType: 'aio',
+          TotalAmount: String(amount),
+          TradeDesc: 'TianxinXianguBazi',
+          ItemName: itemName,
+          ReturnURL: `${url.origin}/api/payments/ecpay/notify`,
+          OrderResultURL: `${url.origin}/api/payments/ecpay/result`,
+          ClientBackURL: `${url.origin}/?payment=return&product=${encodeURIComponent(productType)}&order=${encodeURIComponent(merchantTradeNo)}`,
+          ChoosePayment: 'ALL',
+          EncryptType: '1',
+        };
+
+        const checkMacValue = await computeEcpayCheckMacValue(
+          params,
+          env.ECPAY_HASH_KEY.trim(),
+          env.ECPAY_HASH_IV.trim()
+        );
+        params.CheckMacValue = checkMacValue;
+
+        const actionUrl =
+          env.ECPAY_STAGE === 'true'
+            ? 'https://payment-stage.ecpay.com.tw/Cashier/AioCheckOut/V5'
+            : 'https://payment.ecpay.com.tw/Cashier/AioCheckOut/V5';
+
+        console.log(
+          JSON.stringify({
+            event: 'ecpay_order_created',
+            merchantTradeNo,
+            productType,
+            amount,
+            userId: user.id,
+          })
+        );
+
+        return jsonResponse({
+          ok: true,
+          merchantTradeNo,
+          actionUrl,
+          fields: params,
+        });
+      }
+
+      // === CHECK ORDER STATUS (Authenticated LINE User) ===
+      if (pathname.startsWith('/api/payments/order/') && request.method === 'GET') {
+        const tradeNo = decodeURIComponent(pathname.slice('/api/payments/order/'.length));
+        const row = await env.DB.prepare(
+          `SELECT merchant_trade_no, product_type, amount, status, fulfilled, paid_at
+           FROM orders WHERE merchant_trade_no = ?1 AND user_id = ?2`
+        )
+          .bind(tradeNo, user.id)
+          .first<{
+            merchant_trade_no: string;
+            product_type: string;
+            amount: number;
+            status: string;
+            fulfilled: number;
+            paid_at: string;
+          }>();
+
+        if (!row) return jsonResponse({ ok: false, error: 'Order not found' }, 404);
+        return jsonResponse({
+          ok: true,
+          merchantTradeNo: row.merchant_trade_no,
+          productType: row.product_type,
+          amount: row.amount,
+          status: row.status,
+          fulfilled: Boolean(row.fulfilled),
+          paidAt: row.paid_at,
+        });
       }
 
       // === 2027 ACTION CALENDAR: STATUS & ONE-TIME UNLOCK CODE (LINE User Scoped) ===

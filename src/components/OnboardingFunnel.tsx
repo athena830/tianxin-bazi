@@ -1,7 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowLeft, ChevronRight, ExternalLink, Lock, ShieldCheck, Sparkles, Tag, Trash2 } from 'lucide-react';
+import { ArrowLeft, ChevronRight, Lock, ShieldCheck, Sparkles, Tag, Trash2 } from 'lucide-react';
 import type { BirthInput, CalendarType, FocusArea, Gender } from '../types/bazi';
 import type { LineUser } from '../lib/auth';
+import {
+  createEcpayOrder,
+  savePendingLifeOrder,
+  submitEcpayCheckoutForm,
+} from '../lib/payments';
 import { redeemFreeCoupon, validateCoupon, type CouponInfo } from '../lib/reviews';
 import { CITY_LONGITUDES } from '../lib/baziEngine';
 import {
@@ -200,14 +205,15 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
   const [appliedCoupon, setAppliedCoupon] = useState<CouponInfo | null>(null);
   const [couponChecking, setCouponChecking] = useState(false);
   const [couponError, setCouponError] = useState<string | null>(null);
-  const [checkoutNotice, setCheckoutNotice] = useState(false);
+  const [payingEcpay, setPayingEcpay] = useState(false);
+  const [payError, setPayError] = useState<string | null>(null);
   const [redeeming, setRedeeming] = useState(false);
 
   const finalPrice = appliedCoupon ? appliedCoupon.finalPrice : 680;
 
   const handleApplyCoupon = async () => {
     setCouponError(null);
-    setCheckoutNotice(false);
+    setPayError(null);
     const code = couponInput.trim().toUpperCase();
     if (!code) {
       setCouponError('請先輸入優惠碼');
@@ -225,7 +231,39 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
     setCouponInput(res.coupon.code);
   };
 
+  const buildOrderPayload = (): { input: BirthInput; chessLifeChart: ChessLifeChart } => {
+    const ownerName = name.trim() || '善信';
+    let finalChess = selectedSealedChart;
+    if (!finalChess) {
+      const piecesToUse = draftPieces32.length === 32 ? draftPieces32 : draw32LifePieces();
+      finalChess = buildChessLifeChart(piecesToUse, ownerName, chessMode);
+      const updatedSealed = saveSealedChessChart(finalChess);
+      setSealedCharts(updatedSealed);
+      void pushSealedChartToCloud(finalChess);
+    }
+    const payload: BirthInput = {
+      id: `order_tianxin_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      createdAt: new Date().toISOString(),
+      targetRelation: '本人／已獲本人同意',
+      name: ownerName,
+      gender,
+      calendarType,
+      year,
+      month,
+      day,
+      hour,
+      minute,
+      birthCity,
+      focusArea,
+      worryNote,
+      email: email.trim(),
+      revealSensitiveWarnings,
+    };
+    return { input: payload, chessLifeChart: finalChess };
+  };
+
   const handleFinalCheckoutOrUnlock = async () => {
+    setPayError(null);
     if (finalPrice === 0 && appliedCoupon) {
       setRedeeming(true);
       setCouponError(null);
@@ -238,7 +276,29 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
       handleSubmitAll();
       return;
     }
-    setCheckoutNotice(true);
+
+    // Paid tiers (NT$680 / NT$199 / NT$99): require LINE login so order & 18-page report bind cleanly
+    if (!lineUser) {
+      setPayError('請先於上方點擊「用 LINE 登入並綁定收藏庫」，再前往綠界結帳（資料會自動保留，付款後命書永久綁定您的帳號）');
+      return;
+    }
+
+    setPayingEcpay(true);
+    const res = await createEcpayOrder('life_report', appliedCoupon?.code);
+    if (!res.ok || !res.actionUrl || !res.fields || !res.merchantTradeNo) {
+      setPayingEcpay(false);
+      setPayError(res.error || '無法建立綠界訂單，請稍後再試');
+      return;
+    }
+
+    // Persist birth input & 32-piece chart across ECPay redirect
+    const built = buildOrderPayload();
+    savePendingLifeOrder({
+      merchantTradeNo: res.merchantTradeNo,
+      input: built.input,
+      chessLifeChart: built.chessLifeChart,
+    });
+    submitEcpayCheckoutForm(res.actionUrl, res.fields);
   };
 
   const handleSubmitAll = () => {
@@ -996,7 +1056,7 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
                       onClick={() => {
                         setAppliedCoupon(null);
                         setCouponInput('');
-                        setCheckoutNotice(false);
+                        setPayError(null);
                       }}
                       className="text-[11px] text-zinc-300 hover:text-white underline shrink-0"
                     >
@@ -1030,19 +1090,20 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
                 )}
               </div>
 
-              {checkoutNotice && finalPrice > 0 && (
-                <div className="rounded-xl bg-black/45 border border-[#D4AF37]/40 p-3 space-y-2">
-                  <p className="text-[11px] text-[#F7DF94] leading-relaxed">
-                    ✦ 線上刷卡金流系統維護升級中（您目前的方案為 <strong className="text-white">NT$ {finalPrice}</strong>）。歡迎點擊下方 LINE 官方帳號由專人為您快速開通，或輸入 0 元體驗碼立即啟封！
+              {payError && (
+                <div className="rounded-xl bg-rose-500/15 border border-rose-500/40 p-3 space-y-2">
+                  <p className="text-[11px] text-rose-200 leading-relaxed font-medium">
+                    {payError}
                   </p>
-                  <a
-                    href="https://lin.ee/Y32sNpjt"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="w-full py-2 rounded-lg bg-[#06C755]/25 border border-[#06C755]/50 text-[#7CF0A6] text-xs font-bold flex items-center justify-center gap-1.5 hover:bg-[#06C755]/35 transition"
-                  >
-                    聯繫天心仙姑 LINE 官方帳號快速開通 <ExternalLink className="w-3.5 h-3.5" />
-                  </a>
+                  {!lineUser && (
+                    <button
+                      type="button"
+                      onClick={handleStep8LineLogin}
+                      className="w-full py-2 rounded-lg bg-[#06C755] hover:bg-[#05b34c] text-white text-xs font-black transition"
+                    >
+                      立即用 LINE 登入（保留剛排好的 32 顆棋局）
+                    </button>
+                  )}
                 </div>
               )}
             </div>
@@ -1064,16 +1125,18 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
         ) : (
           <button
             type="button"
-            disabled={redeeming}
+            disabled={redeeming || payingEcpay}
             onClick={handleFinalCheckoutOrUnlock}
             className="w-full py-3.5 rounded-xl bg-gradient-to-r from-[#D4AF37] via-[#E5C158] to-[#C81E3A] text-white font-black text-sm shadow-xl hover:brightness-110 disabled:opacity-50 transition flex items-center justify-center gap-2"
           >
             <Sparkles className="w-4 h-4" />
             {redeeming
               ? '正在核銷優惠碼並啟封命書…'
+              : payingEcpay
+              ? '正在前往綠界安全結帳頁…'
               : finalPrice === 0
               ? '✓ 使用 0 元優惠碼・立即免費啟封 18 頁命書'
-              : `立即結帳啟封 18 頁命書（NT$ ${finalPrice}）`}
+              : `前往綠界安全結帳・啟封 18 頁命書（NT$ ${finalPrice}）`}
           </button>
         )}
       </div>

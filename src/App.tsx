@@ -7,6 +7,11 @@ import {
   type LineUser,
 } from './lib/auth';
 import { fetchPublicReviews, type PublicReview } from './lib/reviews';
+import {
+  clearPendingLifeOrder,
+  fetchOrderStatus,
+  loadPendingLifeOrder,
+} from './lib/payments';
 import type { BirthInput, GeneratedReport } from './types/bazi';
 import type { ChessLifeChart } from './lib/chessEngine';
 import { calculateBaziChart } from './lib/baziEngine';
@@ -121,15 +126,40 @@ export default function App() {
     return () => clearInterval(timer);
   }, []);
 
-  // Check LINE login session & hydrate user's isolated D1 vault
+  // Check LINE login session, ECPay return status & hydrate user's isolated D1 vault
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const loginStatus = params.get('login');
+    const paymentStatus = params.get('payment');
+    const paymentProduct = params.get('product');
+    const paymentOrder = params.get('order');
+
     if (loginStatus) {
       if (loginStatus === 'success') showAuthToast('✓ LINE 登入成功！已切換至你的專屬雲端收藏庫');
       else if (loginStatus === 'unconfigured')
         showAuthToast('LINE 登入尚未設定 Channel ID / Secret，請先至 Cloudflare 後台填入');
       else showAuthToast('LINE 登入未完成，請再試一次');
+    }
+
+    if (paymentStatus) {
+      if (paymentStatus === 'success') {
+        if (paymentProduct === 'quick_chess_3pack') {
+          showAuthToast('🎉 付款成功！3 張象棋單卦券已自動入帳您的 LINE 帳號');
+        } else if (paymentProduct === 'calendar_2027') {
+          showAuthToast('🎉 付款成功！2027 行動月曆整年已自動解鎖，隨時可下載整年 .ics');
+        } else if (paymentProduct === 'life_report') {
+          showAuthToast('🎉 付款成功！正在為您啟封專屬 18 頁雙修終生命書…');
+        } else {
+          showAuthToast('🎉 綠界付款成功！權益已自動開通');
+        }
+      } else if (paymentStatus === 'pending' || paymentStatus === 'return') {
+        showAuthToast('訂單已送出，完成付款後系統將自動開通您的專屬權益');
+      } else {
+        showAuthToast('付款未完成或驗證失敗，請再試一次或聯繫 LINE 官方帳號');
+      }
+    }
+
+    if (loginStatus || paymentStatus) {
       window.history.replaceState({}, '', window.location.pathname);
     }
 
@@ -140,6 +170,20 @@ export default function App() {
       setTicketBalance(state.tickets);
       setIsAdmin(state.isAdmin);
       if (state.authenticated) {
+        // Auto-unlock pending 18-page life report after returning from ECPay
+        if (
+          paymentOrder &&
+          (paymentStatus === 'success' || paymentStatus === 'return') &&
+          paymentProduct === 'life_report'
+        ) {
+          const orderCheck = await fetchOrderStatus(paymentOrder);
+          const pending = loadPendingLifeOrder();
+          if (orderCheck.ok && orderCheck.status === 'paid' && pending && pending.merchantTradeNo === paymentOrder) {
+            clearPendingLifeOrder();
+            void handleCompleteOnboarding(pending.input, pending.chessLifeChart);
+          }
+        }
+
         const cloudReports = await syncReportsFromCloud();
         if (cloudReports) setReports(cloudReports);
 

@@ -26,6 +26,7 @@ import {
   isMonthInFreeWindow,
 } from '../lib/calendarEngine';
 import { fetchCalendarStatus, redeemCalendarUnlockCode } from '../lib/calendarApi';
+import { createEcpayOrder, submitEcpayCheckoutForm } from '../lib/payments';
 import { downloadIcsFile, generateBaziCalendarIcs } from '../lib/ics';
 
 interface BaziCalendarProps {
@@ -83,8 +84,25 @@ export const BaziCalendar: React.FC<BaziCalendarProps> = ({
   const [unlockCode, setUnlockCode] = useState('');
   const [redeeming, setRedeeming] = useState(false);
   const [redeemMsg, setRedeemMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
-  const [payNotice, setPayNotice] = useState(false);
+  const [paying, setPaying] = useState(false);
+  const [payError, setPayError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+
+  const handleEcpayCheckout = async () => {
+    setPayError(null);
+    if (!lineUser) {
+      onLineLogin();
+      return;
+    }
+    setPaying(true);
+    const res = await createEcpayOrder('calendar_2027');
+    if (!res.ok || !res.actionUrl || !res.fields) {
+      setPaying(false);
+      setPayError(res.error || '無法建立綠界訂單，請稍後再試或改用下方私訊解鎖碼');
+      return;
+    }
+    submitEcpayCheckoutForm(res.actionUrl, res.fields);
+  };
   const unlockBoxRef = useRef<HTMLDivElement>(null);
 
   // Clean owner name
@@ -586,27 +604,25 @@ export const BaziCalendar: React.FC<BaziCalendarProps> = ({
               <div className="space-y-3">
                 <button
                   type="button"
-                  onClick={() => setPayNotice(true)}
-                  className="w-full py-3.5 rounded-xl bg-gradient-to-r from-[#C81E3A] to-[#9E142C] text-white font-black text-sm crimson-glow hover:brightness-110 transition"
+                  disabled={paying}
+                  onClick={handleEcpayCheckout}
+                  className="w-full py-3.5 rounded-xl bg-gradient-to-r from-[#C81E3A] to-[#9E142C] text-white font-black text-sm crimson-glow hover:brightness-110 disabled:opacity-50 transition"
                 >
-                  整年 {CALENDAR_PRICE_LABEL} 立即解鎖
+                  {paying ? '正在前往綠界安全結帳頁…' : `整年 ${CALENDAR_PRICE_LABEL} 立即前往綠界付款`}
                 </button>
 
-                {payNotice && (
-                  <div className="rounded-xl bg-black/45 border border-[#D4AF37]/40 p-3 space-y-2 text-xs text-[#F7DF94] leading-relaxed">
-                    <p>
-                      ✦ 線上刷卡金流（綠界）開通作業中！您可先透過下方私訊天心仙姑輸入「月曆」，取得專屬一次性解鎖碼後於下方輸入即刻開通。
-                    </p>
-                    <a
-                      href="https://lin.ee/Y32sNpjt"
-                      target="_blank"
-                      rel="noreferrer"
-                      className="w-full py-2 rounded-lg bg-[#06C755]/25 border border-[#06C755]/50 text-[#7CF0A6] text-xs font-bold flex items-center justify-center gap-1.5 hover:bg-[#06C755]/35 transition"
-                    >
-                      私訊天心仙姑「月曆」取得解鎖碼 <ExternalLink className="w-3.5 h-3.5" />
-                    </a>
-                  </div>
+                {payError && (
+                  <p className="text-xs text-rose-300 font-bold text-center">{payError}</p>
                 )}
+
+                <a
+                  href="https://lin.ee/Y32sNpjt"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="w-full py-2.5 rounded-xl bg-white/[0.06] border border-white/15 text-zinc-200 text-xs font-medium flex items-center justify-center gap-1.5 hover:bg-white/10 transition"
+                >
+                  付款有問題？私訊天心仙姑「月曆」協助開通 <ExternalLink className="w-3.5 h-3.5" />
+                </a>
 
                 {/* One-Time Unlock Code Form (Validated on Workers + D1, 1 code = 1 LINE account) */}
                 <form
