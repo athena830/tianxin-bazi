@@ -547,10 +547,17 @@ export default function App() {
   }
 
   if (view === 'library') {
+    const reportIdSet = new Set(reports.map((r) => r.id));
     return (
       <>
+        {authToast && (
+          <div className="fixed top-16 left-1/2 -translate-x-1/2 z-50 w-[calc(100%-32px)] max-w-[390px] px-4 py-2.5 rounded-2xl bg-[#1A1522]/95 border border-[#D4AF37]/55 text-xs text-white text-center shadow-2xl">
+            {authToast}
+          </div>
+        )}
         <ReportLibrary
-          reports={reports}
+          charts={allCalendarCharts}
+          reportIds={reportIdSet}
           quickChessList={quickChessList}
           lineUser={lineUser}
           ticketBalance={ticketBalance}
@@ -560,11 +567,27 @@ export default function App() {
           onLineLogout={handleLineLogout}
           onBackHome={() => setView('home')}
           onOpenReport={handleOpenReport}
-          onOpenCalendar={(r) => handleOpenCalendar(r, 'library')}
+          onBuyLifeReport={handleUpgradeFromCalendar}
+          onOpenCalendar={(c) => handleOpenCalendar(c, 'library')}
+          onOpenLoveProduct={() =>
+            showAuthToast('感情正緣獨立專屬頁即將開放，敬請期待')
+          }
+          onBuyLoveProduct={() =>
+            showAuthToast('感情正緣獨立服務即將上線（購買終身命盤亦已包含正緣章節）')
+          }
+          onOpenAnnualProduct={(_c, yr) =>
+            showAuthToast(`${yr} 年運勢專屬頁即將開放，敬請期待`)
+          }
+          onBuyAnnualProduct={(_c, yr) =>
+            showAuthToast(`${yr} 年運勢獨立服務即將上線，敬請期待`)
+          }
           onDeleteReport={handleDeleteReport}
           onOpenQuickChess={handleOpenSavedQuickChess}
           onDeleteQuickChess={handleDeleteQuickChess}
-          onStartNew={() => setView('onboarding')}
+          onStartNew={() => {
+            setPrefillBirthProfile(null);
+            setView('onboarding');
+          }}
           onStartQuickChess={handleOpenNewQuickChess}
         />
         <BottomNav
@@ -649,7 +672,7 @@ export default function App() {
             onClick={() => setView('library')}
             className="text-xs px-2.5 py-1.5 rounded-full bg-white/5 border border-white/12 text-zinc-200 hover:border-[#D4AF37]/50 transition"
           >
-            收藏庫 ({reports.length + quickChessList.length})
+            收藏庫 ({allCalendarCharts.length + quickChessList.length})
           </button>
         </div>
       </header>
