@@ -619,7 +619,7 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
                     <ShieldCheck className="w-4 h-4 text-[#06C755]" /> 推薦：用 LINE 登入永久保存
                   </p>
                   <p className="text-[11px] text-zinc-400 leading-relaxed">
-                    先登入 LINE 即可自動帶入你已儲存的命盤（或選擇另開新命盤），啟封後終身命盤也會自動隔離保存在你的個人雲端收藏庫。
+                    登入後系統會帶入你已封印的命盤資料（生日等），象棋盤會對應同一份命盤，啟封後也會自動隔離保存在你的個人雲端收藏庫。
                   </p>
                   <button
                     type="button"
@@ -634,7 +634,7 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
               {lineUser && savedBirthProfiles.length > 0 && (
                 <div className="rounded-2xl bg-[#15121B] border border-white/12 p-3.5 space-y-2.5">
                   <p className="text-xs font-bold text-white">
-                    選擇已儲存的命盤，或另開一個重新開始：
+                    選擇已儲存的命盤，或輸入新的生辰資料：
                   </p>
                   <div className="space-y-2">
                     {savedBirthProfiles.map((prof) => {
@@ -706,7 +706,7 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
                           : 'bg-white/[0.03] border-white/10 text-zinc-300 hover:bg-white/[0.06]'
                       }`}
                     >
-                      <span>＋ 另開一個新命盤重新開始</span>
+                      <span>＋ 輸入新的生辰資料</span>
                       {selectedChartId === '' && <span className="text-[11px]">✓ 目前模式</span>}
                     </button>
                   </div>
