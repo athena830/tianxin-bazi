@@ -20,6 +20,7 @@ import { GlossaryDrawer } from './GlossaryDrawer';
 import { GlossaryText } from './GlossaryText';
 import { ReviewFormCard } from './ReviewFormCard';
 import { getLifeReportPriceInfo } from '../lib/pricing';
+import { fetchCalendarStatus } from '../lib/calendarApi';
 import { SafeImage } from './SafeImage';
 
 interface ReportReaderProps {
@@ -66,6 +67,23 @@ export const ReportReader: React.FC<ReportReaderProps> = ({
   const [glossaryTerm, setGlossaryTerm] = useState<string | null>(null);
   const [showGlossaryTip, setShowGlossaryTip] = useState(true);
   const [toast, setToast] = useState<string | null>(null);
+  const [calUnlockedUntil, setCalUnlockedUntil] = useState<string | null>(null);
+
+  // Check if this chart's Action Calendar is already unlocked (so upgraded users aren't pitched again)
+  useEffect(() => {
+    if (previewMode || !lineUser || !report.id) {
+      setCalUnlockedUntil(null);
+      return;
+    }
+    let active = true;
+    fetchCalendarStatus(report.id).then((st) => {
+      if (!active) return;
+      setCalUnlockedUntil(st.status === 'active' && st.unlockEnd ? st.unlockEnd : null);
+    });
+    return () => {
+      active = false;
+    };
+  }, [report.id, lineUser?.id, previewMode]);
   const scrollRef = useRef<HTMLDivElement>(null);
   const pageHeadingRef = useRef<HTMLHeadingElement>(null);
 
@@ -775,9 +793,16 @@ export const ReportReader: React.FC<ReportReaderProps> = ({
               <button
                 type="button"
                 onClick={() => onOpenCalendar(report)}
-                className="w-full py-3.5 px-3 rounded-xl bg-gradient-to-r from-[#2B1424] to-[#1A1328] border border-[#D4AF37]/55 text-[#F3D57C] text-xs font-black hover:brightness-110 transition flex items-center justify-center gap-1.5 shadow-lg"
+                className={`w-full py-3.5 px-3 rounded-xl border text-xs font-black hover:brightness-110 transition flex items-center justify-center gap-1.5 shadow-lg ${
+                  calUnlockedUntil
+                    ? 'bg-emerald-500/20 border-emerald-400/55 text-emerald-200'
+                    : 'bg-gradient-to-r from-[#2B1424] to-[#1A1328] border-[#D4AF37]/55 text-[#F3D57C]'
+                }`}
               >
-                <Calendar className="w-4 h-4 shrink-0" /> 看我的行動月曆（免費看本月＋下個月）
+                <Calendar className="w-4 h-4 shrink-0" />
+                {calUnlockedUntil
+                  ? `✓ 行動月曆已解鎖（至 ${calUnlockedUntil.replace(/-/g, '/')}）· 直接進入 ›`
+                  : '看我的行動月曆（本月＋下個月免費，NT$49 解鎖一整年）'}
               </button>
             )}
 

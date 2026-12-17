@@ -1483,18 +1483,19 @@ ${body.chessStagesSummary}
         }
 
         const row = await env.DB.prepare(
-          `SELECT unlock_start, unlock_end
+          `SELECT unlock_start, unlock_end, birth_edit_count
            FROM calendar_chart_subscriptions
            WHERE line_user_id = ?1 AND chart_id = ?2`
         )
           .bind(user.id, chartId)
-          .first<{ unlock_start: string; unlock_end: string }>();
+          .first<{ unlock_start: string; unlock_end: string; birth_edit_count?: number }>();
 
         const state = evaluateCalendarSubscription(
           row?.unlock_start || '',
           row?.unlock_end || '',
           todayYmd
         );
+        const birthEditCount = row?.birth_edit_count ?? 0;
 
         return jsonResponse({
           ok: true,
@@ -1506,7 +1507,287 @@ ${body.chessStagesSummary}
           daysRemaining: state.daysRemaining,
           isExpiringSoon: state.isExpiringSoon,
           canDownloadIcs: state.canDownloadIcs,
+          birthEditCount,
+          canEditBirth: birthEditCount < 1,
         });
+      }
+
+      // === STANDALONE CALENDAR BIRTH PROFILES (LINE User Scoped, shared with 終身命盤 via chart_id) ===
+      if (pathname === '/api/calendar/profiles' && request.method === 'GET') {
+        const rows = await env.DB.prepare(
+          `SELECT chart_id, name, gender, calendar_type, year, month, day, hour, minute, birth_city, birth_edit_count, created_at, updated_at
+           FROM calendar_profiles
+           WHERE line_user_id = ?1
+           ORDER BY updated_at DESC
+           LIMIT 50`
+        )
+          .bind(user.id)
+          .all<{
+            chart_id: string;
+            name: string;
+            gender: string;
+            calendar_type: string;
+            year: number;
+            month: number;
+            day: number;
+            hour: number | null;
+            minute: number;
+            birth_city: string;
+            birth_edit_count: number;
+            created_at: string;
+            updated_at: string;
+          }>();
+
+        return jsonResponse({
+          ok: true,
+          items: (rows.results || []).map((r) => ({
+            chartId: r.chart_id,
+            name: r.name,
+            gender: r.gender === 'male' ? 'male' : 'female',
+            calendarType: r.calendar_type === 'lunar' ? 'lunar' : 'solar',
+            year: r.year,
+            month: r.month,
+            day: r.day,
+            hour: r.hour,
+            minute: r.minute,
+            birthCity: r.birth_city,
+            birthEditCount: r.birth_edit_count ?? 0,
+            createdAt: r.created_at,
+            updatedAt: r.updated_at,
+          })),
+        });
+      }
+
+      if (pathname === '/api/calendar/profiles' && request.method === 'POST') {
+        const body = (await request.json()) as {
+          chartId?: string;
+          name?: string;
+          gender?: 'male' | 'female';
+          calendarType?: 'solar' | 'lunar';
+          year?: number;
+          month?: number;
+          day?: number;
+          hour?: number | null;
+          minute?: number;
+          birthCity?: string;
+        };
+        const name = (body.name || '').trim().slice(0, 30);
+        if (!name) return jsonResponse({ ok: false, error: '請輸入暱稱或稱呼' }, 400);
+        if (body.gender !== 'male' && body.gender !== 'female') {
+          return jsonResponse({ ok: false, error: '請選擇性別' }, 400);
+        }
+        const chartId =
+          (body.chartId || '').trim().slice(0, 100) ||
+          `cal_profile_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+        const calendarType = body.calendarType === 'lunar' ? 'lunar' : 'solar';
+        const year = Math.max(1920, Math.min(2030, Math.round(Number(body.year) || 1995)));
+        const month = Math.max(1, Math.min(12, Math.round(Number(body.month) || 1)));
+        const day = Math.max(1, Math.min(31, Math.round(Number(body.day) || 1)));
+        const hour =
+          body.hour === null || body.hour === undefined
+            ? null
+            : Math.max(0, Math.min(23, Math.round(Number(body.hour))));
+        const minute = Math.max(0, Math.min(59, Math.round(Number(body.minute) || 0)));
+        const birthCity = (body.birthCity || '台北市').trim().slice(0, 30);
+        const now = new Date().toISOString();
+
+        await env.DB.prepare(
+          `INSERT INTO calendar_profiles (chart_id, line_user_id, name, gender, calendar_type, year, month, day, hour, minute, birth_city, birth_edit_count, created_at, updated_at)
+           VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, 0, ?12, ?12)
+           ON CONFLICT(chart_id) DO NOTHING`
+        )
+          .bind(
+            chartId,
+            user.id,
+            name,
+            body.gender,
+            calendarType,
+            year,
+            month,
+            day,
+            hour,
+            minute,
+            birthCity,
+            now
+          )
+          .run();
+
+        console.log(JSON.stringify({ event: 'calendar_profile_created', chartId, userId: user.id }));
+        return jsonResponse(
+          {
+            ok: true,
+            profile: {
+              chartId,
+              name,
+              gender: body.gender,
+              calendarType,
+              year,
+              month,
+              day,
+              hour,
+              minute,
+              birthCity,
+              birthEditCount: 0,
+              createdAt: now,
+              updatedAt: now,
+            },
+          },
+          201
+        );
+      }
+
+      // === ONE-TIME BIRTH CORRECTION AFTER UNLOCK (Audited in D1, max 1 per chart) ===
+      if (pathname === '/api/calendar/profiles/correct' && request.method === 'POST') {
+        const body = (await request.json()) as {
+          chartId?: string;
+          before?: Record<string, unknown>;
+          name?: string;
+          gender?: 'male' | 'female';
+          calendarType?: 'solar' | 'lunar';
+          year?: number;
+          month?: number;
+          day?: number;
+          hour?: number | null;
+          minute?: number;
+          birthCity?: string;
+          chartLabel?: string;
+        };
+        const chartId = (body.chartId || '').trim().slice(0, 100);
+        if (!chartId || chartId === SAMPLE_CHART_ID) {
+          return jsonResponse({ ok: false, error: '無效的命盤編號' }, 400);
+        }
+        const name = (body.name || '').trim().slice(0, 30);
+        if (!name) return jsonResponse({ ok: false, error: '請輸入暱稱或稱呼' }, 400);
+        if (body.gender !== 'male' && body.gender !== 'female') {
+          return jsonResponse({ ok: false, error: '請選擇性別' }, 400);
+        }
+
+        const subRow = await env.DB.prepare(
+          `SELECT unlock_start, unlock_end, birth_edit_count
+           FROM calendar_chart_subscriptions
+           WHERE line_user_id = ?1 AND chart_id = ?2`
+        )
+          .bind(user.id, chartId)
+          .first<{ unlock_start: string; unlock_end: string; birth_edit_count?: number }>();
+
+        const profRow = await env.DB.prepare(
+          `SELECT name, gender, calendar_type, year, month, day, hour, minute, birth_city, birth_edit_count
+           FROM calendar_profiles
+           WHERE line_user_id = ?1 AND chart_id = ?2`
+        )
+          .bind(user.id, chartId)
+          .first<{
+            name: string;
+            gender: string;
+            calendar_type: string;
+            year: number;
+            month: number;
+            day: number;
+            hour: number | null;
+            minute: number;
+            birth_city: string;
+            birth_edit_count: number;
+          }>();
+
+        const currentEditCount = Math.max(
+          subRow?.birth_edit_count ?? 0,
+          profRow?.birth_edit_count ?? 0
+        );
+        if (currentEditCount >= 1) {
+          return jsonResponse(
+            {
+              ok: false,
+              error: '此命盤已使用過 1 次生辰修正機會，無法再次修改（如需查看另一人請新增命盤）',
+            },
+            409
+          );
+        }
+
+        const calendarType = body.calendarType === 'lunar' ? 'lunar' : 'solar';
+        const year = Math.max(1920, Math.min(2030, Math.round(Number(body.year) || 1995)));
+        const month = Math.max(1, Math.min(12, Math.round(Number(body.month) || 1)));
+        const day = Math.max(1, Math.min(31, Math.round(Number(body.day) || 1)));
+        const hour =
+          body.hour === null || body.hour === undefined
+            ? null
+            : Math.max(0, Math.min(23, Math.round(Number(body.hour))));
+        const minute = Math.max(0, Math.min(59, Math.round(Number(body.minute) || 0)));
+        const birthCity = (body.birthCity || '台北市').trim().slice(0, 30);
+        const chartLabel = (body.chartLabel || `${name}（${year}/${month}/${day}）`).trim().slice(0, 60);
+        const now = new Date().toISOString();
+
+        const beforeSnapshot = profRow || body.before || {};
+        const afterSnapshot = { name, gender: body.gender, calendarType, year, month, day, hour, minute, birthCity };
+
+        const stmts: D1PreparedStatement[] = [
+          env.DB.prepare(
+            `INSERT INTO calendar_birth_edit_logs (line_user_id, chart_id, before_json, after_json, created_at)
+             VALUES (?1, ?2, ?3, ?4, ?5)`
+          ).bind(user.id, chartId, JSON.stringify(beforeSnapshot), JSON.stringify(afterSnapshot), now),
+          env.DB.prepare(
+            `INSERT INTO calendar_profiles (chart_id, line_user_id, name, gender, calendar_type, year, month, day, hour, minute, birth_city, birth_edit_count, created_at, updated_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, 1, ?12, ?12)
+             ON CONFLICT(chart_id) DO UPDATE SET
+               name = excluded.name,
+               gender = excluded.gender,
+               calendar_type = excluded.calendar_type,
+               year = excluded.year,
+               month = excluded.month,
+               day = excluded.day,
+               hour = excluded.hour,
+               minute = excluded.minute,
+               birth_city = excluded.birth_city,
+               birth_edit_count = 1,
+               updated_at = excluded.updated_at`
+          ).bind(
+            chartId,
+            user.id,
+            name,
+            body.gender,
+            calendarType,
+            year,
+            month,
+            day,
+            hour,
+            minute,
+            birthCity,
+            now
+          ),
+        ];
+
+        if (subRow) {
+          stmts.push(
+            env.DB.prepare(
+              `UPDATE calendar_chart_subscriptions
+               SET birth_edit_count = 1, chart_label = ?1, updated_at = ?2
+               WHERE line_user_id = ?3 AND chart_id = ?4`
+            ).bind(chartLabel, now, user.id, chartId)
+          );
+        }
+
+        await env.DB.batch(stmts);
+        console.log(JSON.stringify({ event: 'calendar_birth_corrected', chartId, userId: user.id }));
+        return jsonResponse({ ok: true, chartId, birthEditCount: 1, profile: afterSnapshot });
+      }
+
+      if (pathname === '/api/admin/calendar-birth-edits' && request.method === 'GET') {
+        if (!isAdminUser(user.id, env)) {
+          return jsonResponse({ error: 'Forbidden' }, 403);
+        }
+        const rows = await env.DB.prepare(
+          `SELECT id, line_user_id, chart_id, before_json, after_json, created_at
+           FROM calendar_birth_edit_logs
+           ORDER BY created_at DESC
+           LIMIT 50`
+        ).all<{
+          id: number;
+          line_user_id: string;
+          chart_id: string;
+          before_json: string;
+          after_json: string;
+          created_at: string;
+        }>();
+        return jsonResponse({ items: rows.results || [] });
       }
 
       if (pathname === '/api/calendar/redeem-code' && request.method === 'POST') {

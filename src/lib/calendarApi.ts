@@ -1,4 +1,5 @@
 import type { CalendarSubscriptionStatus } from '../types/calendar';
+import type { CalendarType, Gender } from '../types/bazi';
 import { getTaiwanTodayYmd } from './calendarEngine';
 
 export interface CalendarServerStatus {
@@ -9,7 +10,25 @@ export interface CalendarServerStatus {
   daysRemaining: number | null;
   isExpiringSoon: boolean;
   canDownloadIcs: boolean;
+  birthEditCount: number;
+  canEditBirth: boolean;
   fromCloud: boolean;
+}
+
+export interface CalendarBirthProfile {
+  chartId: string;
+  name: string;
+  gender: Gender;
+  calendarType: CalendarType;
+  year: number;
+  month: number;
+  day: number;
+  hour: number | null;
+  minute: number;
+  birthCity: string;
+  birthEditCount: number;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface AdminCalendarCode {
@@ -33,6 +52,8 @@ export async function fetchCalendarStatus(chartId: string): Promise<CalendarServ
       daysRemaining: null,
       isExpiringSoon: false,
       canDownloadIcs: true,
+      birthEditCount: 0,
+      canEditBirth: true,
       fromCloud: false,
     };
   }
@@ -50,6 +71,8 @@ export async function fetchCalendarStatus(chartId: string): Promise<CalendarServ
         daysRemaining?: number | null;
         isExpiringSoon?: boolean;
         canDownloadIcs?: boolean;
+        birthEditCount?: number;
+        canEditBirth?: boolean;
       };
       if (data.ok && data.status) {
         return {
@@ -60,6 +83,8 @@ export async function fetchCalendarStatus(chartId: string): Promise<CalendarServ
           daysRemaining: typeof data.daysRemaining === 'number' ? data.daysRemaining : null,
           isExpiringSoon: Boolean(data.isExpiringSoon),
           canDownloadIcs: data.canDownloadIcs !== false,
+          birthEditCount: data.birthEditCount ?? 0,
+          canEditBirth: data.canEditBirth !== false,
           fromCloud: true,
         };
       }
@@ -75,8 +100,84 @@ export async function fetchCalendarStatus(chartId: string): Promise<CalendarServ
     daysRemaining: null,
     isExpiringSoon: false,
     canDownloadIcs: true,
+    birthEditCount: 0,
+    canEditBirth: true,
     fromCloud: false,
   };
+}
+
+export async function fetchCalendarProfiles(): Promise<CalendarBirthProfile[]> {
+  try {
+    const res = await fetch('/api/calendar/profiles', { credentials: 'include' });
+    if (!res.ok) return [];
+    const data = (await res.json()) as { items?: CalendarBirthProfile[] };
+    return Array.isArray(data.items) ? data.items : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function createCalendarProfile(payload: {
+  name: string;
+  gender: Gender;
+  calendarType: CalendarType;
+  year: number;
+  month: number;
+  day: number;
+  hour: number | null;
+  minute: number;
+  birthCity: string;
+}): Promise<{ ok: boolean; profile?: CalendarBirthProfile; error?: string }> {
+  try {
+    const res = await fetch('/api/calendar/profiles', {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const data = (await res.json()) as {
+      ok?: boolean;
+      profile?: CalendarBirthProfile;
+      error?: string;
+    };
+    if (!res.ok || !data.ok || !data.profile) {
+      return { ok: false, error: data.error || '儲存生辰失敗，請稍後再試' };
+    }
+    return { ok: true, profile: data.profile };
+  } catch {
+    return { ok: false, error: '無法連線儲存生辰，請稍後再試' };
+  }
+}
+
+export async function correctCalendarProfileBirth(payload: {
+  chartId: string;
+  before: Record<string, unknown>;
+  name: string;
+  gender: Gender;
+  calendarType: CalendarType;
+  year: number;
+  month: number;
+  day: number;
+  hour: number | null;
+  minute: number;
+  birthCity: string;
+  chartLabel: string;
+}): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const res = await fetch('/api/calendar/profiles/correct', {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const data = (await res.json()) as { ok?: boolean; error?: string };
+    if (!res.ok || !data.ok) {
+      return { ok: false, error: data.error || '修正生辰失敗' };
+    }
+    return { ok: true };
+  } catch {
+    return { ok: false, error: '無法連線修正生辰，請稍後再試' };
+  }
 }
 
 export async function redeemCalendarUnlockCode(
@@ -112,7 +213,7 @@ export async function redeemCalendarUnlockCode(
       requireLogin?: boolean;
     };
     if (res.status === 401 || data.requireLogin) {
-      return { ok: false, error: '請先登入 LINE 帳號再輸入解鎖碼（解鎖狀態將永久綁定您的 LINE 帳號）' };
+      return { ok: false, error: '請先登入 LINE 帳號再輸入解鎖碼（解鎖狀態將永久綁定這份命盤）' };
     }
     if (!res.ok || !data.ok) {
       return { ok: false, error: data.error || '解鎖碼無效或已使用' };

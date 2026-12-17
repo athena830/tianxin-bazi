@@ -28,8 +28,22 @@ import { ChessRitualBoard } from './ChessRitualBoard';
 
 export const ONBOARDING_DRAFT_KEY = 'tianxin_onboarding_draft_v1';
 
+export interface PrefillBirthProfile {
+  chartId: string;
+  name: string;
+  gender: Gender;
+  calendarType: CalendarType;
+  year: number;
+  month: number;
+  day: number;
+  hour: number | null;
+  minute: number;
+  birthCity: string;
+}
+
 interface OnboardingFunnelProps {
   lineUser: LineUser | null;
+  initialBirthProfile?: PrefillBirthProfile | null;
   onLineLogin: () => void;
   onCancel: () => void;
   onComplete: (input: BirthInput, chessLifeChart: ChessLifeChart) => void;
@@ -52,6 +66,7 @@ const SHICHEN_OPTIONS: { label: string; range: string; hour: number }[] = [
 
 export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
   lineUser,
+  initialBirthProfile = null,
   onLineLogin,
   onCancel,
   onComplete,
@@ -90,20 +105,28 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
   const [introBeat, setIntroBeat] = useState(0);
   const [step, setStep] = useState(savedDraft ? 7 : 0);
 
-  // Birth & preference states
-  const [name, setName] = useState(savedDraft?.name ?? '');
-  const [gender, setGender] = useState<Gender | null>(savedDraft?.gender ?? null);
+  // Birth & preference states (auto-prefilled when upgrading from standalone Action Calendar)
+  const [name, setName] = useState(savedDraft?.name ?? initialBirthProfile?.name ?? '');
+  const [gender, setGender] = useState<Gender | null>(
+    savedDraft?.gender ?? initialBirthProfile?.gender ?? null
+  );
   const [calendarType, setCalendarType] = useState<CalendarType>(
-    savedDraft?.calendarType ?? 'solar'
+    savedDraft?.calendarType ?? initialBirthProfile?.calendarType ?? 'solar'
   );
-  const [year, setYear] = useState(savedDraft?.year ?? 1996);
-  const [month, setMonth] = useState(savedDraft?.month ?? 6);
-  const [day, setDay] = useState(savedDraft?.day ?? 15);
+  const [year, setYear] = useState(savedDraft?.year ?? initialBirthProfile?.year ?? 1996);
+  const [month, setMonth] = useState(savedDraft?.month ?? initialBirthProfile?.month ?? 6);
+  const [day, setDay] = useState(savedDraft?.day ?? initialBirthProfile?.day ?? 15);
   const [hour, setHour] = useState<number | null>(
-    savedDraft?.hour !== undefined ? savedDraft.hour : 12
+    savedDraft?.hour !== undefined
+      ? savedDraft.hour
+      : initialBirthProfile !== null
+      ? initialBirthProfile.hour
+      : 12
   );
-  const [minute, setMinute] = useState(savedDraft?.minute ?? 0);
-  const [birthCity, setBirthCity] = useState(savedDraft?.birthCity ?? '台北市');
+  const [minute, setMinute] = useState(savedDraft?.minute ?? initialBirthProfile?.minute ?? 0);
+  const [birthCity, setBirthCity] = useState(
+    savedDraft?.birthCity ?? initialBirthProfile?.birthCity ?? '台北市'
+  );
   const [focusArea, setFocusArea] = useState<FocusArea>(savedDraft?.focusArea ?? 'wealth');
   const [worryNote, setWorryNote] = useState(savedDraft?.worryNote ?? '');
   const [revealSensitiveWarnings, setRevealSensitiveWarnings] = useState(
@@ -246,7 +269,9 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
       void pushSealedChartToCloud(finalChess);
     }
     const payload: BirthInput = {
-      id: `order_tianxin_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      id:
+        initialBirthProfile?.chartId ||
+        `order_tianxin_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
       createdAt: new Date().toISOString(),
       targetRelation: '本人／已獲本人同意',
       name: ownerName,
@@ -325,7 +350,9 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
     }
 
     const payload: BirthInput = {
-      id: `order_tianxin_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      id:
+        initialBirthProfile?.chartId ||
+        `order_tianxin_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
       createdAt: new Date().toISOString(),
       targetRelation: '本人／已獲本人同意',
       name: name.trim() || '善信',

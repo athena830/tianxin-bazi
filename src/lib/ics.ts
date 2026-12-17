@@ -36,10 +36,11 @@ function formatUtcStamp(date: Date): string {
 export function generateBaziCalendarIcs(
   calendar: CalendarResult,
   allowedMonths: CalendarMonth[],
-  options: { rangeStart: string; rangeEnd: string }
+  options: { rangeStart: string; rangeEnd: string; chartId: string }
 ): string {
   const nowStamp = formatUtcStamp(new Date());
-  const { rangeStart, rangeEnd } = options;
+  const { rangeStart, rangeEnd, chartId } = options;
+  const safeChartId = (chartId || 'default').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48) || 'default';
 
   const lines: string[] = [
     'BEGIN:VCALENDAR',
@@ -71,7 +72,7 @@ export function generateBaziCalendarIcs(
 
       lines.push(
         'BEGIN:VEVENT',
-        `UID:tianxin-month-${monthStartDt}-${m.ganZhi}@bazi.yuhuang.site`,
+        `UID:tianxin-${safeChartId}-${monthStartDt}-month@bazi.yuhuang.site`,
         `DTSTAMP:${nowStamp}`,
         `DTSTART;VALUE=DATE:${monthStartDt}`,
         `DTEND;VALUE=DATE:${monthNextDt}`,
@@ -102,7 +103,7 @@ export function generateBaziCalendarIcs(
 
       lines.push(
         'BEGIN:VEVENT',
-        `UID:tianxin-day-${dtStart}-${calendar.dayMaster}@bazi.yuhuang.site`,
+        `UID:tianxin-${safeChartId}-${dtStart}-lucky@bazi.yuhuang.site`,
         `DTSTAMP:${nowStamp}`,
         `DTSTART;VALUE=DATE:${dtStart}`,
         `DTEND;VALUE=DATE:${dtEnd}`,

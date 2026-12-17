@@ -32,13 +32,19 @@ import {
   syncReportsFromCloud,
   type SavedQuickChess,
 } from './lib/storage';
-import { ONBOARDING_DRAFT_KEY, OnboardingFunnel } from './components/OnboardingFunnel';
+import {
+  ONBOARDING_DRAFT_KEY,
+  OnboardingFunnel,
+  type PrefillBirthProfile,
+} from './components/OnboardingFunnel';
 import { ReportReader } from './components/ReportReader';
 import { ReportLibrary } from './components/ReportLibrary';
 import { QuickChessModal } from './components/QuickChessModal';
 import { AdminReviewModal } from './components/AdminReviewModal';
 import { BaziCalendar } from './components/BaziCalendar';
 import { getLifeReportPriceInfo } from './lib/pricing';
+import { fetchCalendarProfiles, type CalendarBirthProfile } from './lib/calendarApi';
+import type { CalendarBirthFormValue } from './components/CalendarBirthModal';
 import { SafeImage } from './components/SafeImage';
 
 type ViewMode = 'home' | 'onboarding' | 'reader' | 'library' | 'calendar';
@@ -91,6 +97,8 @@ export default function App() {
     }
   });
   const [reports, setReports] = useState<GeneratedReport[]>(() => loadReports());
+  const [calendarProfiles, setCalendarProfiles] = useState<CalendarBirthProfile[]>([]);
+  const [prefillBirthProfile, setPrefillBirthProfile] = useState<PrefillBirthProfile | null>(null);
   const [quickChessList, setQuickChessList] = useState<SavedQuickChess[]>(() =>
     loadQuickChessList()
   );
@@ -189,6 +197,9 @@ export default function App() {
         const cloudReports = await syncReportsFromCloud();
         if (cloudReports) setReports(cloudReports);
 
+        const cloudCalProfiles = await fetchCalendarProfiles();
+        setCalendarProfiles(cloudCalProfiles);
+
         const cloudQuick = await syncQuickChessFromCloud();
         if (cloudQuick) {
           // If user drew quick chess locally right before logging in, push those up to their LINE vault too
@@ -214,6 +225,7 @@ export default function App() {
     setLineUser(null);
     setTicketBalance(0);
     setIsAdmin(false);
+    setCalendarProfiles([]);
     setReports(loadReports());
     setQuickChessList(loadQuickChessList());
     showAuthToast('已登出 LINE 帳號');
@@ -277,25 +289,139 @@ export default function App() {
     setQuickChessOpen(true);
   };
 
+  // Convert standalone CalendarBirthProfile into a lightweight GeneratedReport shell for BaziCalendar
+  const profileToCalendarShell = (p: CalendarBirthProfile): GeneratedReport => {
+    const birthInput: BirthInput = {
+      id: p.chartId,
+      createdAt: p.createdAt,
+      targetRelation: '本人',
+      name: p.name,
+      gender: p.gender,
+      calendarType: p.calendarType,
+      year: p.year,
+      month: p.month,
+      day: p.day,
+      hour: p.hour,
+      minute: p.minute,
+      birthCity: p.birthCity,
+      focusArea: 'wealth',
+      worryNote: '',
+      email: '',
+      revealSensitiveWarnings: false,
+    };
+    return {
+      id: p.chartId,
+      createdAt: p.createdAt,
+      input: birthInput,
+      chart: calculateBaziChart(birthInput),
+      chessLifeChart: demoReport.chessLifeChart,
+      chapters: [],
+    };
+  };
+
+  // Unified chart list for Action Calendar: full 終身命盤 + standalone calendar profiles (deduplicated by chartId)
+  const allCalendarCharts = useMemo(() => {
+    const reportIds = new Set(reports.map((r) => r.id));
+    const standaloneShells = calendarProfiles
+      .filter((p) => !reportIds.has(p.chartId))
+      .map(profileToCalendarShell);
+    return [...reports, ...standaloneShells];
+  }, [reports, calendarProfiles]);
+
+  const handleOpenStandaloneCalendar = () => {
+    // Unlogged users always see sample preview + LINE login gate; logged-in users auto-load their chart
+    if (lineUser && allCalendarCharts.length > 0) {
+      handleOpenCalendar(allCalendarCharts[0], 'home');
+    } else {
+      handleOpenCalendar(demoReport, 'home');
+    }
+  };
+
+  const handleCalendarProfileCreated = (profile: CalendarBirthProfile) => {
+    setCalendarProfiles((prev) => [profile, ...prev.filter((p) => p.chartId !== profile.chartId)]);
+    setCalendarReport(profileToCalendarShell(profile));
+  };
+
+  const handleCalendarBirthCorrected = (chartId: string, updated: CalendarBirthFormValue) => {
+    setCalendarProfiles((prev) => {
+      const exists = prev.some((p) => p.chartId === chartId);
+      const now = new Date().toISOString();
+      if (!exists) return prev;
+      return prev.map((p) =>
+        p.chartId === chartId ? { ...p, ...updated, birthEditCount: 1, updatedAt: now } : p
+      );
+    });
+    setCalendarReport((prev) => {
+      if (!prev || prev.id !== chartId) return prev;
+      const nextInput: BirthInput = { ...prev.input, ...updated };
+      return { ...prev, input: nextInput, chart: calculateBaziChart(nextInput) };
+    });
+    setReports((prev) =>
+      prev.map((r) => {
+        if (r.id !== chartId) return r;
+        const nextInput: BirthInput = { ...r.input, ...updated };
+        const updatedReport: GeneratedReport = {
+          ...r,
+          input: nextInput,
+          chart: calculateBaziChart(nextInput),
+        };
+        saveReport(updatedReport);
+        void pushReportToCloud(updatedReport);
+        return updatedReport;
+      })
+    );
+  };
+
+  const handleUpgradeFromCalendar = (r: GeneratedReport) => {
+    setPrefillBirthProfile({
+      chartId: r.id,
+      name: r.input.name,
+      gender: r.input.gender,
+      calendarType: r.input.calendarType,
+      year: r.input.year,
+      month: r.input.month,
+      day: r.input.day,
+      hour: r.input.hour,
+      minute: r.input.minute,
+      birthCity: r.input.birthCity,
+    });
+    setView('onboarding');
+  };
+
   if (view === 'onboarding') {
     return (
       <OnboardingFunnel
         lineUser={lineUser}
+        initialBirthProfile={prefillBirthProfile}
         onLineLogin={startLineLogin}
-        onCancel={() => setView('home')}
-        onComplete={handleCompleteOnboarding}
+        onCancel={() => {
+          setPrefillBirthProfile(null);
+          setView('home');
+        }}
+        onComplete={(input, chessLifeChart) => {
+          setPrefillBirthProfile(null);
+          void handleCompleteOnboarding(input, chessLifeChart);
+        }}
       />
     );
   }
 
   if (view === 'calendar' && calendarReport) {
+    const hasFullReport = reports.some((r) => r.id === calendarReport.id);
     return (
       <BaziCalendar
         report={calendarReport}
         isSample={calendarReport.id === demoReport.id}
-        savedReports={reports}
+        hasFullLifeReport={hasFullReport}
+        savedReports={allCalendarCharts}
         onSelectReport={(r) => setCalendarReport(r)}
-        onStartOwnReport={() => setView('onboarding')}
+        onProfileCreated={handleCalendarProfileCreated}
+        onBirthCorrected={handleCalendarBirthCorrected}
+        onUpgradeToLifeReport={handleUpgradeFromCalendar}
+        onStartOwnReport={() => {
+          setPrefillBirthProfile(null);
+          setView('onboarding');
+        }}
         lineUser={lineUser}
         onLineLogin={startLineLogin}
         onBack={() => setView(calendarReturnView)}
@@ -470,19 +596,39 @@ export default function App() {
               </span>
             </h1>
 
-            <div className="pt-1 space-y-2">
-              <button
-                type="button"
-                onClick={() => setView('onboarding')}
-                className="w-full py-3.5 rounded-xl bg-gradient-to-r from-[#C81E3A] to-[#9E142C] text-white font-black text-sm crimson-glow hover:brightness-110 active:scale-[0.99] transition flex items-center justify-center gap-2"
-              >
-                <Flame className="w-4 h-4 text-[#F3D57C]" /> 排我的終身命盤（NT${lifePrice.currentPrice}）
-              </button>
+            {/* Dual Standalone Product Entry Cards (Stacked on mobile, side-by-side on wider) */}
+            <div className="pt-1 space-y-2.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {/* Product 1: 終身命盤 */}
+                <div className="rounded-2xl bg-black/55 backdrop-blur-md border border-[#C81E3A]/55 p-3 space-y-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPrefillBirthProfile(null);
+                      setView('onboarding');
+                    }}
+                    className="w-full py-3 rounded-xl bg-gradient-to-r from-[#C81E3A] to-[#9E142C] text-white font-black text-sm crimson-glow hover:brightness-110 active:scale-[0.99] transition flex items-center justify-center gap-1.5"
+                  >
+                    <Flame className="w-4 h-4 text-[#F3D57C]" /> 終身命盤（NT${lifePrice.currentPrice}）
+                  </button>
+                  <p className="text-[11px] text-[#F3D57C] font-bold text-center leading-snug">
+                    {lifePrice.priceBannerText}
+                  </p>
+                </div>
 
-              <div className="flex items-center justify-center text-center text-[11px] bg-black/50 rounded-lg py-1.5 px-3 border border-[#D4AF37]/30">
-                <span className="text-[#F3D57C] font-bold leading-snug">
-                  {lifePrice.priceBannerText}
-                </span>
+                {/* Product 2: 獨立行動月曆 */}
+                <div className="rounded-2xl bg-black/55 backdrop-blur-md border border-[#D4AF37]/50 p-3 space-y-2">
+                  <button
+                    type="button"
+                    onClick={handleOpenStandaloneCalendar}
+                    className="w-full py-3 rounded-xl bg-gradient-to-r from-[#D4AF37] to-[#B68E25] text-[#170C10] font-black text-sm hover:brightness-110 active:scale-[0.99] transition flex items-center justify-center gap-1.5 shadow-lg"
+                  >
+                    <Calendar className="w-4 h-4" /> 行動月曆（NT$49／年）
+                  </button>
+                  <p className="text-[11px] text-zinc-200 font-bold text-center leading-snug">
+                    本月＋下個月免費，NT$49 解鎖一整年
+                  </p>
+                </div>
               </div>
 
               <div className="grid grid-cols-2 gap-2">
