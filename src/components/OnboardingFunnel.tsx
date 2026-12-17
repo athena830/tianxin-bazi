@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowLeft, ChevronRight, Lock, ShieldCheck, Sparkles, Tag, Trash2 } from 'lucide-react';
+import { ArrowLeft, ChevronRight, ShieldCheck, Sparkles, Tag } from 'lucide-react';
 import type { BirthInput, CalendarType, FocusArea, Gender } from '../types/bazi';
 import type { LineUser } from '../lib/auth';
 import {
@@ -17,12 +17,8 @@ import {
   type ChessPiece,
 } from '../lib/chessEngine';
 import {
-  deleteSealedChartFromCloud,
-  deleteSealedChessChart,
-  loadAllSealedChessCharts,
   pushSealedChartToCloud,
   saveSealedChessChart,
-  syncSealedChartsFromCloud,
 } from '../lib/storage';
 import { ChessRitualBoard } from './ChessRitualBoard';
 
@@ -95,8 +91,6 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
         focusArea?: FocusArea;
         worryNote?: string;
         revealSensitiveWarnings?: boolean;
-        chartChoice?: 'reuse' | 'new';
-        selectedSealedId?: string;
         chessMode?: 'auto' | 'manual';
         draftPieces32?: ChessPiece[];
       };
@@ -149,16 +143,6 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
     savedDraft?.revealSensitiveWarnings ?? true
   );
 
-  // Open-choice sealed 32-piece Chess Life Charts (reuse existing OR start a brand-new chart)
-  const [sealedCharts, setSealedCharts] = useState<ChessLifeChart[]>(() =>
-    loadAllSealedChessCharts()
-  );
-  const [chartChoice, setChartChoice] = useState<'reuse' | 'new'>(() =>
-    savedDraft?.chartChoice ?? (loadAllSealedChessCharts().length > 0 ? 'reuse' : 'new')
-  );
-  const [selectedSealedId, setSelectedSealedId] = useState<string>(
-    () => savedDraft?.selectedSealedId ?? (loadAllSealedChessCharts()[0]?.id || '')
-  );
   const [chessMode, setChessMode] = useState<'auto' | 'manual'>(savedDraft?.chessMode ?? 'auto');
   const [draftPieces32, setDraftPieces32] = useState<ChessPiece[]>(
     savedDraft?.draftPieces32 ?? []
@@ -194,8 +178,6 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
           focusArea,
           worryNote,
           revealSensitiveWarnings,
-          chartChoice,
-          selectedSealedId,
           chessMode,
           draftPieces32,
         })
@@ -232,39 +214,7 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
     setBirthCity('台北市');
   };
 
-  useEffect(() => {
-    syncSealedChartsFromCloud().then((merged) => {
-      if (merged && merged.length > 0) {
-        setSealedCharts(merged);
-        setSelectedSealedId((prev) => prev || merged[0].id);
-      }
-    });
-  }, [lineUser?.id]);
-
-  const selectedSealedChart =
-    chartChoice === 'reuse'
-      ? sealedCharts.find((c) => c.id === selectedSealedId) || null
-      : null;
-
   const totalSteps = 8;
-
-  const [confirmDeleteSealedId, setConfirmDeleteSealedId] = useState<string | null>(null);
-
-  const handleDeleteSealedChart = (id: string) => {
-    deleteSealedChessChart(id);
-    void deleteSealedChartFromCloud(id);
-    setSealedCharts((prev) => {
-      const next = prev.filter((c) => c.id !== id);
-      if (selectedSealedId === id) {
-        setSelectedSealedId(next[0]?.id || '');
-      }
-      if (next.length === 0) {
-        setChartChoice('new');
-      }
-      return next;
-    });
-    setConfirmDeleteSealedId(null);
-  };
 
   // Coupon & Checkout state (centralized pricing from src/lib/pricing.ts)
   const lifePrice = getLifeReportPriceInfo();
@@ -304,19 +254,20 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
     overrideChartId?: string
   ): { input: BirthInput; chessLifeChart: ChessLifeChart } => {
     const ownerName = name.trim() || '善信';
-    let finalChess = selectedSealedChart;
-    if (!finalChess) {
-      const piecesToUse = draftPieces32.length === 32 ? draftPieces32 : draw32LifePieces();
-      finalChess = buildChessLifeChart(piecesToUse, ownerName, chessMode);
-      const updatedSealed = saveSealedChessChart(finalChess);
-      setSealedCharts(updatedSealed);
-      void pushSealedChartToCloud(finalChess);
-    }
+    const chartId =
+      overrideChartId ||
+      selectedChartId ||
+      `order_tianxin_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    const piecesToUse = draftPieces32.length === 32 ? draftPieces32 : draw32LifePieces();
+    const finalChess: ChessLifeChart = {
+      ...buildChessLifeChart(piecesToUse, ownerName, chessMode),
+      id: chartId,
+    };
+    saveSealedChessChart(finalChess);
+    void pushSealedChartToCloud(finalChess);
+
     const payload: BirthInput = {
-      id:
-        overrideChartId ||
-        selectedChartId ||
-        `order_tianxin_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      id: chartId,
       createdAt: new Date().toISOString(),
       targetRelation: '本人／已獲本人同意',
       name: ownerName,
@@ -397,40 +348,9 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
   const handleSubmitAll = () => {
     setPhase('calculating');
 
-    const ownerName = name.trim() || '善信';
-    let finalChess = selectedSealedChart;
-    if (!finalChess) {
-      const piecesToUse = draftPieces32.length === 32 ? draftPieces32 : draw32LifePieces();
-      finalChess = buildChessLifeChart(piecesToUse, ownerName, chessMode);
-      const updatedSealed = saveSealedChessChart(finalChess);
-      setSealedCharts(updatedSealed);
-      void pushSealedChartToCloud(finalChess);
-    }
-
-    const payload: BirthInput = {
-      id:
-        selectedChartId ||
-        `order_tianxin_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-      createdAt: new Date().toISOString(),
-      targetRelation: '本人／已獲本人同意',
-      name: name.trim() || '善信',
-      gender: gender ?? 'female',
-      calendarType,
-      year,
-      month,
-      day,
-      hour,
-      minute,
-      birthCity,
-      focusArea,
-      worryNote,
-      email: '',
-      revealSensitiveWarnings,
-    };
-
-    const chosenChess = finalChess;
+    const built = buildOrderPayload();
     setTimeout(() => {
-      onComplete(payload, chosenChess);
+      onComplete(built.input, built.chessLifeChart);
     }, 1700);
   };
 
@@ -552,9 +472,7 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
     step === 1
       ? name.trim().length > 0 && gender !== null
       : step === 6
-      ? chartChoice === 'reuse'
-        ? Boolean(selectedSealedChart)
-        : draftPieces32.length === 32
+      ? draftPieces32.length === 32
       : true;
 
   return (
@@ -1023,155 +941,45 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
               </span>
             </div>
 
-            {/* Open choice when sealed charts already exist */}
-            {sealedCharts.length > 0 && (
-              <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-white/[0.04] border border-white/10">
+            <div className="space-y-4">
+              {/* Mode toggle: 新排(洗牌蓋牌) vs 已有照片匯入 */}
+              <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
-                  onClick={() => setChartChoice('reuse')}
-                  className={`py-2 px-2 rounded-lg text-xs font-bold transition ${
-                    chartChoice === 'reuse'
-                      ? 'bg-[#D4AF37]/25 border border-[#D4AF37]/60 text-[#F3D57C]'
-                      : 'text-zinc-400 hover:text-white'
+                  onClick={() => {
+                    setChessMode('auto');
+                    setDraftPieces32([]);
+                  }}
+                  className={`py-2.5 px-2 rounded-xl border text-xs font-bold transition ${
+                    chessMode === 'auto'
+                      ? 'bg-[#C81E3A]/25 border-[#C81E3A] text-white'
+                      : 'bg-white/[0.03] border-white/10 text-zinc-400'
                   }`}
                 >
-                  📜 沿用已封印命盤 ({sealedCharts.length})
+                  🔀 洗牌盲抽・蓋牌定盤
                 </button>
                 <button
                   type="button"
                   onClick={() => {
-                    setChartChoice('new');
+                    setChessMode('manual');
                     setDraftPieces32([]);
                   }}
-                  className={`py-2 px-2 rounded-lg text-xs font-bold transition ${
-                    chartChoice === 'new'
-                      ? 'bg-[#C81E3A] text-white'
-                      : 'text-zinc-400 hover:text-white'
+                  className={`py-2.5 px-2 rounded-xl border text-xs font-bold transition ${
+                    chessMode === 'manual'
+                      ? 'bg-[#D4AF37]/20 border-[#D4AF37] text-[#F3D57C]'
+                      : 'bg-white/[0.03] border-white/10 text-zinc-400'
                   }`}
                 >
-                  ✨ 另開一副新命盤
+                  📷 已有照片・對照輸入
                 </button>
               </div>
-            )}
 
-            {chartChoice === 'reuse' && sealedCharts.length > 0 ? (
-              <div className="space-y-3">
-                <p className="text-[11px] text-zinc-400 leading-relaxed">
-                  同一位本人一生只排一次。若本次是同一人回來解盤，請選擇下方已封印的原盤；若是雙胞胎或另一位親友，請點上方「✨ 另開一副新命盤」。
-                </p>
-
-                <div className="space-y-2.5 max-h-[340px] overflow-y-auto pr-0.5">
-                  {sealedCharts.map((sc) => {
-                    const isPicked = sc.id === selectedSealedId;
-                    const isConfirming = confirmDeleteSealedId === sc.id;
-                    return (
-                      <div
-                        key={sc.id}
-                        onClick={() => setSelectedSealedId(sc.id)}
-                        className={`w-full text-left rounded-2xl p-3.5 border transition space-y-2 cursor-pointer ${
-                          isPicked
-                            ? 'bg-[#211420] border-[#D4AF37] ring-1 ring-[#D4AF37]/40'
-                            : 'bg-[#15121B] border-white/10 hover:border-white/25'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-bold text-[#F3D57C] flex items-center gap-1.5 min-w-0 truncate">
-                            <Lock className="w-3.5 h-3.5 shrink-0" /> {sc.ownerName} 的終身命盤
-                          </span>
-                          <div
-                            className="flex items-center gap-1.5 shrink-0"
-                            onClick={(e) => e.stopPropagation()}
-                          >
-                            <span className="text-[10px] text-zinc-300">
-                              收穫 {sc.totalGains} / 付出 {sc.totalLosses}
-                            </span>
-                            {isConfirming ? (
-                              <div className="flex items-center gap-1">
-                                <button
-                                  type="button"
-                                  onClick={() => handleDeleteSealedChart(sc.id)}
-                                  className="px-2 py-0.5 rounded bg-rose-600 text-white text-[10px] font-bold"
-                                >
-                                  確定刪除
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => setConfirmDeleteSealedId(null)}
-                                  className="px-1.5 py-0.5 rounded bg-white/10 text-zinc-200 text-[10px]"
-                                >
-                                  取消
-                                </button>
-                              </div>
-                            ) : (
-                              <button
-                                type="button"
-                                onClick={() => setConfirmDeleteSealedId(sc.id)}
-                                className="flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-white/[0.06] text-[10px] text-zinc-300 hover:text-rose-300 hover:bg-rose-500/20 transition"
-                              >
-                                <Trash2 className="w-3 h-3" /> 刪除
-                              </button>
-                            )}
-                          </div>
-                        </div>
-                        <div className="flex flex-wrap gap-1">
-                          {sc.pieces32.slice(0, 16).map((pc, i) => (
-                            <span
-                              key={i}
-                              className={`w-5 h-5 rounded-full bg-[#FFF7E8] flex items-center justify-center font-serif-tc text-[10px] font-black ${
-                                pc.isRed ? 'text-[#C81E3A]' : 'text-[#141418]'
-                              }`}
-                            >
-                              {pc.character}
-                            </span>
-                          ))}
-                          <span className="text-[10px] text-zinc-300 self-center pl-1">…共32顆</span>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            ) : (
-              <div className="space-y-4">
-                {/* Mode toggle: 新排(洗牌蓋牌) vs 已有照片匯入 */}
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setChessMode('auto');
-                      setDraftPieces32([]);
-                    }}
-                    className={`py-2.5 px-2 rounded-xl border text-xs font-bold transition ${
-                      chessMode === 'auto'
-                        ? 'bg-[#C81E3A]/25 border-[#C81E3A] text-white'
-                        : 'bg-white/[0.03] border-white/10 text-zinc-400'
-                    }`}
-                  >
-                    🔀 洗牌盲抽・蓋牌定盤
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setChessMode('manual');
-                      setDraftPieces32([]);
-                    }}
-                    className={`py-2.5 px-2 rounded-xl border text-xs font-bold transition ${
-                      chessMode === 'manual'
-                        ? 'bg-[#D4AF37]/20 border-[#D4AF37] text-[#F3D57C]'
-                        : 'bg-white/[0.03] border-white/10 text-zinc-400'
-                    }`}
-                  >
-                    📷 已有照片・對照輸入
-                  </button>
-                </div>
-
-                <ChessRitualBoard
-                  key={`new_${chessMode}`}
-                  mode={chessMode}
-                  onPiecesReady={(pcs) => setDraftPieces32(pcs)}
-                />
-              </div>
-            )}
+              <ChessRitualBoard
+                key={`new_${chessMode}`}
+                mode={chessMode}
+                onPiecesReady={(pcs) => setDraftPieces32(pcs)}
+              />
+            </div>
           </div>
         )}
 
