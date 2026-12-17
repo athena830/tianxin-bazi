@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, ChevronRight, ShieldCheck, Sparkles, Tag } from 'lucide-react';
 import type { BirthInput, CalendarType, FocusArea, Gender } from '../types/bazi';
 import type { LineUser } from '../lib/auth';
@@ -17,8 +17,10 @@ import {
   type ChessPiece,
 } from '../lib/chessEngine';
 import {
+  loadAllSealedChessCharts,
   pushSealedChartToCloud,
   saveSealedChessChart,
+  syncSealedChartsFromCloud,
 } from '../lib/storage';
 import { ChessRitualBoard } from './ChessRitualBoard';
 
@@ -147,6 +149,39 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
   const [draftPieces32, setDraftPieces32] = useState<ChessPiece[]>(
     savedDraft?.draftPieces32 ?? []
   );
+  // Strictly indexed by exact chartId so we can detect if a saved chart already completed 32-piece chess sealing
+  const [sealedCharts, setSealedCharts] = useState<ChessLifeChart[]>(() =>
+    loadAllSealedChessCharts()
+  );
+
+  useEffect(() => {
+    if (!lineUser?.id) return;
+    syncSealedChartsFromCloud().then((merged) => {
+      if (merged && merged.length > 0) {
+        setSealedCharts(merged);
+      }
+    });
+  }, [lineUser?.id]);
+
+  const sealedChartsById = useMemo(() => {
+    const map = new Map<string, ChessLifeChart>();
+    for (const sc of sealedCharts) {
+      if (sc?.id && sc.pieces32?.length === 32) {
+        map.set(sc.id, sc);
+      }
+    }
+    return map;
+  }, [sealedCharts]);
+
+  const selectedSavedProfile = useMemo(
+    () => savedBirthProfiles.find((p) => p.chartId === selectedChartId) || null,
+    [savedBirthProfiles, selectedChartId]
+  );
+
+  const selectedChartSealedChess =
+    selectedSavedProfile && !selectedSavedProfile.hasLifeReport
+      ? sealedChartsById.get(selectedSavedProfile.chartId) || null
+      : null;
 
   useEffect(() => {
     if (savedDraft) {
@@ -199,6 +234,8 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
     setHour(profile.hour);
     setMinute(profile.minute);
     setBirthCity(profile.birthCity);
+    const existingChess = sealedChartsById.get(profile.chartId);
+    setDraftPieces32(existingChess?.pieces32 ?? []);
   };
 
   const handleStartFreshProfile = () => {
@@ -212,6 +249,25 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
     setHour(12);
     setMinute(0);
     setBirthCity('台北市');
+    setDraftPieces32([]);
+  };
+
+  const handleStepNext = () => {
+    if (step === 0 && selectedSavedProfile) {
+      // 1) 已有終身命盤：跳過第 2–8 步，直接開啟查看
+      if (selectedSavedProfile.hasLifeReport && onOpenExistingReport) {
+        onOpenExistingReport(selectedSavedProfile.chartId);
+        return;
+      }
+      // 2) 同一份 chartId 已有封印 32 顆象棋盤但尚未啟封：直接跳至第 8 步結帳啟封
+      if (selectedChartSealedChess) {
+        setDraftPieces32(selectedChartSealedChess.pieces32);
+        setStep(7);
+        return;
+      }
+      // 3) 從行動月曆帶入（已有生日／時間／地點，尚未排 32 顆象棋盤）：從第 2 步依序確認並走到第 7 步抽棋
+    }
+    setStep(step + 1);
   };
 
   const totalSteps = 8;
@@ -583,6 +639,7 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
                   <div className="space-y-2">
                     {savedBirthProfiles.map((prof) => {
                       const isSelected = selectedChartId === prof.chartId;
+                      const hasSealedChess = !prof.hasLifeReport && sealedChartsById.has(prof.chartId);
                       return (
                         <div
                           key={prof.chartId}
@@ -602,9 +659,13 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
                                 <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold">
                                   ✓ 已有終身命盤
                                 </span>
+                              ) : hasSealedChess ? (
+                                <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-200 font-bold">
+                                  已定盤・直達第 8 步
+                                </span>
                               ) : (
                                 <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#D4AF37]/20 text-[#F3D57C] font-bold">
-                                  可帶入升級
+                                  月曆命盤・帶入生辰
                                 </span>
                               )}
                             </div>
@@ -1114,10 +1175,19 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
           <button
             type="button"
             disabled={!canGoNext}
-            onClick={() => setStep(step + 1)}
+            onClick={handleStepNext}
             className="w-full py-3.5 rounded-xl bg-gradient-to-r from-[#C81E3A] to-[#9E142C] text-white font-bold text-sm crimson-glow disabled:opacity-40 hover:brightness-110 transition flex items-center justify-center gap-1"
           >
-            {step === 0 ? '我已了解守則，開始排盤' : '下一步'} <ChevronRight className="w-4 h-4" />
+            {step === 0
+              ? selectedSavedProfile?.hasLifeReport
+                ? '直接查看此份終身命盤'
+                : selectedChartSealedChess
+                ? '已定盤，直接前往第 8 步啟封結帳'
+                : selectedSavedProfile
+                ? '我已了解守則，依序確認生辰並抽棋'
+                : '我已了解守則，開始排盤'
+              : '下一步'}{' '}
+            <ChevronRight className="w-4 h-4" />
           </button>
         ) : (
           <button
