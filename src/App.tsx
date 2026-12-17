@@ -397,12 +397,11 @@ export default function App() {
   };
 
   const handleOpenStandaloneCalendar = () => {
-    // 核心原則：未登入點「開啟行動月曆」先走 LINE 登入，登入成功後才開啟生日表單
+    // 核心原則：先登入，再填生日。未登入時進入月曆頁直接顯示「推薦：用 LINE 登入永久保存」卡片（不開啟生日表單）
     if (!lineUser) {
-      startCalendarLineLogin();
-      return;
-    }
-    if (allCalendarCharts.length > 0) {
+      setCalendarReport(demoReport);
+      setCalendarAutoOpenForm(false);
+    } else if (allCalendarCharts.length > 0) {
       setCalendarReport(allCalendarCharts[0]);
       setCalendarAutoOpenForm(false);
     } else {

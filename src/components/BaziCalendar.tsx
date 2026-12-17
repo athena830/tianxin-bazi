@@ -14,6 +14,7 @@ import {
   Pencil,
   Plus,
   RefreshCw,
+  ShieldCheck,
   Sparkles,
   Unlock,
 } from 'lucide-react';
@@ -694,12 +695,31 @@ export const BaziCalendar: React.FC<BaziCalendarProps> = ({
       )}
 
       <div className="px-4 pt-5 space-y-4">
+        {/* Unlogged LINE Login Card (Matches Step 1 of 終身命盤 — 先登入再填生日) */}
+        {!lineUser && (
+          <div className="rounded-2xl bg-[#16131E] border border-[#06C755]/45 p-4 space-y-2.5 shadow-lg">
+            <p className="text-xs font-bold text-white flex items-center gap-1.5">
+              <ShieldCheck className="w-4 h-4 text-[#06C755]" /> 推薦：用 LINE 登入永久保存
+            </p>
+            <p className="text-[11px] text-zinc-300 leading-relaxed">
+              先登入 LINE 即可自動帶入你已儲存的命盤（或建立新命盤），免費看本月＋下個月專屬好日子並下載 .ics，解鎖紀錄也會永久綁定你的帳號。
+            </p>
+            <button
+              type="button"
+              onClick={onLineLogin}
+              className="w-full py-3 rounded-xl bg-[#06C755] hover:bg-[#05b34c] text-white font-black text-xs transition shadow-lg"
+            >
+              用 LINE 登入並綁定收藏庫
+            </button>
+          </div>
+        )}
+
         {/* Sample Preview Banner */}
         {effectiveSample && (
           <div className="rounded-2xl px-3.5 py-2.5 bg-amber-500/15 border border-amber-400/45 text-xs text-amber-100 leading-relaxed">
             <span className="font-black text-[#FFE184]">✦ 範例預覽：</span>
             {!lineUser
-              ? `目前顯示的是「${ownerName}」的範例畫面；登入 LINE 並輸入生辰後，即可免費查看你的本月＋下個月好日子並下載專屬 .ics。`
+              ? `目前下方顯示的是「${ownerName}」的範例畫面；點擊上方按鈕登入 LINE 後，即可選擇已儲存命盤或輸入生辰，免費看本月＋下個月好日子。`
               : `目前顯示的是「${ownerName}」的範例月曆，請選擇下方已儲存命盤或新增生辰，即可免費查看與下載專屬 .ics。`}
           </div>
         )}
