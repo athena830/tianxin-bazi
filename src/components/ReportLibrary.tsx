@@ -3,10 +3,7 @@ import {
   ArrowLeft,
   BookOpen,
   Calendar,
-  CheckCircle2,
   Clock,
-  Compass,
-  Heart,
   LogOut,
   Plus,
   RefreshCw,
@@ -20,10 +17,8 @@ import type { GeneratedReport } from '../types/bazi';
 import type { SavedQuickChess } from '../lib/storage';
 import type { LineUser } from '../lib/auth';
 import {
-  ANNUAL_FORTUNE_PRICING,
   CALENDAR_PRODUCT_PRICING,
   getLifeReportPriceInfo,
-  LOVE_PRODUCT_PRICING,
 } from '../lib/pricing';
 import {
   fetchCollectionStatus,
@@ -46,10 +41,6 @@ interface ReportLibraryProps {
   onOpenReport: (report: GeneratedReport) => void;
   onBuyLifeReport: (chart: GeneratedReport) => void;
   onOpenCalendar?: (chart: GeneratedReport) => void;
-  onOpenLoveProduct?: (chart: GeneratedReport) => void;
-  onBuyLoveProduct?: (chart: GeneratedReport) => void;
-  onOpenAnnualProduct?: (chart: GeneratedReport, year: number) => void;
-  onBuyAnnualProduct?: (chart: GeneratedReport, year: number) => void;
   onDeleteReport: (id: string) => void;
   onOpenQuickChess: (item: SavedQuickChess) => void;
   onDeleteQuickChess: (id: string) => void;
@@ -109,10 +100,6 @@ export const ReportLibrary: React.FC<ReportLibraryProps> = ({
   onOpenReport,
   onBuyLifeReport,
   onOpenCalendar,
-  onOpenLoveProduct,
-  onBuyLoveProduct,
-  onOpenAnnualProduct,
-  onBuyAnnualProduct,
   onDeleteReport,
   onOpenQuickChess,
   onDeleteQuickChess,
@@ -392,14 +379,6 @@ export const ReportLibrary: React.FC<ReportLibraryProps> = ({
                 const calExpired =
                   calStatus === 'grace' || Boolean(ent?.calendar.hasExpiredSub && calStatus !== 'active');
 
-                const loveIncluded = ent ? ent.love.includedByLifeReport : lifeUnlocked;
-                const loveStandaloneUnlocked = Boolean(ent?.love.unlocked && !loveIncluded);
-
-                const currentAnnualYear =
-                  ent?.annual.currentYear ?? ANNUAL_FORTUNE_PRICING.CURRENT_YEAR;
-                const annualCurrentUnlocked = Boolean(ent?.annual.unlockedCurrentYear);
-                const expiredAnnualYears = (ent?.annual.years || []).filter((y) => y.isExpired);
-
                 return (
                   <section
                     key={chart.id}
@@ -585,180 +564,6 @@ export const ReportLibrary: React.FC<ReportLibraryProps> = ({
                           )}
                         </span>
                       </button>
-
-                      {/* 3. 感情正緣 */}
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (loveIncluded) {
-                            onOpenReport(chart);
-                          } else if (loveStandaloneUnlocked) {
-                            onOpenLoveProduct?.(chart);
-                          } else {
-                            onBuyLoveProduct?.(chart);
-                          }
-                        }}
-                        className={`text-left rounded-xl p-3 border transition flex flex-col justify-between gap-2 min-h-[112px] ${
-                          loveIncluded || loveStandaloneUnlocked
-                            ? 'bg-gradient-to-b from-[#211422] to-[#16121B] border-rose-400/45 hover:border-rose-400/80'
-                            : 'bg-white/[0.03] border-white/10 hover:border-white/25 text-zinc-400'
-                        }`}
-                      >
-                        <div className="space-y-1.5">
-                          <div className="flex items-center justify-between gap-1">
-                            <span
-                              className={`inline-flex items-center gap-1 text-xs font-bold ${
-                                loveIncluded || loveStandaloneUnlocked
-                                  ? 'text-white'
-                                  : 'text-zinc-300'
-                              }`}
-                            >
-                              <Heart
-                                className={`w-3.5 h-3.5 ${
-                                  loveIncluded || loveStandaloneUnlocked
-                                    ? 'text-rose-300'
-                                    : 'text-zinc-500'
-                                }`}
-                              />
-                              {LOVE_PRODUCT_PRICING.LABEL}
-                            </span>
-                            {loveIncluded ? (
-                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold shrink-0">
-                                已包含
-                              </span>
-                            ) : loveStandaloneUnlocked ? (
-                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold shrink-0">
-                                已解鎖
-                              </span>
-                            ) : (
-                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-white/8 text-zinc-400 font-medium shrink-0">
-                                未購買
-                              </span>
-                            )}
-                          </div>
-
-                          {loveIncluded ? (
-                            <p className="text-[10px] text-zinc-300 leading-snug flex items-start gap-1">
-                              <CheckCircle2 className="w-3 h-3 text-emerald-400 shrink-0 mt-0.5" />
-                              已包含於終身命盤，不重複收費
-                            </p>
-                          ) : loveStandaloneUnlocked ? (
-                            <p className="text-[11px] text-zinc-300 leading-snug">
-                              已單獨解鎖正緣解析
-                            </p>
-                          ) : (
-                            <p className="text-[10px] text-zinc-400 leading-snug">
-                              正緣檔案與桃花時機 · NT${LOVE_PRODUCT_PRICING.CURRENT_PRICE}
-                            </p>
-                          )}
-                        </div>
-
-                        <span
-                          className={`text-[11px] font-bold ${
-                            loveIncluded || loveStandaloneUnlocked
-                              ? 'text-rose-200'
-                              : 'text-zinc-300'
-                          }`}
-                        >
-                          {loveIncluded
-                            ? '於終身命盤查看 ›'
-                            : loveStandaloneUnlocked
-                            ? '查看感情正緣 ›'
-                            : `查看方案 NT$${LOVE_PRODUCT_PRICING.CURRENT_PRICE} ›`}
-                        </span>
-                      </button>
-
-                      {/* 4. 年運勢 */}
-                      <div
-                        onClick={() =>
-                          annualCurrentUnlocked
-                            ? onOpenAnnualProduct?.(chart, currentAnnualYear)
-                            : onBuyAnnualProduct?.(chart, currentAnnualYear)
-                        }
-                        role="button"
-                        tabIndex={0}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter' || e.key === ' ') {
-                            e.preventDefault();
-                            if (annualCurrentUnlocked) {
-                              onOpenAnnualProduct?.(chart, currentAnnualYear);
-                            } else {
-                              onBuyAnnualProduct?.(chart, currentAnnualYear);
-                            }
-                          }
-                        }}
-                        className={`text-left rounded-xl p-3 border transition flex flex-col justify-between gap-2 min-h-[112px] cursor-pointer ${
-                          annualCurrentUnlocked
-                            ? 'bg-gradient-to-b from-[#171B2A] to-[#13141E] border-indigo-400/50 hover:border-indigo-300'
-                            : 'bg-white/[0.03] border-white/10 hover:border-white/25 text-zinc-400'
-                        }`}
-                      >
-                        <div className="space-y-1.5">
-                          <div className="flex items-center justify-between gap-1">
-                            <span
-                              className={`inline-flex items-center gap-1 text-xs font-bold ${
-                                annualCurrentUnlocked ? 'text-white' : 'text-zinc-300'
-                              }`}
-                            >
-                              <Compass
-                                className={`w-3.5 h-3.5 ${
-                                  annualCurrentUnlocked ? 'text-indigo-300' : 'text-zinc-500'
-                                }`}
-                              />
-                              {currentAnnualYear} 年運勢
-                            </span>
-                            {annualCurrentUnlocked ? (
-                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold shrink-0">
-                                已解鎖
-                              </span>
-                            ) : (
-                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-white/8 text-zinc-400 font-medium shrink-0">
-                                未購買
-                              </span>
-                            )}
-                          </div>
-
-                          {annualCurrentUnlocked ? (
-                            <p className="text-[11px] text-zinc-300 leading-snug">
-                              {currentAnnualYear} 流年運勢已開啟
-                            </p>
-                          ) : (
-                            <p className="text-[10px] text-zinc-400 leading-snug">
-                              {currentAnnualYear} 全年流年重點 · NT$
-                              {ANNUAL_FORTUNE_PRICING.CURRENT_PRICE}
-                            </p>
-                          )}
-
-                          {/* Expired past years retained as viewable historical records */}
-                          {expiredAnnualYears.length > 0 && (
-                            <div className="flex flex-wrap gap-1 pt-0.5">
-                              {expiredAnnualYears.map((yr) => (
-                                <button
-                                  key={yr.year}
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    onOpenAnnualProduct?.(chart, yr.year);
-                                  }}
-                                  className="text-[9px] px-1.5 py-0.5 rounded bg-white/10 text-zinc-200 hover:bg-white/20 transition"
-                                >
-                                  {yr.year} 歷史紀錄
-                                </button>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-
-                        <span
-                          className={`text-[11px] font-bold ${
-                            annualCurrentUnlocked ? 'text-indigo-200' : 'text-zinc-300'
-                          }`}
-                        >
-                          {annualCurrentUnlocked
-                            ? `查看 ${currentAnnualYear} 年運勢 ›`
-                            : `查看方案 NT$${ANNUAL_FORTUNE_PRICING.CURRENT_PRICE} ›`}
-                        </span>
-                      </div>
                     </div>
                   </section>
                 );
