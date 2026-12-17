@@ -465,10 +465,32 @@ export default function App() {
   };
 
   if (view === 'onboarding') {
+    const reportIds = new Set(reports.map((r) => r.id));
+    const savedBirthProfiles: PrefillBirthProfile[] = allCalendarCharts.map((c) => ({
+      chartId: c.id,
+      name: c.input.name,
+      gender: c.input.gender,
+      calendarType: c.input.calendarType,
+      year: c.input.year,
+      month: c.input.month,
+      day: c.input.day,
+      hour: c.input.hour,
+      minute: c.input.minute,
+      birthCity: c.input.birthCity,
+      hasLifeReport: reportIds.has(c.id),
+    }));
     return (
       <OnboardingFunnel
         lineUser={lineUser}
         initialBirthProfile={prefillBirthProfile}
+        savedBirthProfiles={savedBirthProfiles}
+        onOpenExistingReport={(chartId) => {
+          const found = reports.find((r) => r.id === chartId);
+          if (found) {
+            setPrefillBirthProfile(null);
+            handleOpenReport(found);
+          }
+        }}
         onLineLogin={startLineLogin}
         onCancel={() => {
           setPrefillBirthProfile(null);

@@ -39,11 +39,14 @@ export interface PrefillBirthProfile {
   hour: number | null;
   minute: number;
   birthCity: string;
+  hasLifeReport?: boolean;
 }
 
 interface OnboardingFunnelProps {
   lineUser: LineUser | null;
   initialBirthProfile?: PrefillBirthProfile | null;
+  savedBirthProfiles?: PrefillBirthProfile[];
+  onOpenExistingReport?: (chartId: string) => void;
   onLineLogin: () => void;
   onCancel: () => void;
   onComplete: (input: BirthInput, chessLifeChart: ChessLifeChart) => void;
@@ -67,6 +70,8 @@ const SHICHEN_OPTIONS: { label: string; range: string; hour: number }[] = [
 export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
   lineUser,
   initialBirthProfile = null,
+  savedBirthProfiles = [],
+  onOpenExistingReport,
   onLineLogin,
   onCancel,
   onComplete,
@@ -76,6 +81,7 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
       const raw = sessionStorage.getItem(ONBOARDING_DRAFT_KEY);
       if (!raw) return null;
       const parsed = JSON.parse(raw) as {
+        returnStep?: number;
         chartId?: string;
         name?: string;
         gender?: Gender;
@@ -89,7 +95,6 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
         focusArea?: FocusArea;
         worryNote?: string;
         revealSensitiveWarnings?: boolean;
-        email?: string;
         chartChoice?: 'reuse' | 'new';
         selectedSealedId?: string;
         chessMode?: 'auto' | 'manual';
@@ -106,13 +111,15 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
     }
   })();
 
-  const activeChartId = initialBirthProfile?.chartId || savedDraft?.chartId || '';
+  const [selectedChartId, setSelectedChartId] = useState<string>(
+    initialBirthProfile?.chartId || savedDraft?.chartId || ''
+  );
 
   const [phase, setPhase] = useState<'intro' | 'form' | 'calculating'>(
     savedDraft ? 'form' : 'intro'
   );
   const [introBeat, setIntroBeat] = useState(0);
-  const [step, setStep] = useState(savedDraft ? 7 : 0);
+  const [step, setStep] = useState(savedDraft ? (savedDraft.returnStep ?? 0) : 0);
 
   // Birth & preference states (auto-prefilled when upgrading from standalone Action Calendar)
   const [name, setName] = useState(savedDraft?.name ?? initialBirthProfile?.name ?? '');
@@ -141,7 +148,6 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
   const [revealSensitiveWarnings, setRevealSensitiveWarnings] = useState(
     savedDraft?.revealSensitiveWarnings ?? true
   );
-  const [email, setEmail] = useState(savedDraft?.email ?? '');
 
   // Open-choice sealed 32-piece Chess Life Charts (reuse existing OR start a brand-new chart)
   const [sealedCharts, setSealedCharts] = useState<ChessLifeChart[]>(() =>
@@ -169,12 +175,13 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const handleStep8LineLogin = () => {
+  const handleLineLoginFromOnboarding = (returnStep: number) => {
     try {
       sessionStorage.setItem(
         ONBOARDING_DRAFT_KEY,
         JSON.stringify({
-          chartId: activeChartId || undefined,
+          returnStep,
+          chartId: selectedChartId || undefined,
           name,
           gender,
           calendarType,
@@ -187,7 +194,6 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
           focusArea,
           worryNote,
           revealSensitiveWarnings,
-          email,
           chartChoice,
           selectedSealedId,
           chessMode,
@@ -200,6 +206,32 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
     onLineLogin();
   };
 
+  const handleSelectSavedProfile = (profile: PrefillBirthProfile) => {
+    setSelectedChartId(profile.chartId);
+    setName(profile.name);
+    setGender(profile.gender);
+    setCalendarType(profile.calendarType);
+    setYear(profile.year);
+    setMonth(profile.month);
+    setDay(profile.day);
+    setHour(profile.hour);
+    setMinute(profile.minute);
+    setBirthCity(profile.birthCity);
+  };
+
+  const handleStartFreshProfile = () => {
+    setSelectedChartId('');
+    setName('');
+    setGender(null);
+    setCalendarType('solar');
+    setYear(1996);
+    setMonth(6);
+    setDay(15);
+    setHour(12);
+    setMinute(0);
+    setBirthCity('台北市');
+  };
+
   useEffect(() => {
     syncSealedChartsFromCloud().then((merged) => {
       if (merged && merged.length > 0) {
@@ -207,7 +239,7 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
         setSelectedSealedId((prev) => prev || merged[0].id);
       }
     });
-  }, []);
+  }, [lineUser?.id]);
 
   const selectedSealedChart =
     chartChoice === 'reuse'
@@ -283,7 +315,7 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
     const payload: BirthInput = {
       id:
         overrideChartId ||
-        activeChartId ||
+        selectedChartId ||
         `order_tianxin_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
       createdAt: new Date().toISOString(),
       targetRelation: '本人／已獲本人同意',
@@ -298,7 +330,7 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
       birthCity,
       focusArea,
       worryNote,
-      email: email.trim(),
+      email: '',
       revealSensitiveWarnings,
     };
     return { input: payload, chessLifeChart: finalChess };
@@ -309,7 +341,7 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
     if (finalPrice === 0 && appliedCoupon) {
       if ((appliedCoupon.maxUsesPerUser ?? 0) > 0 && !lineUser) {
         setPayError(
-          `優惠碼 ${appliedCoupon.code} 限每個 LINE 帳號使用 ${appliedCoupon.maxUsesPerUser} 次，請先於上方點擊「用 LINE 登入並綁定收藏庫」後再免費啟封（生辰與 32 顆棋局會自動保留）`
+          `優惠碼 ${appliedCoupon.code} 限每個 LINE 帳號使用 ${appliedCoupon.maxUsesPerUser} 次，請先登入 LINE 帳號後再免費啟封（生辰與 32 顆棋局會自動保留）`
         );
         return;
       }
@@ -327,13 +359,13 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
 
     // Paid tiers (NT$680 / NT$199 / NT$99): require LINE login so order & 18-page report bind cleanly
     if (!lineUser) {
-      setPayError('請先於上方點擊「用 LINE 登入並綁定收藏庫」，再前往綠界結帳（資料會自動保留，付款後終身命盤永久綁定您的帳號）');
+      setPayError('請先登入 LINE 帳號綁定收藏庫，再前往綠界結帳（資料會自動保留，付款後終身命盤永久綁定您的帳號）');
       return;
     }
 
     setPayingEcpay(true);
     const targetChartId =
-      activeChartId ||
+      selectedChartId ||
       `order_tianxin_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
     const res = await createEcpayOrder('life_report', appliedCoupon?.code, {
       chartId: targetChartId,
@@ -377,7 +409,7 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
 
     const payload: BirthInput = {
       id:
-        initialBirthProfile?.chartId ||
+        selectedChartId ||
         `order_tianxin_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
       createdAt: new Date().toISOString(),
       targetRelation: '本人／已獲本人同意',
@@ -392,7 +424,7 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
       birthCity,
       focusArea,
       worryNote,
-      email: email.trim(),
+      email: '',
       revealSensitiveWarnings,
     };
 
@@ -513,7 +545,7 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
     '在哪裡出生的？我幫你套用真太陽時校正，排盤才夠精準。',
     '現在心裡最卡關的是哪一塊？有什麼想偷偷問的也可以寫下來。',
     '關鍵儀式：洗牌並定下你一生一次的「32 顆象棋終身命盤」（總格至 80 歲）！',
-    '最後一步：留個 Email 方便你之後在「報告收藏庫」隨時回來翻（可選填）。',
+    '最後一步：確認命盤資料與優惠碼，完成啟封即可永久保存於收藏庫。',
   ];
 
   const canGoNext =
@@ -580,6 +612,127 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
               <p className="text-[11px] text-zinc-300 leading-relaxed">
                 兩套命盤，看你一生：八字看先天命盤，象棋卜卦 32 支看 0 到 80 歲，雙盤對照，寫成你的終身命盤（完成排盤後於最後一步透過綠界安全結帳啟封；已買過的命盤永久保存於收藏庫，不會重複收費）。
               </p>
+            </div>
+
+            {/* STEP 1: LINE LOGIN & SAVED CHARTS SELECTOR */}
+            <div className="space-y-3">
+              <p className="text-xs font-bold text-[#F3D57C]">綁定個人報告收藏庫</p>
+              {lineUser ? (
+                <div className="rounded-2xl bg-[#06C755]/12 border border-[#06C755]/45 p-3.5 flex items-center gap-3">
+                  {lineUser.pictureUrl ? (
+                    <img
+                      src={lineUser.pictureUrl}
+                      alt={lineUser.displayName}
+                      className="w-10 h-10 rounded-full object-cover border border-[#06C755]/60 shrink-0"
+                    />
+                  ) : (
+                    <div className="w-10 h-10 rounded-full bg-[#06C755] text-white font-bold text-xs flex items-center justify-center shrink-0">
+                      LINE
+                    </div>
+                  )}
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-white flex items-center gap-1">
+                      <ShieldCheck className="w-4 h-4 text-[#06C755]" /> 已綁定 LINE：{lineUser.displayName}
+                    </p>
+                    <p className="text-[11px] text-[#7CF0A6] mt-0.5">
+                      啟封後將自動加密存入你的專屬雲端收藏庫，換手機也能查看
+                    </p>
+                  </div>
+                </div>
+              ) : (
+                <div className="rounded-2xl bg-[#16131E] border border-[#06C755]/40 p-4 space-y-2.5">
+                  <p className="text-xs font-bold text-white flex items-center gap-1.5">
+                    <ShieldCheck className="w-4 h-4 text-[#06C755]" /> 推薦：用 LINE 登入永久保存
+                  </p>
+                  <p className="text-[11px] text-zinc-400 leading-relaxed">
+                    先登入 LINE 即可自動帶入你已儲存的命盤（或選擇另開新命盤），啟封後終身命盤也會自動隔離保存在你的個人雲端收藏庫。
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => handleLineLoginFromOnboarding(0)}
+                    className="w-full py-3 rounded-xl bg-[#06C755] hover:bg-[#05b34c] text-white font-black text-xs transition shadow-lg"
+                  >
+                    用 LINE 登入並綁定收藏庫
+                  </button>
+                </div>
+              )}
+
+              {lineUser && savedBirthProfiles.length > 0 && (
+                <div className="rounded-2xl bg-[#15121B] border border-white/12 p-3.5 space-y-2.5">
+                  <p className="text-xs font-bold text-white">
+                    選擇已儲存的命盤，或另開一個重新開始：
+                  </p>
+                  <div className="space-y-2">
+                    {savedBirthProfiles.map((prof) => {
+                      const isSelected = selectedChartId === prof.chartId;
+                      return (
+                        <div
+                          key={prof.chartId}
+                          onClick={() => handleSelectSavedProfile(prof)}
+                          className={`p-3 rounded-xl border cursor-pointer transition flex items-center justify-between gap-2 ${
+                            isSelected
+                              ? 'bg-[#C81E3A]/20 border-[#C81E3A] text-white'
+                              : 'bg-white/[0.03] border-white/10 text-zinc-200 hover:bg-white/[0.06]'
+                          }`}
+                        >
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className="text-xs font-bold text-white truncate">
+                                {prof.name}（{prof.gender === 'female' ? '女' : '男'}）
+                              </span>
+                              {prof.hasLifeReport ? (
+                                <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold">
+                                  ✓ 已有終身命盤
+                                </span>
+                              ) : (
+                                <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#D4AF37]/20 text-[#F3D57C] font-bold">
+                                  可帶入升級
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-[11px] text-zinc-400 mt-0.5">
+                              {prof.calendarType === 'solar' ? '國曆' : '農曆'} {prof.year}/{prof.month}/{prof.day} · {prof.birthCity}
+                            </p>
+                          </div>
+                          {prof.hasLifeReport && onOpenExistingReport ? (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onOpenExistingReport(prof.chartId);
+                              }}
+                              className="px-2.5 py-1.5 rounded-lg bg-emerald-500/20 border border-emerald-500/40 text-[11px] font-bold text-emerald-200 hover:bg-emerald-500/30 shrink-0"
+                            >
+                              直接查看
+                            </button>
+                          ) : (
+                            <span
+                              className={`text-[11px] font-bold shrink-0 ${
+                                isSelected ? 'text-[#FF9BB0]' : 'text-zinc-400'
+                              }`}
+                            >
+                              {isSelected ? '✓ 已選擇' : '選擇此盤'}
+                            </span>
+                          )}
+                        </div>
+                      );
+                    })}
+
+                    <button
+                      type="button"
+                      onClick={handleStartFreshProfile}
+                      className={`w-full py-2.5 px-3 rounded-xl border text-xs font-bold transition text-left flex items-center justify-between ${
+                        selectedChartId === ''
+                          ? 'bg-[#D4AF37]/20 border-[#D4AF37] text-[#F3D57C]'
+                          : 'bg-white/[0.03] border-white/10 text-zinc-300 hover:bg-white/[0.06]'
+                      }`}
+                    >
+                      <span>＋ 另開一個新命盤重新開始</span>
+                      {selectedChartId === '' && <span className="text-[11px]">✓ 目前模式</span>}
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
 
             <div className="space-y-2">
@@ -1022,61 +1175,10 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
           </div>
         )}
 
-        {/* STEP 7: LINE LOGIN + EMAIL & CONFIRM */}
+        {/* STEP 7: SUMMARY, COUPON & CHECKOUT */}
         {step === 7 && (
           <div className="space-y-4">
-            <h2 className="font-serif-tc text-xl font-black text-white">綁定個人報告收藏庫</h2>
-
-            {lineUser ? (
-              <div className="rounded-2xl bg-[#06C755]/12 border border-[#06C755]/45 p-3.5 flex items-center gap-3">
-                {lineUser.pictureUrl ? (
-                  <img
-                    src={lineUser.pictureUrl}
-                    alt={lineUser.displayName}
-                    className="w-10 h-10 rounded-full object-cover border border-[#06C755]/60 shrink-0"
-                  />
-                ) : (
-                  <div className="w-10 h-10 rounded-full bg-[#06C755] text-white font-bold text-xs flex items-center justify-center shrink-0">
-                    LINE
-                  </div>
-                )}
-                <div className="min-w-0">
-                  <p className="text-xs font-bold text-white flex items-center gap-1">
-                    <ShieldCheck className="w-4 h-4 text-[#06C755]" /> 已綁定 LINE：{lineUser.displayName}
-                  </p>
-                  <p className="text-[11px] text-[#7CF0A6] mt-0.5">
-                    啟封後將自動加密存入你的專屬雲端收藏庫，換手機也能查看
-                  </p>
-                </div>
-              </div>
-            ) : (
-              <div className="rounded-2xl bg-[#16131E] border border-[#06C755]/40 p-4 space-y-2.5">
-                <p className="text-xs font-bold text-white flex items-center gap-1.5">
-                  <ShieldCheck className="w-4 h-4 text-[#06C755]" /> 推薦：用 LINE 登入永久保存
-                </p>
-                <p className="text-[11px] text-zinc-400 leading-relaxed">
-                  登入後這份終身命盤（八字先天命盤＋32 支象棋命盤）會自動隔離保存在你的個人雲端收藏庫。點擊登入會自動保留你剛填好的生辰與 32 顆棋局，不會遺失！
-                </p>
-                <button
-                  type="button"
-                  onClick={handleStep8LineLogin}
-                  className="w-full py-3 rounded-xl bg-[#06C755] hover:bg-[#05b34c] text-white font-black text-xs transition shadow-lg"
-                >
-                  用 LINE 登入並綁定收藏庫
-                </button>
-              </div>
-            )}
-
-            <div className="space-y-1.5">
-              <label className="text-xs text-zinc-400">備用 Email（選填，不登入 LINE 也能直接啟封）</label>
-              <input
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="name@example.com（可留空直接啟封）"
-                className="w-full px-4 py-3 rounded-xl bg-white/5 border border-white/15 text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-[#C81E3A]"
-              />
-            </div>
+            <h2 className="font-serif-tc text-xl font-black text-white">確認命盤資料與啟封結帳</h2>
 
             <div className="rounded-xl bg-[#19141E] border border-[#D4AF37]/25 p-3.5 text-xs text-zinc-300 space-y-1">
               <p className="text-[#F3D57C] font-bold">即將為你啟封「兩套命盤，看你一生」終身命盤：</p>
@@ -1185,7 +1287,7 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
                   {!lineUser && (
                     <button
                       type="button"
-                      onClick={handleStep8LineLogin}
+                      onClick={() => handleLineLoginFromOnboarding(7)}
                       className="w-full py-2 rounded-lg bg-[#06C755] hover:bg-[#05b34c] text-white text-xs font-black transition"
                     >
                       立即用 LINE 登入（保留剛排好的 32 顆棋局）
