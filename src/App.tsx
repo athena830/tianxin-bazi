@@ -52,9 +52,13 @@ import { ReportReader } from './components/ReportReader';
 import { ReportLibrary } from './components/ReportLibrary';
 import { QuickChessModal } from './components/QuickChessModal';
 import { AdminReviewModal } from './components/AdminReviewModal';
-import { BaziCalendar } from './components/BaziCalendar';
+import { BaziCalendar, PENDING_CALENDAR_BIRTH_KEY } from './components/BaziCalendar';
 import { getLifeReportPriceInfo } from './lib/pricing';
-import { fetchCalendarProfiles, type CalendarBirthProfile } from './lib/calendarApi';
+import {
+  createCalendarProfile,
+  fetchCalendarProfiles,
+  type CalendarBirthProfile,
+} from './lib/calendarApi';
 import type { CalendarBirthFormValue } from './components/CalendarBirthModal';
 import { SafeImage } from './components/SafeImage';
 
@@ -116,6 +120,7 @@ export default function App() {
   const [activeReport, setActiveReport] = useState<GeneratedReport | null>(null);
   const [readerPreviewMode, setReaderPreviewMode] = useState(false);
   const [calendarReport, setCalendarReport] = useState<GeneratedReport | null>(null);
+  const [calendarAutoOpenForm, setCalendarAutoOpenForm] = useState(false);
   const [calendarReturnView, setCalendarReturnView] = useState<'reader' | 'library' | 'home'>('library');
   const [quickChessOpen, setQuickChessOpen] = useState(false);
   const [viewingQuickChess, setViewingQuickChess] = useState<SavedQuickChess | null>(null);
@@ -227,6 +232,29 @@ export default function App() {
         const cloudCalProfiles = await fetchCalendarProfiles();
         setCalendarProfiles(cloudCalProfiles);
 
+        // If user filled birth info right before LINE login from standalone Action Calendar, auto-create & open it!
+        try {
+          const pendingCalRaw = sessionStorage.getItem(PENDING_CALENDAR_BIRTH_KEY);
+          if (pendingCalRaw) {
+            sessionStorage.removeItem(PENDING_CALENDAR_BIRTH_KEY);
+            const parsed = JSON.parse(pendingCalRaw) as CalendarBirthFormValue;
+            if (parsed?.name && parsed?.gender) {
+              const created = await createCalendarProfile(parsed);
+              if (created.ok && created.profile) {
+                const prof = created.profile;
+                setCalendarProfiles((prev) => [prof, ...prev.filter((p) => p.chartId !== prof.chartId)]);
+                setCalendarReport(profileToCalendarShell(prof));
+                setCalendarAutoOpenForm(false);
+                setCalendarReturnView('home');
+                setView('calendar');
+                showAuthToast(`✓ 已為「${prof.name}」開啟行動月曆，立即免費看本月＋下個月！`);
+              }
+            }
+          }
+        } catch {
+          // ignore invalid draft
+        }
+
         const cloudQuick = await syncQuickChessFromCloud();
         if (cloudQuick) {
           // If user drew quick chess locally right before logging in, push those up to their LINE vault too
@@ -284,6 +312,7 @@ export default function App() {
 
   const handleOpenCalendar = (report: GeneratedReport, from: 'reader' | 'library' | 'home') => {
     setCalendarReport(report);
+    setCalendarAutoOpenForm(false);
     setCalendarReturnView(from);
     setView('calendar');
   };
@@ -356,12 +385,17 @@ export default function App() {
   }, [reports, calendarProfiles]);
 
   const handleOpenStandaloneCalendar = () => {
-    // Unlogged users always see sample preview + LINE login gate; logged-in users auto-load their chart
+    // If logged in and already has a chart -> auto-load directly;
+    // If not logged in or no chart yet -> open calendar + immediately pop the birth input form!
     if (lineUser && allCalendarCharts.length > 0) {
-      handleOpenCalendar(allCalendarCharts[0], 'home');
+      setCalendarReport(allCalendarCharts[0]);
+      setCalendarAutoOpenForm(false);
     } else {
-      handleOpenCalendar(demoReport, 'home');
+      setCalendarReport(demoReport);
+      setCalendarAutoOpenForm(true);
     }
+    setCalendarReturnView('home');
+    setView('calendar');
   };
 
   const handleCalendarProfileCreated = (profile: CalendarBirthProfile) => {
@@ -439,6 +473,7 @@ export default function App() {
       <BaziCalendar
         report={calendarReport}
         isSample={calendarReport.id === demoReport.id}
+        autoOpenBirthForm={calendarAutoOpenForm}
         hasFullLifeReport={hasFullReport}
         savedReports={allCalendarCharts}
         onSelectReport={(r) => setCalendarReport(r)}

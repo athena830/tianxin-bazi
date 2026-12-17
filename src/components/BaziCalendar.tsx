@@ -42,9 +42,12 @@ import { downloadIcsFile, generateBaziCalendarIcs } from '../lib/ics';
 import { getLifeReportPriceInfo } from '../lib/pricing';
 import { CalendarBirthModal, type CalendarBirthFormValue } from './CalendarBirthModal';
 
+export const PENDING_CALENDAR_BIRTH_KEY = 'tianxin_pending_cal_birth_v1';
+
 interface BaziCalendarProps {
   report: GeneratedReport;
   isSample?: boolean;
+  autoOpenBirthForm?: boolean;
   hasFullLifeReport?: boolean;
   savedReports?: GeneratedReport[];
   onSelectReport?: (report: GeneratedReport) => void;
@@ -94,6 +97,7 @@ function formatSlashDate(ymd: string): string {
 export const BaziCalendar: React.FC<BaziCalendarProps> = ({
   report,
   isSample = false,
+  autoOpenBirthForm = false,
   hasFullLifeReport = true,
   savedReports = [],
   onSelectReport,
@@ -119,7 +123,7 @@ export const BaziCalendar: React.FC<BaziCalendarProps> = ({
   const [canDownloadIcs, setCanDownloadIcs] = useState(true);
   const [canEditBirth, setCanEditBirth] = useState(true);
 
-  const [birthModalOpen, setBirthModalOpen] = useState(false);
+  const [birthModalOpen, setBirthModalOpen] = useState(() => Boolean(autoOpenBirthForm));
   const [birthModalMode, setBirthModalMode] = useState<'create' | 'correct'>('create');
   const [birthModalSaving, setBirthModalSaving] = useState(false);
   const [birthModalError, setBirthModalError] = useState<string | null>(null);
@@ -248,10 +252,6 @@ export const BaziCalendar: React.FC<BaziCalendarProps> = ({
   };
 
   const handleOpenCreateProfile = () => {
-    if (!lineUser) {
-      onLineLogin();
-      return;
-    }
     setBirthModalError(null);
     setBirthModalMode('create');
     setBirthModalOpen(true);
@@ -265,6 +265,17 @@ export const BaziCalendar: React.FC<BaziCalendarProps> = ({
   };
 
   const handleSubmitBirthModal = async (val: CalendarBirthFormValue) => {
+    // Unlogged user: persist birth draft in sessionStorage and redirect to LINE Login (free months strictly require LINE login)
+    if (birthModalMode === 'create' && !lineUser) {
+      try {
+        sessionStorage.setItem(PENDING_CALENDAR_BIRTH_KEY, JSON.stringify(val));
+      } catch {
+        // ignore storage quota errors
+      }
+      onLineLogin();
+      return;
+    }
+
     setBirthModalSaving(true);
     setBirthModalError(null);
     if (birthModalMode === 'create') {
@@ -1176,6 +1187,7 @@ export const BaziCalendar: React.FC<BaziCalendarProps> = ({
       <CalendarBirthModal
         open={birthModalOpen}
         mode={birthModalMode}
+        requireLoginOnSubmit={birthModalMode === 'create' && !lineUser}
         initial={
           birthModalMode === 'correct'
             ? {

@@ -18,6 +18,7 @@ export interface CalendarBirthFormValue {
 interface CalendarBirthModalProps {
   open: boolean;
   mode: 'create' | 'correct';
+  requireLoginOnSubmit?: boolean;
   initial?: Partial<CalendarBirthFormValue>;
   submitting?: boolean;
   error?: string | null;
@@ -30,6 +31,7 @@ const CITY_OPTIONS = Object.keys(CITY_LONGITUDES);
 export const CalendarBirthModal: React.FC<CalendarBirthModalProps> = ({
   open,
   mode,
+  requireLoginOnSubmit = false,
   initial,
   submitting = false,
   error = null,
@@ -115,7 +117,9 @@ export const CalendarBirthModal: React.FC<CalendarBirthModalProps> = ({
             </div>
           ) : (
             <p className="text-xs text-zinc-300 leading-relaxed">
-              輸入出生資料後立即免費看<strong className="text-[#F3D57C]">本月＋下個月好日子</strong>，未來升級「終身命盤」也會自動沿用這份生辰，免重複填寫。
+              {requireLoginOnSubmit
+                ? '輸入出生資料後點擊下方按鈕以 LINE 登入（生辰會自動保留不遺失），登入完成立即免費看本月＋下個月好日子。'
+                : '輸入出生資料後立即免費看本月＋下個月好日子，未來升級「終身命盤」也會自動沿用這份生辰，免重複填寫。'}
             </p>
           )}
 
@@ -288,13 +292,19 @@ export const CalendarBirthModal: React.FC<CalendarBirthModalProps> = ({
           <button
             type="submit"
             disabled={!canSubmit}
-            className="w-full py-3.5 rounded-xl bg-gradient-to-r from-[#D4AF37] to-[#B68E25] text-[#170C10] font-black text-sm hover:brightness-110 disabled:opacity-40 transition flex items-center justify-center gap-1.5 shadow-lg"
+            className={`w-full py-3.5 rounded-xl font-black text-sm hover:brightness-110 disabled:opacity-40 transition flex items-center justify-center gap-1.5 shadow-lg ${
+              requireLoginOnSubmit
+                ? 'bg-[#06C755] text-white'
+                : 'bg-gradient-to-r from-[#D4AF37] to-[#B68E25] text-[#170C10]'
+            }`}
           >
             <Sparkles className="w-4 h-4" />
             {submitting
               ? '儲存並計算中…'
               : mode === 'correct'
               ? '確認修正生辰（限一次・重新計算）'
+              : requireLoginOnSubmit
+              ? '儲存生辰並用 LINE 登入・免費看本月＋下個月'
               : '立即看我的本月＋下個月好日子'}
           </button>
         </form>
