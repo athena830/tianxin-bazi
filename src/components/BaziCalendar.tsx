@@ -8,9 +8,13 @@ import {
   ChevronUp,
   Download,
   ExternalLink,
+  Flame,
   KeyRound,
   Lock,
+  Pencil,
+  Plus,
   RefreshCw,
+  ShieldCheck,
   Sparkles,
   Unlock,
 } from 'lucide-react';
@@ -27,15 +31,28 @@ import {
   getTaiwanTodayYmd,
   isMonthInRange,
 } from '../lib/calendarEngine';
-import { fetchCalendarStatus, redeemCalendarUnlockCode } from '../lib/calendarApi';
+import {
+  correctCalendarProfileBirth,
+  createCalendarProfile,
+  fetchCalendarStatus,
+  redeemCalendarUnlockCode,
+  type CalendarBirthProfile,
+} from '../lib/calendarApi';
 import { createEcpayOrder, submitEcpayCheckoutForm } from '../lib/payments';
 import { downloadIcsFile, generateBaziCalendarIcs } from '../lib/ics';
+import { getLifeReportPriceInfo } from '../lib/pricing';
+import { CalendarBirthModal, type CalendarBirthFormValue } from './CalendarBirthModal';
 
 interface BaziCalendarProps {
   report: GeneratedReport;
   isSample?: boolean;
+  autoOpenBirthForm?: boolean;
+  hasFullLifeReport?: boolean;
   savedReports?: GeneratedReport[];
   onSelectReport?: (report: GeneratedReport) => void;
+  onProfileCreated?: (profile: CalendarBirthProfile) => void;
+  onBirthCorrected?: (chartId: string, updated: CalendarBirthFormValue) => void;
+  onUpgradeToLifeReport?: (report: GeneratedReport) => void;
   onStartOwnReport?: () => void;
   lineUser: LineUser | null;
   onLineLogin: () => void;
@@ -79,13 +96,22 @@ function formatSlashDate(ymd: string): string {
 export const BaziCalendar: React.FC<BaziCalendarProps> = ({
   report,
   isSample = false,
+  autoOpenBirthForm = false,
+  hasFullLifeReport = true,
   savedReports = [],
   onSelectReport,
+  onProfileCreated,
+  onBirthCorrected,
+  onUpgradeToLifeReport,
   onStartOwnReport,
   lineUser,
   onLineLogin,
   onBack,
 }) => {
+  // Unauthenticated users ALWAYS stay in sample preview mode (must LINE login to view personal free months)
+  const effectiveSample = isSample || !lineUser;
+  const lifePrice = getLifeReportPriceInfo();
+
   const [filter, setFilter] = useState<FilterType>('all');
   const [todayYmd, setTodayYmd] = useState<string>(() => getTaiwanTodayYmd());
   const [subStatus, setSubStatus] = useState<CalendarSubscriptionStatus>('free');
@@ -94,6 +120,14 @@ export const BaziCalendar: React.FC<BaziCalendarProps> = ({
   const [daysRemaining, setDaysRemaining] = useState<number | null>(null);
   const [isExpiringSoon, setIsExpiringSoon] = useState(false);
   const [canDownloadIcs, setCanDownloadIcs] = useState(true);
+  const [birthEditCount, setBirthEditCount] = useState(0);
+  const [canEditBirth, setCanEditBirth] = useState(true);
+
+  // Only auto-open birth modal when user is ALREADY logged in with LINE
+  const [birthModalOpen, setBirthModalOpen] = useState(() => Boolean(autoOpenBirthForm && lineUser));
+  const [birthModalMode, setBirthModalMode] = useState<'create' | 'correct'>('create');
+  const [birthModalSaving, setBirthModalSaving] = useState(false);
+  const [birthModalError, setBirthModalError] = useState<string | null>(null);
 
   const [expandedAvoidMonths, setExpandedAvoidMonths] = useState<Record<number, boolean>>({});
   const [unlockCode, setUnlockCode] = useState('');
@@ -114,8 +148,8 @@ export const BaziCalendar: React.FC<BaziCalendarProps> = ({
 
   const handleEcpayCheckout = async () => {
     setPayError(null);
-    if (isSample) {
-      setPayError('範例命盤不可付費解鎖，請先切換或排你自己的命盤');
+    if (effectiveSample) {
+      setPayError('範例命盤不可付費解鎖，請先登入 LINE 並切換或輸入你自己的生辰');
       return;
     }
     if (!lineUser) {
@@ -145,10 +179,12 @@ export const BaziCalendar: React.FC<BaziCalendarProps> = ({
     setDaysRemaining(null);
     setIsExpiringSoon(false);
     setCanDownloadIcs(true);
+    setBirthEditCount(0);
+    setCanEditBirth(true);
     setRedeemMsg(null);
     setPayError(null);
 
-    if (isSample) return () => { active = false; };
+    if (effectiveSample) return () => { active = false; };
 
     fetchCalendarStatus(report.id).then((st) => {
       if (!active) return;
@@ -159,11 +195,13 @@ export const BaziCalendar: React.FC<BaziCalendarProps> = ({
       setDaysRemaining(st.daysRemaining);
       setIsExpiringSoon(st.isExpiringSoon);
       setCanDownloadIcs(st.canDownloadIcs);
+      setBirthEditCount(st.birthEditCount);
+      setCanEditBirth(st.canEditBirth);
     });
     return () => {
       active = false;
     };
-  }, [report.id, lineUser?.id, isSample]);
+  }, [report.id, lineUser?.id, effectiveSample]);
 
   // Scroll to top on mount
   useEffect(() => {
@@ -216,9 +254,95 @@ export const BaziCalendar: React.FC<BaziCalendarProps> = ({
     unlockBoxRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   };
 
+  const handleOpenCreateProfile = () => {
+    // Strictly require LINE login BEFORE opening birth input form
+    if (!lineUser) {
+      onLineLogin();
+      return;
+    }
+    setBirthModalError(null);
+    setBirthModalMode('create');
+    setBirthModalOpen(true);
+  };
+
+  const handleOpenCorrectBirth = () => {
+    if (!lineUser || effectiveSample) return;
+    setBirthModalError(null);
+    setBirthModalMode('correct');
+    setBirthModalOpen(true);
+  };
+
+  const handleSubmitBirthModal = async (val: CalendarBirthFormValue) => {
+    if (!lineUser) {
+      onLineLogin();
+      return;
+    }
+
+    setBirthModalSaving(true);
+    setBirthModalError(null);
+    if (birthModalMode === 'create') {
+      const res = await createCalendarProfile(val);
+      setBirthModalSaving(false);
+      if (!res.ok || !res.profile) {
+        // If duplicate birth profile already exists for this LINE account, switch to it cleanly!
+        if (res.duplicateChartId && onSelectReport) {
+          const existing = savedReports.find((r) => r.id === res.duplicateChartId);
+          if (existing) {
+            setBirthModalOpen(false);
+            onSelectReport(existing);
+            showToast(`已切換至您原有的相同生辰命盤「${res.duplicateName || existing.input.name}」`);
+            return;
+          }
+        }
+        setBirthModalError(res.error || '儲存生辰失敗，請稍後再試');
+        return;
+      }
+      setBirthModalOpen(false);
+      onProfileCreated?.(res.profile);
+      showToast(`✓ 已建立「${val.name}」的行動月曆，立即免費看本月＋下個月！`);
+      return;
+    }
+
+    // Snapshot previous lucky dates so subsequent .ics export emits STATUS:CANCELLED for removed dates
+    const prevLuckyDates = calendar.allLuckyDays.map((d) => d.dateStr);
+
+    // 1-time birth correction after unlock
+    const res = await correctCalendarProfileBirth({
+      chartId: report.id,
+      before: {
+        name: ownerName,
+        gender: report.input.gender,
+        calendarType: report.input.calendarType,
+        year: report.input.year,
+        month: report.input.month,
+        day: report.input.day,
+        hour: report.input.hour,
+        minute: report.input.minute,
+        birthCity: report.input.birthCity,
+      },
+      ...val,
+      chartLabel: `${val.name}（${val.year}/${val.month}/${val.day}）`,
+    });
+    setBirthModalSaving(false);
+    if (!res.ok) {
+      setBirthModalError(res.error || '修正生辰失敗，請稍後再試');
+      return;
+    }
+    try {
+      localStorage.setItem(`tianxin_cal_prev_dates_${report.id}`, JSON.stringify(prevLuckyDates));
+    } catch {
+      // ignore storage errors
+    }
+    setBirthEditCount(1);
+    setCanEditBirth(false);
+    setBirthModalOpen(false);
+    onBirthCorrected?.(report.id, val);
+    showToast('✓ 已完成生辰修正並重新計算全年好日子（重新下載 .ics 將自動更新與取消舊日期）');
+  };
+
   const handleDownloadIcs = () => {
-    if (isSample) {
-      showToast('此為林沐晴範例月曆，請先切換或排你自己的命盤再下載 .ics');
+    if (effectiveSample) {
+      showToast('此為林沐晴範例月曆，請先登入 LINE 並輸入或切換你的命盤再下載 .ics');
       return;
     }
     if (subStatus === 'grace' || !canDownloadIcs) {
@@ -226,14 +350,30 @@ export const BaziCalendar: React.FC<BaziCalendarProps> = ({
       scrollToUnlock();
       return;
     }
+    let cancelledLuckyDates: string[] = [];
+    if (birthEditCount > 0) {
+      try {
+        const raw = localStorage.getItem(`tianxin_cal_prev_dates_${report.id}`);
+        if (raw) {
+          const prevDates = JSON.parse(raw) as string[];
+          const currentSet = new Set(calendar.allLuckyDays.map((d) => d.dateStr));
+          cancelledLuckyDates = prevDates.filter((d) => !currentSet.has(d));
+        }
+      } catch {
+        cancelledLuckyDates = [];
+      }
+    }
     const ics = generateBaziCalendarIcs(calendar, accessibleMonths, {
       rangeStart: accessibleStart,
       rangeEnd: accessibleEnd,
+      chartId: report.id,
+      sequence: birthEditCount,
+      cancelledLuckyDates,
     });
     downloadIcsFile(ics, CALENDAR_ICS_FILENAME);
     showToast(
       subStatus === 'active'
-        ? `✓ 已下載一年期行動月曆（${formatSlashDate(accessibleStart)} ～ ${formatSlashDate(accessibleEnd)}）`
+        ? `✓ 已下載一年期行動月曆（固定事件編號自動去重；若曾匯入舊免費版建議可先刪除舊行事曆）`
         : '✓ 已下載本月＋下個月行動月曆 (.ics)'
     );
   };
@@ -241,10 +381,10 @@ export const BaziCalendar: React.FC<BaziCalendarProps> = ({
   const handleRedeemCode = async (e: React.FormEvent) => {
     e.preventDefault();
     setRedeemMsg(null);
-    if (isSample) {
+    if (effectiveSample) {
       setRedeemMsg({
         type: 'err',
-        text: '範例命盤不可套用解鎖碼，請先切換為你自己的命盤再輸入。',
+        text: '範例命盤不可套用解鎖碼，請先登入 LINE 並切換為你自己的命盤再輸入。',
       });
       return;
     }
@@ -289,20 +429,28 @@ export const BaziCalendar: React.FC<BaziCalendarProps> = ({
       ref={attachRef ? unlockBoxRef : undefined}
       className="rounded-3xl p-5 bg-gradient-to-b from-[#2B121D] via-[#18121E] to-[#121018] border border-[#D4AF37]/50 space-y-4 shadow-2xl"
     >
-      {isSample ? (
+      {effectiveSample ? (
         <div className="space-y-3">
           <div className="space-y-1">
             <span className="inline-block text-[10px] px-2.5 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/45 text-amber-200 font-bold">
               SAMPLE PREVIEW
             </span>
             <h2 className="font-serif-tc text-lg font-black text-white">
-              請先切換為你自己的命盤再解鎖
+              {!lineUser ? '登入 LINE，免費看你的本月＋下個月好日子' : '輸入你的生辰或切換命盤再解鎖'}
             </h2>
             <p className="text-xs text-zinc-200 leading-relaxed">
-              行動月曆解鎖採<strong className="text-white">「單一命盤獨立解鎖制」</strong>（一次付費僅解鎖指定那一份命盤一年，NT$49／年，每年續費一次・不自動扣款）。目前為「{ownerName}」範例命盤，請先選擇你的命盤或排一份自己的終身命盤後再解鎖。
+              行動月曆採<strong className="text-white">「單一命盤獨立解鎖制」</strong>（本月＋下個月免費，NT$49／年解鎖一整年，每年續費一次・不自動扣款）。目前為「{ownerName}」範例畫面。
             </p>
           </div>
-          {savedReports.length > 0 && onSelectReport ? (
+          {!lineUser ? (
+            <button
+              type="button"
+              onClick={onLineLogin}
+              className="w-full py-3.5 rounded-xl bg-[#06C755] hover:bg-[#05b34c] text-white font-black text-xs transition shadow-lg"
+            >
+              用 LINE 登入・免費看本月＋下個月好日子
+            </button>
+          ) : savedReports.length > 0 && onSelectReport ? (
             <div className="space-y-1.5">
               {savedReports.map((r) => {
                 const clean = r.input.name.replace(/（.*?）|\(.*?\)/g, '').trim() || '善信';
@@ -320,17 +468,22 @@ export const BaziCalendar: React.FC<BaziCalendarProps> = ({
                   </button>
                 );
               })}
-            </div>
-          ) : (
-            onStartOwnReport && (
               <button
                 type="button"
-                onClick={onStartOwnReport}
-                className="w-full py-3.5 rounded-xl bg-gradient-to-r from-[#C81E3A] to-[#9E142C] text-white font-black text-xs hover:brightness-110 transition shadow-lg"
+                onClick={handleOpenCreateProfile}
+                className="w-full py-2.5 px-3 rounded-xl bg-white/[0.06] border border-white/15 text-zinc-100 text-xs font-bold hover:bg-white/10 transition flex items-center justify-center gap-1"
               >
-                立即排我的終身命盤・免費看本月＋下個月好日子 ›
+                <Plus className="w-3.5 h-3.5" /> 新增另一份生辰命盤
               </button>
-            )
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={handleOpenCreateProfile}
+              className="w-full py-3.5 rounded-xl bg-gradient-to-r from-[#D4AF37] to-[#B68E25] text-[#170C10] font-black text-xs hover:brightness-110 transition shadow-lg"
+            >
+              輸入我的生辰・免費看本月＋下個月好日子 ›
+            </button>
           )}
         </div>
       ) : subStatus === 'free' ? (
@@ -437,7 +590,7 @@ export const BaziCalendar: React.FC<BaziCalendarProps> = ({
         <p className="text-xs text-rose-300 font-bold text-center">{payError}</p>
       )}
 
-      {!isSample && lineUser && (
+      {!effectiveSample && lineUser && (
         <div className="space-y-3 pt-1">
           <a
             href="https://lin.ee/Y32sNpjt"
@@ -512,7 +665,7 @@ export const BaziCalendar: React.FC<BaziCalendarProps> = ({
           </p>
         </div>
 
-        {isSample ? (
+        {effectiveSample ? (
           <span className="px-2.5 py-1 rounded-lg bg-amber-500/20 border border-amber-400/45 text-amber-200 text-[10px] font-bold shrink-0">
             範例預覽
           </span>
@@ -542,19 +695,39 @@ export const BaziCalendar: React.FC<BaziCalendarProps> = ({
       )}
 
       <div className="px-4 pt-5 space-y-4">
-        {/* Sample Preview Banner */}
-        {isSample && (
-          <div className="rounded-2xl px-3.5 py-2.5 bg-amber-500/15 border border-amber-400/45 text-xs text-amber-100 leading-relaxed">
-            <span className="font-black text-[#FFE184]">✦ 範例預覽：</span>
-            目前顯示的是「{ownerName}」的範例月曆，僅供預覽版面與好日子解析；下載專屬{' '}
-            <code className="text-[#FFE184]">.ics</code> 需先選擇或排你自己的命盤。
+        {/* Unlogged LINE Login Card (Matches Step 1 of 終身命盤 — 先登入再填生日) */}
+        {!lineUser && (
+          <div className="rounded-2xl bg-[#16131E] border border-[#06C755]/45 p-4 space-y-2.5 shadow-lg">
+            <p className="text-xs font-bold text-white flex items-center gap-1.5">
+              <ShieldCheck className="w-4 h-4 text-[#06C755]" /> 推薦：用 LINE 登入永久保存
+            </p>
+            <p className="text-[11px] text-zinc-300 leading-relaxed">
+              先登入 LINE 即可自動帶入你已儲存的命盤（或建立新命盤），免費看本月＋下個月專屬好日子並下載 .ics，解鎖紀錄也會永久綁定你的帳號。
+            </p>
+            <button
+              type="button"
+              onClick={onLineLogin}
+              className="w-full py-3 rounded-xl bg-[#06C755] hover:bg-[#05b34c] text-white font-black text-xs transition shadow-lg"
+            >
+              用 LINE 登入並綁定收藏庫
+            </button>
           </div>
         )}
 
-        {/* Quick Chart Switcher when user has multiple real reports */}
-        {!isSample && savedReports.length > 1 && onSelectReport && (
+        {/* Sample Preview Banner */}
+        {effectiveSample && (
+          <div className="rounded-2xl px-3.5 py-2.5 bg-amber-500/15 border border-amber-400/45 text-xs text-amber-100 leading-relaxed">
+            <span className="font-black text-[#FFE184]">✦ 範例預覽：</span>
+            {!lineUser
+              ? `目前下方顯示的是「${ownerName}」的範例畫面；點擊上方按鈕登入 LINE 後，即可選擇已儲存命盤或輸入生辰，免費看本月＋下個月好日子。`
+              : `目前顯示的是「${ownerName}」的範例月曆，請選擇下方已儲存命盤或新增生辰，即可免費查看與下載專屬 .ics。`}
+          </div>
+        )}
+
+        {/* Quick Chart Switcher + Add New Birth Profile (Logged-in users) */}
+        {lineUser && !effectiveSample && onSelectReport && (
           <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
-            <span className="text-[11px] text-zinc-400 shrink-0">切換命盤：</span>
+            <span className="text-[11px] text-zinc-400 shrink-0">命盤：</span>
             {savedReports.map((r) => {
               const clean = r.input.name.replace(/（.*?）|\(.*?\)/g, '').trim() || '善信';
               const active = r.id === report.id;
@@ -574,6 +747,13 @@ export const BaziCalendar: React.FC<BaziCalendarProps> = ({
                 </button>
               );
             })}
+            <button
+              type="button"
+              onClick={handleOpenCreateProfile}
+              className="px-2.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap border border-dashed border-[#D4AF37]/50 text-[#F3D57C] hover:bg-[#D4AF37]/15 transition shrink-0 flex items-center gap-1"
+            >
+              <Plus className="w-3 h-3" /> 新增生辰
+            </button>
           </div>
         )}
 
@@ -612,7 +792,47 @@ export const BaziCalendar: React.FC<BaziCalendarProps> = ({
               忌神：<strong className="text-[#FF9BB0]">{calendar.unfavorableElements[0]}</strong>
             </span>
           </div>
+
+          {/* One-time birth correction for unlocked charts (no extra NT$49 charge, audited in D1) */}
+          {!effectiveSample && (subStatus === 'active' || subStatus === 'grace') && (
+            <div className="pt-2 border-t border-white/10 flex items-center justify-between gap-2">
+              {canEditBirth ? (
+                <button
+                  type="button"
+                  onClick={handleOpenCorrectBirth}
+                  className="text-[11px] text-amber-200 hover:text-white font-bold flex items-center gap-1 underline underline-offset-2"
+                >
+                  <Pencil className="w-3 h-3" /> 生辰填錯？免費修正一次（不需再付費）
+                </button>
+              ) : (
+                <span className="text-[10px] text-zinc-400">
+                  ✓ 此命盤已使用過 1 次生辰修正機會
+                </span>
+              )}
+            </div>
+          )}
         </section>
+
+        {/* Upgrade CTA for standalone calendar profiles (haven't purchased full 18-page 終身命盤 yet) */}
+        {!effectiveSample && !hasFullLifeReport && onUpgradeToLifeReport && (
+          <section className="rounded-2xl p-3.5 bg-gradient-to-r from-[#2D101D] to-[#1A1325] border border-[#C81E3A]/45 flex items-center justify-between gap-3">
+            <div className="min-w-0 space-y-0.5">
+              <p className="text-xs font-black text-white flex items-center gap-1">
+                <Flame className="w-3.5 h-3.5 text-[#F3D57C] shrink-0" /> 升級看「{ownerName}」完整終身命盤
+              </p>
+              <p className="text-[10px] text-zinc-300 leading-snug">
+                自動沿用這份生辰免重填 · {lifePrice.shortLabel}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => onUpgradeToLifeReport(report)}
+              className="px-3 py-2 rounded-xl bg-gradient-to-r from-[#C81E3A] to-[#9E142C] text-white text-[11px] font-black shrink-0 hover:brightness-110 transition"
+            >
+              去排命盤 ›
+            </button>
+          </section>
+        )}
 
         {/* Subscription Status & .ics Download CTA */}
         <section className="rounded-2xl p-4 bg-gradient-to-br from-[#2B111C] via-[#1B121D] to-[#131018] border border-[#C81E3A]/45 space-y-3">
@@ -666,15 +886,32 @@ export const BaziCalendar: React.FC<BaziCalendarProps> = ({
             </div>
           )}
 
-          {isSample ? (
+          {effectiveSample ? (
             <div className="rounded-2xl bg-black/40 border border-[#D4AF37]/40 p-3.5 space-y-2.5">
-              {savedReports.length > 0 && onSelectReport ? (
+              {!lineUser ? (
                 <>
                   <p className="text-xs font-black text-[#F3D57C]">
-                    👇 請先選擇你的個人命盤，才能下載專屬 .ics 行事曆
+                    🔒 登入 LINE 即可免費看你的本月＋下個月好日子
                   </p>
                   <p className="text-[11px] text-zinc-300 leading-relaxed">
-                    範例月曆不可下載。點選下方收藏庫中的命盤，立即切換成該命盤的行動月曆並免費下載本月與下個月：
+                    未登入前僅提供林沐晴範例預覽。用 LINE 登入後輸入生辰（或自動帶入您已排過的終身命盤），立即免費看本月與下個月好日子並下載{' '}
+                    <code className="text-[#F3D57C]">.ics</code>（解鎖一整年 NT$49／年，每年續費一次・不自動扣款）。
+                  </p>
+                  <button
+                    type="button"
+                    onClick={onLineLogin}
+                    className="w-full py-3 rounded-xl bg-[#06C755] hover:bg-[#05b34c] text-white font-black text-xs transition shadow-lg"
+                  >
+                    用 LINE 登入・免費開啟我的行動月曆 ›
+                  </button>
+                </>
+              ) : savedReports.length > 0 && onSelectReport ? (
+                <>
+                  <p className="text-xs font-black text-[#F3D57C]">
+                    👇 請選擇你的個人命盤，或新增一份生辰查看行動月曆
+                  </p>
+                  <p className="text-[11px] text-zinc-300 leading-relaxed">
+                    點選下方已儲存命盤，免重填生辰立即開啟本月＋下個月免費好日子與 .ics 下載：
                   </p>
                   <div className="space-y-1.5">
                     {savedReports.map((r) => {
@@ -704,33 +941,38 @@ export const BaziCalendar: React.FC<BaziCalendarProps> = ({
                         </button>
                       );
                     })}
+                    <button
+                      type="button"
+                      onClick={handleOpenCreateProfile}
+                      className="w-full py-2.5 rounded-xl bg-white/[0.06] border border-white/15 text-zinc-100 text-xs font-bold hover:bg-white/10 transition flex items-center justify-center gap-1"
+                    >
+                      <Plus className="w-3.5 h-3.5" /> 新增另一份生辰命盤
+                    </button>
                   </div>
                 </>
               ) : (
                 <>
                   <p className="text-xs font-black text-[#F3D57C]">
-                    🔒 範例月曆不提供下載・請先排你的專屬命盤
+                    ✨ 只需輸入一次生辰，立即免費看本月＋下個月好日子
                   </p>
                   <p className="text-[11px] text-zinc-300 leading-relaxed">
-                    每個人的貴人日、進財日與桃花日皆依出生八字精算，排完你自己的終身命盤即可免費下載本月與下個月專屬{' '}
-                    <code className="text-[#F3D57C]">.ics</code> 行事曆（解鎖一整年 NT$49／年，每年續費一次・不自動扣款）。
+                    不需要先買終身命盤也能直接使用行動月曆！輸入出生資料立即看到你的貴人、進財、桃花日並下載{' '}
+                    <code className="text-[#F3D57C]">.ics</code>（解鎖一整年 NT$49／年，每年續費一次・不自動扣款）。
                   </p>
+                  <button
+                    type="button"
+                    onClick={handleOpenCreateProfile}
+                    className="w-full py-3 rounded-xl bg-gradient-to-r from-[#D4AF37] to-[#B68E25] text-[#170C10] font-black text-xs hover:brightness-110 transition shadow-lg"
+                  >
+                    輸入我的生辰・免費看本月＋下個月好日子 ›
+                  </button>
                   {onStartOwnReport && (
                     <button
                       type="button"
                       onClick={onStartOwnReport}
-                      className="w-full py-3 rounded-xl bg-gradient-to-r from-[#C81E3A] to-[#9E142C] text-white font-black text-xs hover:brightness-110 transition shadow-lg"
+                      className="w-full py-2.5 rounded-xl bg-white/[0.06] border border-white/15 text-zinc-200 font-bold text-xs hover:bg-white/10 transition"
                     >
-                      立即排我的終身命盤・免費看本月＋下個月好日子 ›
-                    </button>
-                  )}
-                  {!lineUser && (
-                    <button
-                      type="button"
-                      onClick={onLineLogin}
-                      className="w-full py-2.5 rounded-xl bg-[#06C755]/20 border border-[#06C755]/50 text-[#7CF0A6] font-bold text-xs hover:bg-[#06C755]/30 transition"
-                    >
-                      已有命盤？用 LINE 登入載入個人收藏庫
+                      或直接排 18 頁終身命盤（{lifePrice.shortLabel}）›
                     </button>
                   )}
                 </>
@@ -769,8 +1011,8 @@ export const BaziCalendar: React.FC<BaziCalendarProps> = ({
           )}
         </section>
 
-        {/* Top Full Purchase / Renewal Card (Right below Free Preview card so users don't have to scroll to bottom) */}
-        {!isSample && subStatus !== 'active' && renderActionCard(false)}
+        {/* Single Purchase / Renewal Card placement: right below Free/Grace status card (no duplicate card at bottom!) */}
+        {!effectiveSample && subStatus !== 'active' && renderActionCard(true)}
 
         {/* Category Filter Pills */}
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
@@ -992,9 +1234,34 @@ export const BaziCalendar: React.FC<BaziCalendarProps> = ({
           })}
         </section>
 
-        {/* Bottom Action Card: Strictly either Sample Guard, Unlock (for free), OR Renewal (for active/grace) */}
-        {renderActionCard(true)}
+        {/* Bottom Action Card: shown ONLY for active (renewal) or sample preview so non-active never duplicates */}
+        {(effectiveSample || subStatus === 'active') && renderActionCard(true)}
       </div>
+
+      {/* Standalone Calendar Birth Input / 1-Time Birth Correction Modal */}
+      <CalendarBirthModal
+        open={birthModalOpen}
+        mode={birthModalMode}
+        initial={
+          birthModalMode === 'correct'
+            ? {
+                name: ownerName,
+                gender: report.input.gender,
+                calendarType: report.input.calendarType,
+                year: report.input.year,
+                month: report.input.month,
+                day: report.input.day,
+                hour: report.input.hour,
+                minute: report.input.minute,
+                birthCity: report.input.birthCity,
+              }
+            : undefined
+        }
+        submitting={birthModalSaving}
+        error={birthModalError}
+        onClose={() => setBirthModalOpen(false)}
+        onSubmit={handleSubmitBirthModal}
+      />
     </div>
   );
 };

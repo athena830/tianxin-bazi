@@ -1,5 +1,16 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { BookMarked, Calendar, Download, Flame, Home, Sparkles, Star, UserCheck } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  BookMarked,
+  Calendar,
+  ChevronLeft,
+  ChevronRight,
+  Download,
+  Flame,
+  Home,
+  Sparkles,
+  Star,
+  UserCheck,
+} from 'lucide-react';
 import {
   fetchAuthState,
   logoutLine,
@@ -32,14 +43,25 @@ import {
   syncReportsFromCloud,
   type SavedQuickChess,
 } from './lib/storage';
-import { ONBOARDING_DRAFT_KEY, OnboardingFunnel } from './components/OnboardingFunnel';
+import {
+  ONBOARDING_DRAFT_KEY,
+  OnboardingFunnel,
+  type PrefillBirthProfile,
+} from './components/OnboardingFunnel';
 import { ReportReader } from './components/ReportReader';
 import { ReportLibrary } from './components/ReportLibrary';
 import { QuickChessModal } from './components/QuickChessModal';
 import { AdminReviewModal } from './components/AdminReviewModal';
 import { BaziCalendar } from './components/BaziCalendar';
 import { getLifeReportPriceInfo } from './lib/pricing';
+import {
+  fetchCalendarProfiles,
+  type CalendarBirthProfile,
+} from './lib/calendarApi';
+import type { CalendarBirthFormValue } from './components/CalendarBirthModal';
 import { SafeImage } from './components/SafeImage';
+
+const POST_LOGIN_INTENT_KEY = 'tianxin_post_login_intent_v1';
 
 type ViewMode = 'home' | 'onboarding' | 'reader' | 'library' | 'calendar';
 
@@ -91,12 +113,15 @@ export default function App() {
     }
   });
   const [reports, setReports] = useState<GeneratedReport[]>(() => loadReports());
+  const [calendarProfiles, setCalendarProfiles] = useState<CalendarBirthProfile[]>([]);
+  const [prefillBirthProfile, setPrefillBirthProfile] = useState<PrefillBirthProfile | null>(null);
   const [quickChessList, setQuickChessList] = useState<SavedQuickChess[]>(() =>
     loadQuickChessList()
   );
   const [activeReport, setActiveReport] = useState<GeneratedReport | null>(null);
   const [readerPreviewMode, setReaderPreviewMode] = useState(false);
   const [calendarReport, setCalendarReport] = useState<GeneratedReport | null>(null);
+  const [calendarAutoOpenForm, setCalendarAutoOpenForm] = useState(false);
   const [calendarReturnView, setCalendarReturnView] = useState<'reader' | 'library' | 'home'>('library');
   const [quickChessOpen, setQuickChessOpen] = useState(false);
   const [viewingQuickChess, setViewingQuickChess] = useState<SavedQuickChess | null>(null);
@@ -108,8 +133,25 @@ export default function App() {
   const [showAllReviews, setShowAllReviews] = useState(false);
   const [authToast, setAuthToast] = useState<string | null>(null);
   const [liveCount, setLiveCount] = useState(36);
+  const [heroSlide, setHeroSlide] = useState(0);
+  const heroCarouselRef = useRef<HTMLDivElement>(null);
   const demoReport = useMemo(() => createSampleReport(), []);
   const lifePrice = getLifeReportPriceInfo();
+
+  const scrollToHeroSlide = (idx: number) => {
+    const el = heroCarouselRef.current;
+    if (!el) return;
+    setHeroSlide(idx);
+    const target = el.children[idx] as HTMLElement | undefined;
+    el.scrollTo({ left: target ? target.offsetLeft : idx * el.clientWidth, behavior: 'smooth' });
+  };
+
+  const handleHeroScroll = () => {
+    const el = heroCarouselRef.current;
+    if (!el || el.clientWidth === 0) return;
+    const idx = Math.round(el.scrollLeft / el.clientWidth);
+    if (idx !== heroSlide) setHeroSlide(idx);
+  };
 
   const refreshPublicReviews = async () => {
     const data = await fetchPublicReviews();
@@ -187,7 +229,35 @@ export default function App() {
         }
 
         const cloudReports = await syncReportsFromCloud();
+        const resolvedReports = cloudReports ?? reports;
         if (cloudReports) setReports(cloudReports);
+
+        const cloudCalProfiles = await fetchCalendarProfiles();
+        setCalendarProfiles(cloudCalProfiles);
+
+        // 核心原則：先登入，再填生日。登入完成後若帶有「開啟行動月曆」意圖，自動進入月曆（有命盤帶入、無命盤才開生日表單）
+        try {
+          const postLoginIntent = sessionStorage.getItem(POST_LOGIN_INTENT_KEY);
+          if (postLoginIntent === 'open_calendar') {
+            sessionStorage.removeItem(POST_LOGIN_INTENT_KEY);
+            const reportIds = new Set(resolvedReports.map((r) => r.id));
+            const standaloneShells = cloudCalProfiles
+              .filter((p) => !reportIds.has(p.chartId))
+              .map(profileToCalendarShell);
+            const mergedCharts = [...resolvedReports, ...standaloneShells];
+            if (mergedCharts.length > 0) {
+              setCalendarReport(mergedCharts[0]);
+              setCalendarAutoOpenForm(false);
+            } else {
+              setCalendarReport(demoReport);
+              setCalendarAutoOpenForm(true);
+            }
+            setCalendarReturnView('home');
+            setView('calendar');
+          }
+        } catch {
+          // ignore
+        }
 
         const cloudQuick = await syncQuickChessFromCloud();
         if (cloudQuick) {
@@ -214,6 +284,7 @@ export default function App() {
     setLineUser(null);
     setTicketBalance(0);
     setIsAdmin(false);
+    setCalendarProfiles([]);
     setReports(loadReports());
     setQuickChessList(loadQuickChessList());
     showAuthToast('已登出 LINE 帳號');
@@ -245,6 +316,7 @@ export default function App() {
 
   const handleOpenCalendar = (report: GeneratedReport, from: 'reader' | 'library' | 'home') => {
     setCalendarReport(report);
+    setCalendarAutoOpenForm(false);
     setCalendarReturnView(from);
     setView('calendar');
   };
@@ -277,27 +349,180 @@ export default function App() {
     setQuickChessOpen(true);
   };
 
+  // Convert standalone CalendarBirthProfile into a lightweight GeneratedReport shell for BaziCalendar
+  const profileToCalendarShell = (p: CalendarBirthProfile): GeneratedReport => {
+    const birthInput: BirthInput = {
+      id: p.chartId,
+      createdAt: p.createdAt,
+      targetRelation: '本人',
+      name: p.name,
+      gender: p.gender,
+      calendarType: p.calendarType,
+      year: p.year,
+      month: p.month,
+      day: p.day,
+      hour: p.hour,
+      minute: p.minute,
+      birthCity: p.birthCity,
+      focusArea: 'wealth',
+      worryNote: '',
+      email: '',
+      revealSensitiveWarnings: false,
+    };
+    return {
+      id: p.chartId,
+      createdAt: p.createdAt,
+      input: birthInput,
+      chart: calculateBaziChart(birthInput),
+      chessLifeChart: demoReport.chessLifeChart,
+      chapters: [],
+    };
+  };
+
+  // Unified chart list for Action Calendar: full 終身命盤 + standalone calendar profiles (deduplicated by chartId)
+  const allCalendarCharts = useMemo(() => {
+    const reportIds = new Set(reports.map((r) => r.id));
+    const standaloneShells = calendarProfiles
+      .filter((p) => !reportIds.has(p.chartId))
+      .map(profileToCalendarShell);
+    return [...reports, ...standaloneShells];
+  }, [reports, calendarProfiles]);
+
+  const startCalendarLineLogin = () => {
+    try {
+      sessionStorage.setItem(POST_LOGIN_INTENT_KEY, 'open_calendar');
+    } catch {
+      // ignore
+    }
+    startLineLogin();
+  };
+
+  const handleOpenStandaloneCalendar = () => {
+    // 核心原則：先登入，再填生日。未登入時進入月曆頁直接顯示「推薦：用 LINE 登入永久保存」卡片（不開啟生日表單）
+    if (!lineUser) {
+      setCalendarReport(demoReport);
+      setCalendarAutoOpenForm(false);
+    } else if (allCalendarCharts.length > 0) {
+      setCalendarReport(allCalendarCharts[0]);
+      setCalendarAutoOpenForm(false);
+    } else {
+      setCalendarReport(demoReport);
+      setCalendarAutoOpenForm(true);
+    }
+    setCalendarReturnView('home');
+    setView('calendar');
+  };
+
+  const handleCalendarProfileCreated = (profile: CalendarBirthProfile) => {
+    setCalendarProfiles((prev) => [profile, ...prev.filter((p) => p.chartId !== profile.chartId)]);
+    setCalendarReport(profileToCalendarShell(profile));
+  };
+
+  const handleCalendarBirthCorrected = (chartId: string, updated: CalendarBirthFormValue) => {
+    setCalendarProfiles((prev) => {
+      const exists = prev.some((p) => p.chartId === chartId);
+      const now = new Date().toISOString();
+      if (!exists) return prev;
+      return prev.map((p) =>
+        p.chartId === chartId ? { ...p, ...updated, birthEditCount: 1, updatedAt: now } : p
+      );
+    });
+    setCalendarReport((prev) => {
+      if (!prev || prev.id !== chartId) return prev;
+      const nextInput: BirthInput = { ...prev.input, ...updated };
+      return { ...prev, input: nextInput, chart: calculateBaziChart(nextInput) };
+    });
+    setReports((prev) =>
+      prev.map((r) => {
+        if (r.id !== chartId) return r;
+        const nextInput: BirthInput = { ...r.input, ...updated };
+        const updatedReport: GeneratedReport = {
+          ...r,
+          input: nextInput,
+          chart: calculateBaziChart(nextInput),
+        };
+        saveReport(updatedReport);
+        void pushReportToCloud(updatedReport);
+        return updatedReport;
+      })
+    );
+  };
+
+  const handleUpgradeFromCalendar = (r: GeneratedReport) => {
+    setPrefillBirthProfile({
+      chartId: r.id,
+      name: r.input.name,
+      gender: r.input.gender,
+      calendarType: r.input.calendarType,
+      year: r.input.year,
+      month: r.input.month,
+      day: r.input.day,
+      hour: r.input.hour,
+      minute: r.input.minute,
+      birthCity: r.input.birthCity,
+    });
+    setView('onboarding');
+  };
+
   if (view === 'onboarding') {
+    const reportIds = new Set(reports.map((r) => r.id));
+    const savedBirthProfiles: PrefillBirthProfile[] = allCalendarCharts.map((c) => ({
+      chartId: c.id,
+      name: c.input.name,
+      gender: c.input.gender,
+      calendarType: c.input.calendarType,
+      year: c.input.year,
+      month: c.input.month,
+      day: c.input.day,
+      hour: c.input.hour,
+      minute: c.input.minute,
+      birthCity: c.input.birthCity,
+      hasLifeReport: reportIds.has(c.id),
+    }));
     return (
       <OnboardingFunnel
         lineUser={lineUser}
+        initialBirthProfile={prefillBirthProfile}
+        savedBirthProfiles={savedBirthProfiles}
+        onOpenExistingReport={(chartId) => {
+          const found = reports.find((r) => r.id === chartId);
+          if (found) {
+            setPrefillBirthProfile(null);
+            handleOpenReport(found);
+          }
+        }}
         onLineLogin={startLineLogin}
-        onCancel={() => setView('home')}
-        onComplete={handleCompleteOnboarding}
+        onCancel={() => {
+          setPrefillBirthProfile(null);
+          setView('home');
+        }}
+        onComplete={(input, chessLifeChart) => {
+          setPrefillBirthProfile(null);
+          void handleCompleteOnboarding(input, chessLifeChart);
+        }}
       />
     );
   }
 
   if (view === 'calendar' && calendarReport) {
+    const hasFullReport = reports.some((r) => r.id === calendarReport.id);
     return (
       <BaziCalendar
         report={calendarReport}
         isSample={calendarReport.id === demoReport.id}
-        savedReports={reports}
+        autoOpenBirthForm={calendarAutoOpenForm}
+        hasFullLifeReport={hasFullReport}
+        savedReports={allCalendarCharts}
         onSelectReport={(r) => setCalendarReport(r)}
-        onStartOwnReport={() => setView('onboarding')}
+        onProfileCreated={handleCalendarProfileCreated}
+        onBirthCorrected={handleCalendarBirthCorrected}
+        onUpgradeToLifeReport={handleUpgradeFromCalendar}
+        onStartOwnReport={() => {
+          setPrefillBirthProfile(null);
+          setView('onboarding');
+        }}
         lineUser={lineUser}
-        onLineLogin={startLineLogin}
+        onLineLogin={startCalendarLineLogin}
         onBack={() => setView(calendarReturnView)}
       />
     );
@@ -435,76 +660,207 @@ export default function App() {
         </div>
       )}
 
-      {/* Hero Full-Impact Character Poster */}
-      <section className="px-4 pt-5">
-        <div className="relative rounded-3xl overflow-hidden border border-[#D4AF37]/35 shadow-2xl">
-          <SafeImage
-            src="/images/cover-xiangu.jpg"
-            alt="天心仙姑主視覺"
-            fallbackTitle="天心仙姑｜八字 × 32 顆象棋命盤"
-            className="w-full aspect-[3/4]"
-            imgClassName="w-full h-full object-cover object-top"
-          />
-          <div className="absolute inset-0 bg-gradient-to-t from-[#0B0B0E] via-[#0B0B0E]/45 to-black/15" />
+      {/* Swipeable Hero Poster Carousel: Slide 1 = 終身命盤 (unchanged) | Swipe Left -> Slide 2 = 行動月曆 */}
+      <section className="px-4 pt-5 space-y-2.5">
+        <div
+          ref={heroCarouselRef}
+          onScroll={handleHeroScroll}
+          className="flex overflow-x-auto snap-x snap-mandatory rounded-3xl border border-[#D4AF37]/35 shadow-2xl"
+          style={{ scrollbarWidth: 'none' }}
+        >
+          {/* SLIDE 1: Original 終身命盤 Hero Poster (unchanged) */}
+          <div className="relative w-full shrink-0 snap-center overflow-hidden">
+            <SafeImage
+              src="/images/cover-xiangu.jpg"
+              alt="天心仙姑主視覺"
+              fallbackTitle="天心仙姑｜八字 × 32 顆象棋命盤"
+              className="w-full aspect-[3/4]"
+              imgClassName="w-full h-full object-cover object-top"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#0B0B0E] via-[#0B0B0E]/45 to-black/15 pointer-events-none" />
 
-          {/* Live active counter pill */}
-          <div className="absolute top-3.5 left-3.5 right-3.5 flex items-center justify-between">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/65 backdrop-blur-md border border-white/15 text-[11px] text-zinc-200">
-              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-              👀 目前有 {liveCount} 人正在壇前問事
-            </span>
-            <span className="px-2.5 py-1 rounded-full bg-[#C81E3A]/85 text-[10px] font-bold text-white">
-              一生一次定盤
-            </span>
-          </div>
-
-          {/* Hero Copy + Primary CTA */}
-          <div className="absolute bottom-0 left-0 right-0 p-5 space-y-3">
-            <p className="text-xs font-bold text-[#F3D57C] tracking-widest">
-              ✦ 看見因，走出局｜以棋問道，以心觀象
-            </p>
-            <h1 className="font-serif-tc text-2xl font-black text-white leading-snug">
-              兩套命盤，看你一生
-              <span className="block text-[13px] font-normal text-zinc-200 mt-1.5 leading-relaxed">
-                八字看先天命盤，象棋卜卦 32 支看 0 到 80 歲，雙盤對照，寫成你的終身命盤
+            {/* Live active counter pill */}
+            <div className="absolute top-3.5 left-3.5 right-3.5 z-20 flex items-center justify-between pointer-events-none">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/65 backdrop-blur-md border border-white/15 text-[11px] text-zinc-200">
+                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                👀 目前有 {liveCount} 人正在壇前問事
               </span>
-            </h1>
+              <span className="px-2.5 py-1 rounded-full bg-[#C81E3A]/85 text-[10px] font-bold text-white">
+                一生一次定盤
+              </span>
+            </div>
 
-            <div className="pt-1 space-y-2">
-              <button
-                type="button"
-                onClick={() => setView('onboarding')}
-                className="w-full py-3.5 rounded-xl bg-gradient-to-r from-[#C81E3A] to-[#9E142C] text-white font-black text-sm crimson-glow hover:brightness-110 active:scale-[0.99] transition flex items-center justify-center gap-2"
-              >
-                <Flame className="w-4 h-4 text-[#F3D57C]" /> 排我的終身命盤（NT${lifePrice.currentPrice}）
-              </button>
+            {/* Subtle right-edge swipe arrow to Slide 2 */}
+            <button
+              type="button"
+              onClick={() => scrollToHeroSlide(1)}
+              aria-label="往左滑看行動月曆"
+              className="absolute right-2.5 top-[34%] -translate-y-1/2 z-30 w-9 h-9 rounded-full bg-black/65 backdrop-blur-md border border-[#D4AF37]/55 text-[#F3D57C] flex items-center justify-center hover:bg-black/85 active:scale-95 transition shadow-lg cursor-pointer"
+            >
+              <ChevronRight className="w-5 h-5" />
+            </button>
 
-              <div className="flex items-center justify-center text-center text-[11px] bg-black/50 rounded-lg py-1.5 px-3 border border-[#D4AF37]/30">
-                <span className="text-[#F3D57C] font-bold leading-snug">
-                  {lifePrice.priceBannerText}
+            {/* Hero Copy + Primary CTA */}
+            <div className="absolute bottom-0 left-0 right-0 z-10 p-5 space-y-3">
+              <p className="text-xs font-bold text-[#F3D57C] tracking-widest">
+                ✦ 看見因，走出局｜以棋問道，以心觀象
+              </p>
+              <h1 className="font-serif-tc text-2xl font-black text-white leading-snug">
+                兩套命盤，看你一生
+                <span className="block text-[13px] font-normal text-zinc-200 mt-1.5 leading-relaxed">
+                  八字看先天命盤，象棋卜卦 32 支看 0 到 80 歲，雙盤對照，寫成你的終身命盤
                 </span>
-              </div>
+              </h1>
 
-              <div className="grid grid-cols-2 gap-2">
-                {demoReport && (
-                  <button
-                    type="button"
-                    onClick={() => handleOpenDemoPreview(demoReport)}
-                    className="py-2.5 px-2 rounded-xl bg-black/65 backdrop-blur-md border border-[#D4AF37]/40 text-[#F3D57C] text-xs font-bold hover:bg-black/80 transition"
-                  >
-                    看終身命盤範例（5頁）›
-                  </button>
-                )}
+              <div className="pt-1 space-y-2">
                 <button
                   type="button"
-                  onClick={handleOpenNewQuickChess}
-                  className="py-2.5 px-2 rounded-xl bg-black/60 backdrop-blur-md border border-white/20 text-white text-xs font-bold hover:border-[#C81E3A] transition"
+                  onClick={() => {
+                    setPrefillBirthProfile(null);
+                    setView('onboarding');
+                  }}
+                  className="w-full py-3.5 rounded-xl bg-gradient-to-r from-[#C81E3A] to-[#9E142C] text-white font-black text-sm crimson-glow hover:brightness-110 active:scale-[0.99] transition flex items-center justify-center gap-2"
                 >
-                  ♟️ 象棋單卦快占
+                  <Flame className="w-4 h-4 text-[#F3D57C]" /> 排我的終身命盤（NT${lifePrice.currentPrice}）
                 </button>
+
+                <div className="flex items-center justify-center text-center text-[11px] bg-black/50 rounded-lg py-1.5 px-3 border border-[#D4AF37]/30">
+                  <span className="text-[#F3D57C] font-bold leading-snug">
+                    {lifePrice.priceBannerText}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  {demoReport && (
+                    <button
+                      type="button"
+                      onClick={() => handleOpenDemoPreview(demoReport)}
+                      className="py-2.5 px-2 rounded-xl bg-black/65 backdrop-blur-md border border-[#D4AF37]/40 text-[#F3D57C] text-xs font-bold hover:bg-black/80 transition"
+                    >
+                      看終身命盤範例（5頁）›
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={handleOpenNewQuickChess}
+                    className="py-2.5 px-2 rounded-xl bg-black/60 backdrop-blur-md border border-white/20 text-white text-xs font-bold hover:border-[#C81E3A] transition"
+                  >
+                    ♟️ 象棋單卦快占
+                  </button>
+                </div>
               </div>
             </div>
           </div>
+
+          {/* SLIDE 2: Standalone Action Calendar Hero Poster */}
+          <div className="relative w-full shrink-0 snap-center overflow-hidden">
+            <SafeImage
+              src="/images/calendar-hero.jpg"
+              alt="天心仙姑個人行動月曆主視覺"
+              fallbackTitle="天心仙姑｜個人八字行動月曆"
+              className="w-full aspect-[3/4]"
+              imgClassName="w-full h-full object-cover object-center"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#0B0B0E] via-[#0B0B0E]/50 to-black/20 pointer-events-none" />
+
+            {/* Top badges */}
+            <div className="absolute top-3.5 left-3.5 right-3.5 z-20 flex items-center justify-between pointer-events-none">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/65 backdrop-blur-md border border-[#D4AF37]/45 text-[11px] text-[#FFE184] font-bold">
+                <Calendar className="w-3.5 h-3.5" /> 個人八字行動月曆
+              </span>
+              <span className="px-2.5 py-1 rounded-full bg-[#C81E3A]/90 text-[10px] font-black text-white">
+                本月＋下個月免費
+              </span>
+            </div>
+
+            {/* Subtle left-edge swipe arrow back to Slide 1 */}
+            <button
+              type="button"
+              onClick={() => scrollToHeroSlide(0)}
+              aria-label="往右滑回終身命盤"
+              className="absolute left-2.5 top-[34%] -translate-y-1/2 z-30 w-9 h-9 rounded-full bg-black/65 backdrop-blur-md border border-[#D4AF37]/55 text-[#F3D57C] flex items-center justify-center hover:bg-black/85 active:scale-95 transition shadow-lg cursor-pointer"
+            >
+              <ChevronLeft className="w-5 h-5" />
+            </button>
+
+            {/* Calendar Hero Copy + Primary CTA */}
+            <div className="absolute bottom-0 left-0 right-0 z-10 p-5 space-y-3">
+              <p className="text-xs font-bold text-[#F3D57C] tracking-widest">
+                ✦ 依節氣換月｜支援 Google／Apple 行事曆
+              </p>
+              <h2 className="font-serif-tc text-2xl font-black text-white leading-snug">
+                貴人・進財・桃花日
+                <span className="block text-[13px] font-normal text-zinc-200 mt-1.5 leading-relaxed">
+                  免先買命盤也能單獨開通！LINE 登入輸入生辰，直接看本月＋下個月免費好日子與「為什麼」
+                </span>
+              </h2>
+
+              <div className="pt-1 space-y-2">
+                <button
+                  type="button"
+                  onClick={handleOpenStandaloneCalendar}
+                  className="w-full py-3.5 rounded-xl bg-gradient-to-r from-[#D4AF37] to-[#B68E25] text-[#170C10] font-black text-sm shadow-xl hover:brightness-110 active:scale-[0.99] transition flex items-center justify-center gap-2"
+                >
+                  <Calendar className="w-4 h-4" /> 開啟行動月曆（NT$49／年）
+                </button>
+
+                <div className="flex items-center justify-center text-center text-[11px] bg-black/55 rounded-lg py-1.5 px-3 border border-[#D4AF37]/30">
+                  <span className="text-[#F3D57C] font-bold leading-snug">
+                    本月＋下個月免費，NT$49 解鎖一整年（原價 NT$99／年・不自動扣款）
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleOpenCalendar(demoReport, 'home')}
+                    className="py-2.5 px-2 rounded-xl bg-black/65 backdrop-blur-md border border-[#D4AF37]/40 text-[#F3D57C] text-xs font-bold hover:bg-black/80 transition"
+                  >
+                    先看月曆範例預覽 ›
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleOpenNewQuickChess}
+                    className="py-2.5 px-2 rounded-xl bg-black/60 backdrop-blur-md border border-white/20 text-white text-xs font-bold hover:border-[#C81E3A] transition"
+                  >
+                    ♟️ 象棋單卦快占
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Carousel Switcher Pills & Dots */}
+        <div className="flex items-center justify-center gap-2">
+          <button
+            type="button"
+            onClick={() => scrollToHeroSlide(0)}
+            className={`px-3 py-1 rounded-full text-[11px] font-bold transition flex items-center gap-1.5 border ${
+              heroSlide === 0
+                ? 'bg-[#C81E3A]/25 border-[#C81E3A] text-white'
+                : 'bg-white/[0.04] border-white/12 text-zinc-400 hover:text-zinc-200'
+            }`}
+          >
+            <span
+              className={`w-1.5 h-1.5 rounded-full ${heroSlide === 0 ? 'bg-[#FF6B8B]' : 'bg-zinc-500'}`}
+            />
+            終身命盤 NT${lifePrice.currentPrice}
+          </button>
+          <button
+            type="button"
+            onClick={() => scrollToHeroSlide(1)}
+            className={`px-3 py-1 rounded-full text-[11px] font-bold transition flex items-center gap-1.5 border ${
+              heroSlide === 1
+                ? 'bg-[#D4AF37]/25 border-[#D4AF37] text-[#FFE184]'
+                : 'bg-white/[0.04] border-white/12 text-zinc-400 hover:text-zinc-200'
+            }`}
+          >
+            <span
+              className={`w-1.5 h-1.5 rounded-full ${heroSlide === 1 ? 'bg-[#F3D57C]' : 'bg-zinc-500'}`}
+            />
+            行動月曆 NT$49/年
+          </button>
         </div>
       </section>
 
