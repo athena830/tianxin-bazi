@@ -569,18 +569,6 @@ export default function App() {
           onOpenReport={handleOpenReport}
           onBuyLifeReport={handleUpgradeFromCalendar}
           onOpenCalendar={(c) => handleOpenCalendar(c, 'library')}
-          onOpenLoveProduct={() =>
-            showAuthToast('感情正緣獨立專屬頁即將開放，敬請期待')
-          }
-          onBuyLoveProduct={() =>
-            showAuthToast('感情正緣獨立服務即將上線（購買終身命盤亦已包含正緣章節）')
-          }
-          onOpenAnnualProduct={(_c, yr) =>
-            showAuthToast(`${yr} 年運勢專屬頁即將開放，敬請期待`)
-          }
-          onBuyAnnualProduct={(_c, yr) =>
-            showAuthToast(`${yr} 年運勢獨立服務即將上線，敬請期待`)
-          }
           onDeleteReport={handleDeleteReport}
           onOpenQuickChess={handleOpenSavedQuickChess}
           onDeleteQuickChess={handleDeleteQuickChess}
