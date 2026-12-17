@@ -142,7 +142,8 @@ export default function App() {
     const el = heroCarouselRef.current;
     if (!el) return;
     setHeroSlide(idx);
-    el.scrollTo({ left: idx * el.clientWidth, behavior: 'smooth' });
+    const target = el.children[idx] as HTMLElement | undefined;
+    el.scrollTo({ left: target ? target.offsetLeft : idx * el.clientWidth, behavior: 'smooth' });
   };
 
   const handleHeroScroll = () => {
@@ -664,7 +665,7 @@ export default function App() {
         <div
           ref={heroCarouselRef}
           onScroll={handleHeroScroll}
-          className="flex overflow-x-auto snap-x snap-mandatory scroll-smooth rounded-3xl border border-[#D4AF37]/35 shadow-2xl"
+          className="flex overflow-x-auto snap-x snap-mandatory rounded-3xl border border-[#D4AF37]/35 shadow-2xl"
           style={{ scrollbarWidth: 'none' }}
         >
           {/* SLIDE 1: Original 終身命盤 Hero Poster (unchanged) */}
@@ -676,10 +677,10 @@ export default function App() {
               className="w-full aspect-[3/4]"
               imgClassName="w-full h-full object-cover object-top"
             />
-            <div className="absolute inset-0 bg-gradient-to-t from-[#0B0B0E] via-[#0B0B0E]/45 to-black/15" />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#0B0B0E] via-[#0B0B0E]/45 to-black/15 pointer-events-none" />
 
             {/* Live active counter pill */}
-            <div className="absolute top-3.5 left-3.5 right-3.5 flex items-center justify-between">
+            <div className="absolute top-3.5 left-3.5 right-3.5 z-20 flex items-center justify-between pointer-events-none">
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/65 backdrop-blur-md border border-white/15 text-[11px] text-zinc-200">
                 <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
                 👀 目前有 {liveCount} 人正在壇前問事
@@ -694,13 +695,13 @@ export default function App() {
               type="button"
               onClick={() => scrollToHeroSlide(1)}
               aria-label="往左滑看行動月曆"
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/55 backdrop-blur-md border border-[#D4AF37]/45 text-[#F3D57C] flex items-center justify-center hover:bg-black/75 transition"
+              className="absolute right-2.5 top-[34%] -translate-y-1/2 z-30 w-9 h-9 rounded-full bg-black/65 backdrop-blur-md border border-[#D4AF37]/55 text-[#F3D57C] flex items-center justify-center hover:bg-black/85 active:scale-95 transition shadow-lg cursor-pointer"
             >
-              <ChevronRight className="w-4 h-4" />
+              <ChevronRight className="w-5 h-5" />
             </button>
 
             {/* Hero Copy + Primary CTA */}
-            <div className="absolute bottom-0 left-0 right-0 p-5 space-y-3">
+            <div className="absolute bottom-0 left-0 right-0 z-10 p-5 space-y-3">
               <p className="text-xs font-bold text-[#F3D57C] tracking-widest">
                 ✦ 看見因，走出局｜以棋問道，以心觀象
               </p>
@@ -760,10 +761,10 @@ export default function App() {
               className="w-full aspect-[3/4]"
               imgClassName="w-full h-full object-cover object-center"
             />
-            <div className="absolute inset-0 bg-gradient-to-t from-[#0B0B0E] via-[#0B0B0E]/50 to-black/20" />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#0B0B0E] via-[#0B0B0E]/50 to-black/20 pointer-events-none" />
 
             {/* Top badges */}
-            <div className="absolute top-3.5 left-3.5 right-3.5 flex items-center justify-between">
+            <div className="absolute top-3.5 left-3.5 right-3.5 z-20 flex items-center justify-between pointer-events-none">
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/65 backdrop-blur-md border border-[#D4AF37]/45 text-[11px] text-[#FFE184] font-bold">
                 <Calendar className="w-3.5 h-3.5" /> 個人八字行動月曆
               </span>
@@ -777,13 +778,13 @@ export default function App() {
               type="button"
               onClick={() => scrollToHeroSlide(0)}
               aria-label="往右滑回終身命盤"
-              className="absolute left-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/55 backdrop-blur-md border border-[#D4AF37]/45 text-[#F3D57C] flex items-center justify-center hover:bg-black/75 transition"
+              className="absolute left-2.5 top-[34%] -translate-y-1/2 z-30 w-9 h-9 rounded-full bg-black/65 backdrop-blur-md border border-[#D4AF37]/55 text-[#F3D57C] flex items-center justify-center hover:bg-black/85 active:scale-95 transition shadow-lg cursor-pointer"
             >
-              <ChevronLeft className="w-4 h-4" />
+              <ChevronLeft className="w-5 h-5" />
             </button>
 
             {/* Calendar Hero Copy + Primary CTA */}
-            <div className="absolute bottom-0 left-0 right-0 p-5 space-y-3">
+            <div className="absolute bottom-0 left-0 right-0 z-10 p-5 space-y-3">
               <p className="text-xs font-bold text-[#F3D57C] tracking-widest">
                 ✦ 依節氣換月｜支援 Google／Apple 行事曆
               </p>
