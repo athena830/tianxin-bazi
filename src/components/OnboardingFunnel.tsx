@@ -338,6 +338,13 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
     const res = await createEcpayOrder('life_report', appliedCoupon?.code, {
       chartId: targetChartId,
       chartLabel: `${name.trim() || '善信'}・終身命盤`,
+      birth: {
+        calendarType,
+        year,
+        month,
+        day,
+        gender: gender ?? 'female',
+      },
     });
     if (!res.ok || !res.actionUrl || !res.fields || !res.merchantTradeNo) {
       setPayingEcpay(false);

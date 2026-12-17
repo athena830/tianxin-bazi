@@ -1243,9 +1243,23 @@ ${body.chessStagesSummary}
         };
         if (!report?.id) return jsonResponse({ error: 'Missing report id' }, 400);
 
-        await env.DB.prepare(
-          `INSERT OR REPLACE INTO reports (id, user_id, user_email, owner_name, day_master, payload_json, created_at)
-           VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)`
+        const existingOwner = await env.DB.prepare(`SELECT user_id FROM reports WHERE id = ?1`)
+          .bind(report.id)
+          .first<{ user_id: string }>();
+        if (existingOwner && existingOwner.user_id !== user.id) {
+          return jsonResponse({ ok: false, error: '無權覆寫其他帳號的命盤資料' }, 403);
+        }
+
+        const upsertRes = await env.DB.prepare(
+          `INSERT INTO reports (id, user_id, user_email, owner_name, day_master, payload_json, created_at)
+           VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
+           ON CONFLICT(id) DO UPDATE SET
+             user_email = excluded.user_email,
+             owner_name = excluded.owner_name,
+             day_master = excluded.day_master,
+             payload_json = excluded.payload_json,
+             created_at = excluded.created_at
+           WHERE reports.user_id = excluded.user_id`
         )
           .bind(
             report.id,
@@ -1257,6 +1271,10 @@ ${body.chessStagesSummary}
             report.createdAt || new Date().toISOString()
           )
           .run();
+
+        if ((upsertRes.meta?.changes ?? 0) === 0) {
+          return jsonResponse({ ok: false, error: '無權覆寫其他帳號的命盤資料' }, 403);
+        }
 
         console.log(JSON.stringify({ event: 'report_saved', id: report.id, userId: user.id }));
         return jsonResponse({ ok: true, id: report.id }, 201);
@@ -1483,6 +1501,13 @@ ${body.chessStagesSummary}
           couponCode?: string;
           chartId?: string;
           chartLabel?: string;
+          birth?: {
+            calendarType?: string;
+            year?: number;
+            month?: number;
+            day?: number;
+            gender?: string;
+          };
         };
         const productType = body.productType;
         if (
@@ -1518,6 +1543,8 @@ ${body.chessStagesSummary}
               return jsonResponse(
                 {
                   ok: false,
+                  code: 'already_purchased',
+                  existingChartId: cid,
                   error: '這份命盤的終身命盤已經解鎖過囉，請直接至收藏庫查看，無需重複付費！',
                 },
                 409
@@ -1525,6 +1552,118 @@ ${body.chessStagesSummary}
             }
             orderChartId = cid;
             orderChartLabel = (body.chartLabel || '').trim().slice(0, 60);
+          }
+
+          // Also check by (line_user_id + calendarType + year/month/day + gender) even when chartId is absent or newly generated
+          let checkCalType: string | null = null;
+          let checkYear: number | null = null;
+          let checkMonth: number | null = null;
+          let checkDay: number | null = null;
+          let checkGender: string | null = null;
+
+          if (
+            body.birth &&
+            typeof body.birth.year === 'number' &&
+            typeof body.birth.month === 'number' &&
+            typeof body.birth.day === 'number' &&
+            (body.birth.gender === 'male' || body.birth.gender === 'female')
+          ) {
+            checkCalType = body.birth.calendarType === 'lunar' ? 'lunar' : 'solar';
+            checkYear = Math.trunc(body.birth.year);
+            checkMonth = Math.trunc(body.birth.month);
+            checkDay = Math.trunc(body.birth.day);
+            checkGender = body.birth.gender;
+          } else if (orderChartId) {
+            try {
+              const cp = await env.DB.prepare(
+                `SELECT calendar_type, year, month, day, gender FROM calendar_profiles WHERE chart_id = ?1 AND line_user_id = ?2 LIMIT 1`
+              )
+                .bind(orderChartId, user.id)
+                .first<{
+                  calendar_type: string;
+                  year: number;
+                  month: number;
+                  day: number;
+                  gender: string;
+                }>();
+              if (cp) {
+                checkCalType = cp.calendar_type === 'lunar' ? 'lunar' : 'solar';
+                checkYear = cp.year;
+                checkMonth = cp.month;
+                checkDay = cp.day;
+                checkGender = cp.gender;
+              }
+            } catch {
+              // calendar_profiles table may not exist before migration 0010
+            }
+          }
+
+          if (checkCalType && checkYear && checkMonth && checkDay && checkGender) {
+            const userReports = await env.DB.prepare(
+              `SELECT id, payload_json FROM reports WHERE user_id = ?1`
+            )
+              .bind(user.id)
+              .all<{ id: string; payload_json: string }>();
+            for (const r of userReports.results || []) {
+              try {
+                const parsed = JSON.parse(r.payload_json) as {
+                  input?: {
+                    calendarType?: string;
+                    year?: number;
+                    month?: number;
+                    day?: number;
+                    gender?: string;
+                  };
+                };
+                const inp = parsed?.input;
+                if (
+                  inp &&
+                  (inp.calendarType === 'lunar' ? 'lunar' : 'solar') === checkCalType &&
+                  Number(inp.year) === checkYear &&
+                  Number(inp.month) === checkMonth &&
+                  Number(inp.day) === checkDay &&
+                  inp.gender === checkGender
+                ) {
+                  return jsonResponse(
+                    {
+                      ok: false,
+                      code: 'already_purchased',
+                      existingChartId: r.id,
+                      error: '您已解鎖過此生日與性別的終身命盤，請直接至收藏庫查看，無需重複付費！',
+                    },
+                    409
+                  );
+                }
+              } catch {
+                // skip malformed payload_json
+              }
+            }
+
+            try {
+              const paidProfileOrder = await env.DB.prepare(
+                `SELECT o.merchant_trade_no, cp.chart_id
+                 FROM orders o
+                 JOIN calendar_profiles cp ON cp.chart_id = o.chart_id AND cp.line_user_id = o.user_id
+                 WHERE o.user_id = ?1 AND o.product_type = 'life_report' AND o.status = 'paid'
+                   AND cp.calendar_type = ?2 AND cp.year = ?3 AND cp.month = ?4 AND cp.day = ?5 AND cp.gender = ?6
+                 LIMIT 1`
+              )
+                .bind(user.id, checkCalType, checkYear, checkMonth, checkDay, checkGender)
+                .first<{ merchant_trade_no: string; chart_id: string }>();
+              if (paidProfileOrder) {
+                return jsonResponse(
+                  {
+                    ok: false,
+                    code: 'already_purchased',
+                    existingChartId: paidProfileOrder.chart_id,
+                    error: '您已購買過此生日與性別的終身命盤，請直接至收藏庫查看，無需重複付費！',
+                  },
+                  409
+                );
+              }
+            } catch {
+              // calendar_profiles table may not exist before migration 0010
+            }
           }
 
           const priceInfo = getLifeReportPriceInfo();
@@ -1811,14 +1950,14 @@ ${body.chessStagesSummary}
           }
         }
 
-        // Deduplicate same (calendar_type, year, month, day, hour, gender) under the same LINE user
+        // Deduplicate by (line_user_id, calendar_type, year, month, day, gender)
+        // Same birthday with different gender is treated as a distinct chart
         const dupProfile = await env.DB.prepare(
           `SELECT chart_id, name FROM calendar_profiles
-           WHERE line_user_id = ?1 AND calendar_type = ?2 AND year = ?3 AND month = ?4 AND day = ?5
-             AND ((hour IS NULL AND ?6 IS NULL) OR hour = ?6) AND gender = ?7
+           WHERE line_user_id = ?1 AND calendar_type = ?2 AND year = ?3 AND month = ?4 AND day = ?5 AND gender = ?6
            LIMIT 1`
         )
-          .bind(user.id, calendarType, year, month, day, hour, gender)
+          .bind(user.id, calendarType, year, month, day, gender)
           .first<{ chart_id: string; name: string }>();
 
         if (dupProfile) {
@@ -1827,7 +1966,7 @@ ${body.chessStagesSummary}
               ok: false,
               duplicateChartId: dupProfile.chart_id,
               duplicateName: dupProfile.name,
-              error: `您已建立過相同生辰與性別的命盤「${dupProfile.name}」，請直接切換使用以免重複付費`,
+              error: `您已建立過相同生日與性別的命盤「${dupProfile.name}」，請直接切換使用以免重複付費`,
             },
             409
           );
@@ -1838,25 +1977,50 @@ ${body.chessStagesSummary}
           `cal_profile_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
         const now = new Date().toISOString();
 
-        await env.DB.prepare(
-          `INSERT INTO calendar_profiles (chart_id, line_user_id, name, gender, calendar_type, year, month, day, hour, minute, birth_city, created_at, updated_at)
-           VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?12)`
-        )
-          .bind(
-            chartId,
-            user.id,
-            name,
-            gender,
-            calendarType,
-            year,
-            month,
-            day,
-            hour,
-            minute,
-            birthCity,
-            now
+        try {
+          await env.DB.prepare(
+            `INSERT INTO calendar_profiles (chart_id, line_user_id, name, gender, calendar_type, year, month, day, hour, minute, birth_city, created_at, updated_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?12)`
           )
-          .run();
+            .bind(
+              chartId,
+              user.id,
+              name,
+              gender,
+              calendarType,
+              year,
+              month,
+              day,
+              hour,
+              minute,
+              birthCity,
+              now
+            )
+            .run();
+        } catch (insertErr) {
+          const msg = insertErr instanceof Error ? insertErr.message : String(insertErr);
+          if (msg.includes('UNIQUE')) {
+            const raceDup = await env.DB.prepare(
+              `SELECT chart_id, name FROM calendar_profiles
+               WHERE line_user_id = ?1 AND calendar_type = ?2 AND year = ?3 AND month = ?4 AND day = ?5 AND gender = ?6
+               LIMIT 1`
+            )
+              .bind(user.id, calendarType, year, month, day, gender)
+              .first<{ chart_id: string; name: string }>();
+            if (raceDup) {
+              return jsonResponse(
+                {
+                  ok: false,
+                  duplicateChartId: raceDup.chart_id,
+                  duplicateName: raceDup.name,
+                  error: `您已建立過相同生日與性別的命盤「${raceDup.name}」，請直接切換使用以免重複付費`,
+                },
+                409
+              );
+            }
+          }
+          throw insertErr;
+        }
 
         console.log(JSON.stringify({ event: 'calendar_profile_created', chartId, userId: user.id }));
         return jsonResponse(
@@ -2005,7 +2169,21 @@ ${body.chessStagesSummary}
           );
         }
 
-        await env.DB.batch(stmts);
+        try {
+          await env.DB.batch(stmts);
+        } catch (batchErr) {
+          const msg = batchErr instanceof Error ? batchErr.message : String(batchErr);
+          if (msg.includes('UNIQUE')) {
+            return jsonResponse(
+              {
+                ok: false,
+                error: '您的帳號下已有相同生日與性別的命盤，無法重複修正為同一組生辰',
+              },
+              409
+            );
+          }
+          throw batchErr;
+        }
         console.log(JSON.stringify({ event: 'calendar_birth_corrected', chartId, userId: user.id }));
         return jsonResponse({ ok: true, chartId, birthEditCount: 1, profile: afterSnapshot });
       }

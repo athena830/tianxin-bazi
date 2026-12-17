@@ -20,6 +20,9 @@ CREATE TABLE IF NOT EXISTS calendar_profiles (
 CREATE INDEX IF NOT EXISTS idx_calendar_profiles_user
   ON calendar_profiles(line_user_id, updated_at DESC);
 
+CREATE UNIQUE INDEX IF NOT EXISTS idx_calendar_profiles_user_birth_gender
+  ON calendar_profiles(line_user_id, calendar_type, year, month, day, gender);
+
 -- Single source of truth for 1-time birth correction count & admin audit trail
 CREATE TABLE IF NOT EXISTS calendar_birth_edit_logs (
   id INTEGER PRIMARY KEY AUTOINCREMENT,

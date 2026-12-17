@@ -51,7 +51,17 @@ export interface CreateEcpayResult {
 export async function createEcpayOrder(
   productType: EcpayProductType,
   couponCode?: string,
-  extra?: { chartId?: string; chartLabel?: string }
+  extra?: {
+    chartId?: string;
+    chartLabel?: string;
+    birth?: {
+      calendarType: 'solar' | 'lunar';
+      year: number;
+      month: number;
+      day: number;
+      gender: 'male' | 'female';
+    };
+  }
 ): Promise<CreateEcpayResult> {
   try {
     const res = await fetch('/api/payments/ecpay/create', {
@@ -63,6 +73,7 @@ export async function createEcpayOrder(
         couponCode: couponCode || '',
         chartId: extra?.chartId || '',
         chartLabel: extra?.chartLabel || '',
+        birth: extra?.birth,
       }),
     });
     const data = (await res.json()) as CreateEcpayResult;
