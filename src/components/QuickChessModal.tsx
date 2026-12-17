@@ -21,6 +21,7 @@ import { consumeQuickChessTicket } from '../lib/reviews';
 import type { SavedQuickChess } from '../lib/storage';
 import { weaveQuickChessReading, type QuickChessDeepReading } from '../lib/storyWeaver';
 import { ReviewFormCard } from './ReviewFormCard';
+import { ConfirmDeleteModal } from './ConfirmDeleteModal';
 
 interface QuickChessModalProps {
   open: boolean;
@@ -62,6 +63,7 @@ export const QuickChessModal: React.FC<QuickChessModalProps> = ({
   const [isBookmarked, setIsBookmarked] = useState(false);
   const [saveHint, setSaveHint] = useState<string | null>(null);
   const [confirmRedraw, setConfirmRedraw] = useState(false);
+  const [confirmDeleteBookmark, setConfirmDeleteBookmark] = useState(false);
   const [consumingTicket, setConsumingTicket] = useState(false);
   const [ticketError, setTicketError] = useState<string | null>(null);
   const [buyingTickets, setBuyingTickets] = useState(false);
@@ -219,9 +221,7 @@ export const QuickChessModal: React.FC<QuickChessModalProps> = ({
   const handleToggleBookmark = async () => {
     if (!analysis || pieces.length < 5) return;
     if (isBookmarked) {
-      onUnsaved?.(currentId);
-      setIsBookmarked(false);
-      showTempHint('已取消收藏此卦');
+      setConfirmDeleteBookmark(true);
       return;
     }
     const labelTopic = topic.trim() || '即時象棋單卦';
@@ -854,6 +854,21 @@ export const QuickChessModal: React.FC<QuickChessModalProps> = ({
           </div>
         )}
       </div>
+
+      <ConfirmDeleteModal
+        open={confirmDeleteBookmark}
+        title="確認移除已收藏的單卦紀錄"
+        targetSummary={`♟️ ${topic.trim() || '即時象棋單卦'}`}
+        targetSubtext={createdAt ? `占卜時間：${createdAt.slice(0, 10).replace(/-/g, '/')}` : undefined}
+        consequence="移除後將從收藏庫刪除，無法復原；若關閉此視窗將無法再找回這筆卦象紀錄。"
+        onCancel={() => setConfirmDeleteBookmark(false)}
+        onConfirm={() => {
+          onUnsaved?.(currentId);
+          setIsBookmarked(false);
+          setConfirmDeleteBookmark(false);
+          showTempHint('✓ 已從收藏庫刪除此筆單卦紀錄');
+        }}
+      />
     </div>
   );
 };
