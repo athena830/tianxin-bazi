@@ -1,5 +1,16 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { BookMarked, Calendar, Download, Flame, Home, Sparkles, Star, UserCheck } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  BookMarked,
+  Calendar,
+  ChevronLeft,
+  ChevronRight,
+  Download,
+  Flame,
+  Home,
+  Sparkles,
+  Star,
+  UserCheck,
+} from 'lucide-react';
 import {
   fetchAuthState,
   logoutLine,
@@ -116,8 +127,24 @@ export default function App() {
   const [showAllReviews, setShowAllReviews] = useState(false);
   const [authToast, setAuthToast] = useState<string | null>(null);
   const [liveCount, setLiveCount] = useState(36);
+  const [heroSlide, setHeroSlide] = useState(0);
+  const heroCarouselRef = useRef<HTMLDivElement>(null);
   const demoReport = useMemo(() => createSampleReport(), []);
   const lifePrice = getLifeReportPriceInfo();
+
+  const scrollToHeroSlide = (idx: number) => {
+    const el = heroCarouselRef.current;
+    if (!el) return;
+    setHeroSlide(idx);
+    el.scrollTo({ left: idx * el.clientWidth, behavior: 'smooth' });
+  };
+
+  const handleHeroScroll = () => {
+    const el = heroCarouselRef.current;
+    if (!el || el.clientWidth === 0) return;
+    const idx = Math.round(el.scrollLeft / el.clientWidth);
+    if (idx !== heroSlide) setHeroSlide(idx);
+  };
 
   const refreshPublicReviews = async () => {
     const data = await fetchPublicReviews();
@@ -561,96 +588,207 @@ export default function App() {
         </div>
       )}
 
-      {/* Hero Full-Impact Character Poster */}
-      <section className="px-4 pt-5">
-        <div className="relative rounded-3xl overflow-hidden border border-[#D4AF37]/35 shadow-2xl">
-          <SafeImage
-            src="/images/cover-xiangu.jpg"
-            alt="天心仙姑主視覺"
-            fallbackTitle="天心仙姑｜八字 × 32 顆象棋命盤"
-            className="w-full aspect-[3/4]"
-            imgClassName="w-full h-full object-cover object-top"
-          />
-          <div className="absolute inset-0 bg-gradient-to-t from-[#0B0B0E] via-[#0B0B0E]/45 to-black/15" />
+      {/* Swipeable Hero Poster Carousel: Slide 1 = 終身命盤 (unchanged) | Swipe Left -> Slide 2 = 行動月曆 */}
+      <section className="px-4 pt-5 space-y-2.5">
+        <div
+          ref={heroCarouselRef}
+          onScroll={handleHeroScroll}
+          className="flex overflow-x-auto snap-x snap-mandatory scroll-smooth rounded-3xl border border-[#D4AF37]/35 shadow-2xl"
+          style={{ scrollbarWidth: 'none' }}
+        >
+          {/* SLIDE 1: Original 終身命盤 Hero Poster (unchanged) */}
+          <div className="relative w-full shrink-0 snap-center overflow-hidden">
+            <SafeImage
+              src="/images/cover-xiangu.jpg"
+              alt="天心仙姑主視覺"
+              fallbackTitle="天心仙姑｜八字 × 32 顆象棋命盤"
+              className="w-full aspect-[3/4]"
+              imgClassName="w-full h-full object-cover object-top"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#0B0B0E] via-[#0B0B0E]/45 to-black/15" />
 
-          {/* Live active counter pill */}
-          <div className="absolute top-3.5 left-3.5 right-3.5 flex items-center justify-between">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/65 backdrop-blur-md border border-white/15 text-[11px] text-zinc-200">
-              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-              👀 目前有 {liveCount} 人正在壇前問事
-            </span>
-            <span className="px-2.5 py-1 rounded-full bg-[#C81E3A]/85 text-[10px] font-bold text-white">
-              一生一次定盤
-            </span>
-          </div>
-
-          {/* Hero Copy + Primary CTA */}
-          <div className="absolute bottom-0 left-0 right-0 p-5 space-y-3">
-            <p className="text-xs font-bold text-[#F3D57C] tracking-widest">
-              ✦ 看見因，走出局｜以棋問道，以心觀象
-            </p>
-            <h1 className="font-serif-tc text-2xl font-black text-white leading-snug">
-              兩套命盤，看你一生
-              <span className="block text-[13px] font-normal text-zinc-200 mt-1.5 leading-relaxed">
-                八字看先天命盤，象棋卜卦 32 支看 0 到 80 歲，雙盤對照，寫成你的終身命盤
+            {/* Live active counter pill */}
+            <div className="absolute top-3.5 left-3.5 right-3.5 flex items-center justify-between">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/65 backdrop-blur-md border border-white/15 text-[11px] text-zinc-200">
+                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                👀 目前有 {liveCount} 人正在壇前問事
               </span>
-            </h1>
+              <span className="px-2.5 py-1 rounded-full bg-[#C81E3A]/85 text-[10px] font-bold text-white">
+                一生一次定盤
+              </span>
+            </div>
 
-            {/* Dual Standalone Product Entry Cards (Stacked on mobile, side-by-side on wider) */}
-            <div className="pt-1 space-y-2.5">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                {/* Product 1: 終身命盤 */}
-                <div className="rounded-2xl bg-black/55 backdrop-blur-md border border-[#C81E3A]/55 p-3 space-y-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setPrefillBirthProfile(null);
-                      setView('onboarding');
-                    }}
-                    className="w-full py-3 rounded-xl bg-gradient-to-r from-[#C81E3A] to-[#9E142C] text-white font-black text-sm crimson-glow hover:brightness-110 active:scale-[0.99] transition flex items-center justify-center gap-1.5"
-                  >
-                    <Flame className="w-4 h-4 text-[#F3D57C]" /> 終身命盤（NT${lifePrice.currentPrice}）
-                  </button>
-                  <p className="text-[11px] text-[#F3D57C] font-bold text-center leading-snug">
-                    {lifePrice.priceBannerText}
-                  </p>
-                </div>
+            {/* Subtle right-edge swipe arrow to Slide 2 */}
+            <button
+              type="button"
+              onClick={() => scrollToHeroSlide(1)}
+              aria-label="往左滑看行動月曆"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/55 backdrop-blur-md border border-[#D4AF37]/45 text-[#F3D57C] flex items-center justify-center hover:bg-black/75 transition"
+            >
+              <ChevronRight className="w-4 h-4" />
+            </button>
 
-                {/* Product 2: 獨立行動月曆 */}
-                <div className="rounded-2xl bg-black/55 backdrop-blur-md border border-[#D4AF37]/50 p-3 space-y-2">
-                  <button
-                    type="button"
-                    onClick={handleOpenStandaloneCalendar}
-                    className="w-full py-3 rounded-xl bg-gradient-to-r from-[#D4AF37] to-[#B68E25] text-[#170C10] font-black text-sm hover:brightness-110 active:scale-[0.99] transition flex items-center justify-center gap-1.5 shadow-lg"
-                  >
-                    <Calendar className="w-4 h-4" /> 行動月曆（NT$49／年）
-                  </button>
-                  <p className="text-[11px] text-zinc-200 font-bold text-center leading-snug">
-                    本月＋下個月免費，NT$49 解鎖一整年
-                  </p>
-                </div>
-              </div>
+            {/* Hero Copy + Primary CTA */}
+            <div className="absolute bottom-0 left-0 right-0 p-5 space-y-3">
+              <p className="text-xs font-bold text-[#F3D57C] tracking-widest">
+                ✦ 看見因，走出局｜以棋問道，以心觀象
+              </p>
+              <h1 className="font-serif-tc text-2xl font-black text-white leading-snug">
+                兩套命盤，看你一生
+                <span className="block text-[13px] font-normal text-zinc-200 mt-1.5 leading-relaxed">
+                  八字看先天命盤，象棋卜卦 32 支看 0 到 80 歲，雙盤對照，寫成你的終身命盤
+                </span>
+              </h1>
 
-              <div className="grid grid-cols-2 gap-2">
-                {demoReport && (
-                  <button
-                    type="button"
-                    onClick={() => handleOpenDemoPreview(demoReport)}
-                    className="py-2.5 px-2 rounded-xl bg-black/65 backdrop-blur-md border border-[#D4AF37]/40 text-[#F3D57C] text-xs font-bold hover:bg-black/80 transition"
-                  >
-                    看終身命盤範例（5頁）›
-                  </button>
-                )}
+              <div className="pt-1 space-y-2">
                 <button
                   type="button"
-                  onClick={handleOpenNewQuickChess}
-                  className="py-2.5 px-2 rounded-xl bg-black/60 backdrop-blur-md border border-white/20 text-white text-xs font-bold hover:border-[#C81E3A] transition"
+                  onClick={() => {
+                    setPrefillBirthProfile(null);
+                    setView('onboarding');
+                  }}
+                  className="w-full py-3.5 rounded-xl bg-gradient-to-r from-[#C81E3A] to-[#9E142C] text-white font-black text-sm crimson-glow hover:brightness-110 active:scale-[0.99] transition flex items-center justify-center gap-2"
                 >
-                  ♟️ 象棋單卦快占
+                  <Flame className="w-4 h-4 text-[#F3D57C]" /> 排我的終身命盤（NT${lifePrice.currentPrice}）
                 </button>
+
+                <div className="flex items-center justify-center text-center text-[11px] bg-black/50 rounded-lg py-1.5 px-3 border border-[#D4AF37]/30">
+                  <span className="text-[#F3D57C] font-bold leading-snug">
+                    {lifePrice.priceBannerText}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  {demoReport && (
+                    <button
+                      type="button"
+                      onClick={() => handleOpenDemoPreview(demoReport)}
+                      className="py-2.5 px-2 rounded-xl bg-black/65 backdrop-blur-md border border-[#D4AF37]/40 text-[#F3D57C] text-xs font-bold hover:bg-black/80 transition"
+                    >
+                      看終身命盤範例（5頁）›
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={handleOpenNewQuickChess}
+                    className="py-2.5 px-2 rounded-xl bg-black/60 backdrop-blur-md border border-white/20 text-white text-xs font-bold hover:border-[#C81E3A] transition"
+                  >
+                    ♟️ 象棋單卦快占
+                  </button>
+                </div>
               </div>
             </div>
           </div>
+
+          {/* SLIDE 2: Standalone Action Calendar Hero Poster */}
+          <div className="relative w-full shrink-0 snap-center overflow-hidden">
+            <SafeImage
+              src="/images/calendar-hero.jpg"
+              alt="天心仙姑個人行動月曆主視覺"
+              fallbackTitle="天心仙姑｜個人八字行動月曆"
+              className="w-full aspect-[3/4]"
+              imgClassName="w-full h-full object-cover object-center"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#0B0B0E] via-[#0B0B0E]/50 to-black/20" />
+
+            {/* Top badges */}
+            <div className="absolute top-3.5 left-3.5 right-3.5 flex items-center justify-between">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/65 backdrop-blur-md border border-[#D4AF37]/45 text-[11px] text-[#FFE184] font-bold">
+                <Calendar className="w-3.5 h-3.5" /> 個人八字行動月曆
+              </span>
+              <span className="px-2.5 py-1 rounded-full bg-[#C81E3A]/90 text-[10px] font-black text-white">
+                本月＋下個月免費
+              </span>
+            </div>
+
+            {/* Subtle left-edge swipe arrow back to Slide 1 */}
+            <button
+              type="button"
+              onClick={() => scrollToHeroSlide(0)}
+              aria-label="往右滑回終身命盤"
+              className="absolute left-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/55 backdrop-blur-md border border-[#D4AF37]/45 text-[#F3D57C] flex items-center justify-center hover:bg-black/75 transition"
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </button>
+
+            {/* Calendar Hero Copy + Primary CTA */}
+            <div className="absolute bottom-0 left-0 right-0 p-5 space-y-3">
+              <p className="text-xs font-bold text-[#F3D57C] tracking-widest">
+                ✦ 依節氣換月｜支援 Google／Apple 行事曆
+              </p>
+              <h2 className="font-serif-tc text-2xl font-black text-white leading-snug">
+                貴人・進財・桃花日
+                <span className="block text-[13px] font-normal text-zinc-200 mt-1.5 leading-relaxed">
+                  免先買命盤也能單獨開通！LINE 登入輸入生辰，直接看本月＋下個月免費好日子與「為什麼」
+                </span>
+              </h2>
+
+              <div className="pt-1 space-y-2">
+                <button
+                  type="button"
+                  onClick={handleOpenStandaloneCalendar}
+                  className="w-full py-3.5 rounded-xl bg-gradient-to-r from-[#D4AF37] to-[#B68E25] text-[#170C10] font-black text-sm shadow-xl hover:brightness-110 active:scale-[0.99] transition flex items-center justify-center gap-2"
+                >
+                  <Calendar className="w-4 h-4" /> 開啟行動月曆（NT$49／年）
+                </button>
+
+                <div className="flex items-center justify-center text-center text-[11px] bg-black/55 rounded-lg py-1.5 px-3 border border-[#D4AF37]/30">
+                  <span className="text-[#F3D57C] font-bold leading-snug">
+                    本月＋下個月免費，NT$49 解鎖一整年（原價 NT$99／年・不自動扣款）
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleOpenCalendar(demoReport, 'home')}
+                    className="py-2.5 px-2 rounded-xl bg-black/65 backdrop-blur-md border border-[#D4AF37]/40 text-[#F3D57C] text-xs font-bold hover:bg-black/80 transition"
+                  >
+                    先看月曆範例預覽 ›
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleOpenNewQuickChess}
+                    className="py-2.5 px-2 rounded-xl bg-black/60 backdrop-blur-md border border-white/20 text-white text-xs font-bold hover:border-[#C81E3A] transition"
+                  >
+                    ♟️ 象棋單卦快占
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Carousel Switcher Pills & Dots */}
+        <div className="flex items-center justify-center gap-2">
+          <button
+            type="button"
+            onClick={() => scrollToHeroSlide(0)}
+            className={`px-3 py-1 rounded-full text-[11px] font-bold transition flex items-center gap-1.5 border ${
+              heroSlide === 0
+                ? 'bg-[#C81E3A]/25 border-[#C81E3A] text-white'
+                : 'bg-white/[0.04] border-white/12 text-zinc-400 hover:text-zinc-200'
+            }`}
+          >
+            <span
+              className={`w-1.5 h-1.5 rounded-full ${heroSlide === 0 ? 'bg-[#FF6B8B]' : 'bg-zinc-500'}`}
+            />
+            終身命盤 NT${lifePrice.currentPrice}
+          </button>
+          <button
+            type="button"
+            onClick={() => scrollToHeroSlide(1)}
+            className={`px-3 py-1 rounded-full text-[11px] font-bold transition flex items-center gap-1.5 border ${
+              heroSlide === 1
+                ? 'bg-[#D4AF37]/25 border-[#D4AF37] text-[#FFE184]'
+                : 'bg-white/[0.04] border-white/12 text-zinc-400 hover:text-zinc-200'
+            }`}
+          >
+            <span
+              className={`w-1.5 h-1.5 rounded-full ${heroSlide === 1 ? 'bg-[#F3D57C]' : 'bg-zinc-500'}`}
+            />
+            行動月曆 NT$49/年
+          </button>
         </div>
       </section>
 
