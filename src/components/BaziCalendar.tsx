@@ -42,8 +42,6 @@ import { downloadIcsFile, generateBaziCalendarIcs } from '../lib/ics';
 import { getLifeReportPriceInfo } from '../lib/pricing';
 import { CalendarBirthModal, type CalendarBirthFormValue } from './CalendarBirthModal';
 
-export const PENDING_CALENDAR_BIRTH_KEY = 'tianxin_pending_cal_birth_v1';
-
 interface BaziCalendarProps {
   report: GeneratedReport;
   isSample?: boolean;
@@ -121,9 +119,11 @@ export const BaziCalendar: React.FC<BaziCalendarProps> = ({
   const [daysRemaining, setDaysRemaining] = useState<number | null>(null);
   const [isExpiringSoon, setIsExpiringSoon] = useState(false);
   const [canDownloadIcs, setCanDownloadIcs] = useState(true);
+  const [birthEditCount, setBirthEditCount] = useState(0);
   const [canEditBirth, setCanEditBirth] = useState(true);
 
-  const [birthModalOpen, setBirthModalOpen] = useState(() => Boolean(autoOpenBirthForm));
+  // Only auto-open birth modal when user is ALREADY logged in with LINE
+  const [birthModalOpen, setBirthModalOpen] = useState(() => Boolean(autoOpenBirthForm && lineUser));
   const [birthModalMode, setBirthModalMode] = useState<'create' | 'correct'>('create');
   const [birthModalSaving, setBirthModalSaving] = useState(false);
   const [birthModalError, setBirthModalError] = useState<string | null>(null);
@@ -178,6 +178,7 @@ export const BaziCalendar: React.FC<BaziCalendarProps> = ({
     setDaysRemaining(null);
     setIsExpiringSoon(false);
     setCanDownloadIcs(true);
+    setBirthEditCount(0);
     setCanEditBirth(true);
     setRedeemMsg(null);
     setPayError(null);
@@ -193,6 +194,7 @@ export const BaziCalendar: React.FC<BaziCalendarProps> = ({
       setDaysRemaining(st.daysRemaining);
       setIsExpiringSoon(st.isExpiringSoon);
       setCanDownloadIcs(st.canDownloadIcs);
+      setBirthEditCount(st.birthEditCount);
       setCanEditBirth(st.canEditBirth);
     });
     return () => {
@@ -252,6 +254,11 @@ export const BaziCalendar: React.FC<BaziCalendarProps> = ({
   };
 
   const handleOpenCreateProfile = () => {
+    // Strictly require LINE login BEFORE opening birth input form
+    if (!lineUser) {
+      onLineLogin();
+      return;
+    }
     setBirthModalError(null);
     setBirthModalMode('create');
     setBirthModalOpen(true);
@@ -265,13 +272,7 @@ export const BaziCalendar: React.FC<BaziCalendarProps> = ({
   };
 
   const handleSubmitBirthModal = async (val: CalendarBirthFormValue) => {
-    // Unlogged user: persist birth draft in sessionStorage and redirect to LINE Login (free months strictly require LINE login)
-    if (birthModalMode === 'create' && !lineUser) {
-      try {
-        sessionStorage.setItem(PENDING_CALENDAR_BIRTH_KEY, JSON.stringify(val));
-      } catch {
-        // ignore storage quota errors
-      }
+    if (!lineUser) {
       onLineLogin();
       return;
     }
@@ -282,6 +283,16 @@ export const BaziCalendar: React.FC<BaziCalendarProps> = ({
       const res = await createCalendarProfile(val);
       setBirthModalSaving(false);
       if (!res.ok || !res.profile) {
+        // If duplicate birth profile already exists for this LINE account, switch to it cleanly!
+        if (res.duplicateChartId && onSelectReport) {
+          const existing = savedReports.find((r) => r.id === res.duplicateChartId);
+          if (existing) {
+            setBirthModalOpen(false);
+            onSelectReport(existing);
+            showToast(`已切換至您原有的相同生辰命盤「${res.duplicateName || existing.input.name}」`);
+            return;
+          }
+        }
         setBirthModalError(res.error || '儲存生辰失敗，請稍後再試');
         return;
       }
@@ -290,6 +301,9 @@ export const BaziCalendar: React.FC<BaziCalendarProps> = ({
       showToast(`✓ 已建立「${val.name}」的行動月曆，立即免費看本月＋下個月！`);
       return;
     }
+
+    // Snapshot previous lucky dates so subsequent .ics export emits STATUS:CANCELLED for removed dates
+    const prevLuckyDates = calendar.allLuckyDays.map((d) => d.dateStr);
 
     // 1-time birth correction after unlock
     const res = await correctCalendarProfileBirth({
@@ -313,10 +327,16 @@ export const BaziCalendar: React.FC<BaziCalendarProps> = ({
       setBirthModalError(res.error || '修正生辰失敗，請稍後再試');
       return;
     }
+    try {
+      localStorage.setItem(`tianxin_cal_prev_dates_${report.id}`, JSON.stringify(prevLuckyDates));
+    } catch {
+      // ignore storage errors
+    }
+    setBirthEditCount(1);
     setCanEditBirth(false);
     setBirthModalOpen(false);
     onBirthCorrected?.(report.id, val);
-    showToast('✓ 已完成生辰修正並重新計算全年好日子（不需再付費）');
+    showToast('✓ 已完成生辰修正並重新計算全年好日子（重新下載 .ics 將自動更新與取消舊日期）');
   };
 
   const handleDownloadIcs = () => {
@@ -329,10 +349,25 @@ export const BaziCalendar: React.FC<BaziCalendarProps> = ({
       scrollToUnlock();
       return;
     }
+    let cancelledLuckyDates: string[] = [];
+    if (birthEditCount > 0) {
+      try {
+        const raw = localStorage.getItem(`tianxin_cal_prev_dates_${report.id}`);
+        if (raw) {
+          const prevDates = JSON.parse(raw) as string[];
+          const currentSet = new Set(calendar.allLuckyDays.map((d) => d.dateStr));
+          cancelledLuckyDates = prevDates.filter((d) => !currentSet.has(d));
+        }
+      } catch {
+        cancelledLuckyDates = [];
+      }
+    }
     const ics = generateBaziCalendarIcs(calendar, accessibleMonths, {
       rangeStart: accessibleStart,
       rangeEnd: accessibleEnd,
       chartId: report.id,
+      sequence: birthEditCount,
+      cancelledLuckyDates,
     });
     downloadIcsFile(ics, CALENDAR_ICS_FILENAME);
     showToast(
@@ -956,8 +991,8 @@ export const BaziCalendar: React.FC<BaziCalendarProps> = ({
           )}
         </section>
 
-        {/* Top Full Purchase / Renewal Card (Right below Free Preview card so users don't have to scroll to bottom) */}
-        {!effectiveSample && subStatus !== 'active' && renderActionCard(false)}
+        {/* Single Purchase / Renewal Card placement: right below Free/Grace status card (no duplicate card at bottom!) */}
+        {!effectiveSample && subStatus !== 'active' && renderActionCard(true)}
 
         {/* Category Filter Pills */}
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
@@ -1179,15 +1214,14 @@ export const BaziCalendar: React.FC<BaziCalendarProps> = ({
           })}
         </section>
 
-        {/* Bottom Action Card: Strictly either Sample Guard, Unlock (for free), OR Renewal (for active/grace) */}
-        {renderActionCard(true)}
+        {/* Bottom Action Card: shown ONLY for active (renewal) or sample preview so non-active never duplicates */}
+        {(effectiveSample || subStatus === 'active') && renderActionCard(true)}
       </div>
 
       {/* Standalone Calendar Birth Input / 1-Time Birth Correction Modal */}
       <CalendarBirthModal
         open={birthModalOpen}
         mode={birthModalMode}
-        requireLoginOnSubmit={birthModalMode === 'create' && !lineUser}
         initial={
           birthModalMode === 'correct'
             ? {

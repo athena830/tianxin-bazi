@@ -52,15 +52,16 @@ import { ReportReader } from './components/ReportReader';
 import { ReportLibrary } from './components/ReportLibrary';
 import { QuickChessModal } from './components/QuickChessModal';
 import { AdminReviewModal } from './components/AdminReviewModal';
-import { BaziCalendar, PENDING_CALENDAR_BIRTH_KEY } from './components/BaziCalendar';
+import { BaziCalendar } from './components/BaziCalendar';
 import { getLifeReportPriceInfo } from './lib/pricing';
 import {
-  createCalendarProfile,
   fetchCalendarProfiles,
   type CalendarBirthProfile,
 } from './lib/calendarApi';
 import type { CalendarBirthFormValue } from './components/CalendarBirthModal';
 import { SafeImage } from './components/SafeImage';
+
+const POST_LOGIN_INTENT_KEY = 'tianxin_post_login_intent_v1';
 
 type ViewMode = 'home' | 'onboarding' | 'reader' | 'library' | 'calendar';
 
@@ -227,32 +228,34 @@ export default function App() {
         }
 
         const cloudReports = await syncReportsFromCloud();
+        const resolvedReports = cloudReports ?? reports;
         if (cloudReports) setReports(cloudReports);
 
         const cloudCalProfiles = await fetchCalendarProfiles();
         setCalendarProfiles(cloudCalProfiles);
 
-        // If user filled birth info right before LINE login from standalone Action Calendar, auto-create & open it!
+        // 核心原則：先登入，再填生日。登入完成後若帶有「開啟行動月曆」意圖，自動進入月曆（有命盤帶入、無命盤才開生日表單）
         try {
-          const pendingCalRaw = sessionStorage.getItem(PENDING_CALENDAR_BIRTH_KEY);
-          if (pendingCalRaw) {
-            sessionStorage.removeItem(PENDING_CALENDAR_BIRTH_KEY);
-            const parsed = JSON.parse(pendingCalRaw) as CalendarBirthFormValue;
-            if (parsed?.name && parsed?.gender) {
-              const created = await createCalendarProfile(parsed);
-              if (created.ok && created.profile) {
-                const prof = created.profile;
-                setCalendarProfiles((prev) => [prof, ...prev.filter((p) => p.chartId !== prof.chartId)]);
-                setCalendarReport(profileToCalendarShell(prof));
-                setCalendarAutoOpenForm(false);
-                setCalendarReturnView('home');
-                setView('calendar');
-                showAuthToast(`✓ 已為「${prof.name}」開啟行動月曆，立即免費看本月＋下個月！`);
-              }
+          const postLoginIntent = sessionStorage.getItem(POST_LOGIN_INTENT_KEY);
+          if (postLoginIntent === 'open_calendar') {
+            sessionStorage.removeItem(POST_LOGIN_INTENT_KEY);
+            const reportIds = new Set(resolvedReports.map((r) => r.id));
+            const standaloneShells = cloudCalProfiles
+              .filter((p) => !reportIds.has(p.chartId))
+              .map(profileToCalendarShell);
+            const mergedCharts = [...resolvedReports, ...standaloneShells];
+            if (mergedCharts.length > 0) {
+              setCalendarReport(mergedCharts[0]);
+              setCalendarAutoOpenForm(false);
+            } else {
+              setCalendarReport(demoReport);
+              setCalendarAutoOpenForm(true);
             }
+            setCalendarReturnView('home');
+            setView('calendar');
           }
         } catch {
-          // ignore invalid draft
+          // ignore
         }
 
         const cloudQuick = await syncQuickChessFromCloud();
@@ -384,10 +387,22 @@ export default function App() {
     return [...reports, ...standaloneShells];
   }, [reports, calendarProfiles]);
 
+  const startCalendarLineLogin = () => {
+    try {
+      sessionStorage.setItem(POST_LOGIN_INTENT_KEY, 'open_calendar');
+    } catch {
+      // ignore
+    }
+    startLineLogin();
+  };
+
   const handleOpenStandaloneCalendar = () => {
-    // If logged in and already has a chart -> auto-load directly;
-    // If not logged in or no chart yet -> open calendar + immediately pop the birth input form!
-    if (lineUser && allCalendarCharts.length > 0) {
+    // 核心原則：未登入點「開啟行動月曆」先走 LINE 登入，登入成功後才開啟生日表單
+    if (!lineUser) {
+      startCalendarLineLogin();
+      return;
+    }
+    if (allCalendarCharts.length > 0) {
       setCalendarReport(allCalendarCharts[0]);
       setCalendarAutoOpenForm(false);
     } else {
@@ -485,7 +500,7 @@ export default function App() {
           setView('onboarding');
         }}
         lineUser={lineUser}
-        onLineLogin={startLineLogin}
+        onLineLogin={startCalendarLineLogin}
         onBack={() => setView(calendarReturnView)}
       />
     );

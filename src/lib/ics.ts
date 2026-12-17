@@ -30,16 +30,26 @@ function formatUtcStamp(date: Date): string {
 
 /**
  * Generates an RFC 5545 compliant UTF-8 .ics calendar file strictly within [rangeStart, rangeEnd]:
- * 1. Monthly focus all-day event on the first visible day of each allowed solar-term month
- * 2. One merged all-day event per lucky day (NEVER includes avoid days or out-of-range days)
+ * 1. Monthly focus all-day event with FIXED UID based on chartId + true solar-term month (fullStartDate),
+ *    so importing the full 1-year .ics after a free 2-month .ics cleanly overwrites the same month without duplicates.
+ * 2. One merged all-day event per lucky day with FIXED UID (chartId + date + lucky).
+ * 3. Supports SEQUENCE increments & STATUS:CANCELLED events after a 1-time birth correction so previously imported
+ *    calendars update/remove stale dates cleanly.
  */
 export function generateBaziCalendarIcs(
   calendar: CalendarResult,
   allowedMonths: CalendarMonth[],
-  options: { rangeStart: string; rangeEnd: string; chartId: string }
+  options: {
+    rangeStart: string;
+    rangeEnd: string;
+    chartId: string;
+    sequence?: number;
+    cancelledLuckyDates?: string[];
+  }
 ): string {
   const nowStamp = formatUtcStamp(new Date());
   const { rangeStart, rangeEnd, chartId } = options;
+  const sequence = Math.max(0, Math.round(options.sequence ?? 0));
   const safeChartId = (chartId || 'default').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48) || 'default';
 
   const lines: string[] = [
@@ -56,11 +66,12 @@ export function generateBaziCalendarIcs(
   const emittedLuckyDates = new Set<string>();
 
   for (const m of allowedMonths) {
-    // 1. Monthly focus event on the 1st visible day of the solar-term month (strictly within range)
+    // 1. Monthly focus event: UID strictly bound to chartId + true solar-term start (m.fullStartDate), NOT clipped startDate!
     const eventStart = m.startDate < rangeStart ? rangeStart : m.startDate;
     if (eventStart <= rangeEnd && eventStart >= rangeStart) {
       const monthStartDt = ymdToIcsDate(eventStart);
       const monthNextDt = nextDayIcsDate(eventStart);
+      const stableSolarMonthKey = ymdToIcsDate(m.fullStartDate || m.startDate);
       const monthSummary = `【天心月曆】${m.keyword}（${m.solarTermName}換月・${m.ganZhi}）`;
       const monthDesc = [
         `節氣月區間：${m.startDate} ～ ${m.endDate}`,
@@ -72,12 +83,14 @@ export function generateBaziCalendarIcs(
 
       lines.push(
         'BEGIN:VEVENT',
-        `UID:tianxin-${safeChartId}-${monthStartDt}-month@bazi.yuhuang.site`,
+        `UID:tianxin-${safeChartId}-${stableSolarMonthKey}-month@bazi.yuhuang.site`,
         `DTSTAMP:${nowStamp}`,
+        `SEQUENCE:${sequence}`,
         `DTSTART;VALUE=DATE:${monthStartDt}`,
         `DTEND;VALUE=DATE:${monthNextDt}`,
         `SUMMARY:${escapeIcsText(monthSummary)}`,
         `DESCRIPTION:${escapeIcsText(monthDesc)}`,
+        'STATUS:CONFIRMED',
         'TRANSP:TRANSPARENT',
         'END:VEVENT'
       );
@@ -105,10 +118,34 @@ export function generateBaziCalendarIcs(
         'BEGIN:VEVENT',
         `UID:tianxin-${safeChartId}-${dtStart}-lucky@bazi.yuhuang.site`,
         `DTSTAMP:${nowStamp}`,
+        `SEQUENCE:${sequence}`,
         `DTSTART;VALUE=DATE:${dtStart}`,
         `DTEND;VALUE=DATE:${dtEnd}`,
         `SUMMARY:${escapeIcsText(summary)}`,
         `DESCRIPTION:${escapeIcsText(desc)}`,
+        'STATUS:CONFIRMED',
+        'TRANSP:TRANSPARENT',
+        'END:VEVENT'
+      );
+    }
+  }
+
+  // 3. Emit STATUS:CANCELLED events for dates removed after a 1-time birth correction
+  if (options.cancelledLuckyDates && options.cancelledLuckyDates.length > 0) {
+    const cancelSeq = Math.max(1, sequence);
+    for (const oldDate of options.cancelledLuckyDates) {
+      if (emittedLuckyDates.has(oldDate)) continue;
+      const dtStart = ymdToIcsDate(oldDate);
+      const dtEnd = nextDayIcsDate(oldDate);
+      lines.push(
+        'BEGIN:VEVENT',
+        `UID:tianxin-${safeChartId}-${dtStart}-lucky@bazi.yuhuang.site`,
+        `DTSTAMP:${nowStamp}`,
+        `SEQUENCE:${cancelSeq}`,
+        `DTSTART;VALUE=DATE:${dtStart}`,
+        `DTEND;VALUE=DATE:${dtEnd}`,
+        `SUMMARY:${escapeIcsText('【天心】已因生辰修正取消此日提醒')}`,
+        'STATUS:CANCELLED',
         'TRANSP:TRANSPARENT',
         'END:VEVENT'
       );

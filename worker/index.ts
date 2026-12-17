@@ -217,12 +217,136 @@ function evaluateCalendarSubscription(
   };
 }
 
+// ==================== STRICT BIRTH DATE VALIDATION & CHART OWNERSHIP HELPERS ====================
+interface ValidatedBirthInput {
+  name: string;
+  gender: 'male' | 'female';
+  calendarType: 'solar' | 'lunar';
+  year: number;
+  month: number;
+  day: number;
+  hour: number | null;
+  minute: number;
+  birthCity: string;
+}
+
+function validateRealBirthInput(
+  body: Record<string, unknown>
+): { ok: true; data: ValidatedBirthInput } | { ok: false; error: string } {
+  const name = typeof body.name === 'string' ? body.name.trim().slice(0, 30) : '';
+  if (!name) return { ok: false, error: '請輸入暱稱或稱呼' };
+
+  if (body.gender !== 'male' && body.gender !== 'female') {
+    return { ok: false, error: '請選擇性別' };
+  }
+  const calendarType = body.calendarType === 'lunar' ? 'lunar' : 'solar';
+
+  if (
+    typeof body.year !== 'number' ||
+    typeof body.month !== 'number' ||
+    typeof body.day !== 'number' ||
+    !Number.isInteger(body.year) ||
+    !Number.isInteger(body.month) ||
+    !Number.isInteger(body.day)
+  ) {
+    return { ok: false, error: '請完整輸入有效的出生年、月、日（不可空白）' };
+  }
+  const { year, month, day } = body;
+  if (year < 1920 || year > 2030) {
+    return { ok: false, error: '出生年份請介於 1920 至 2030 年之間' };
+  }
+  if (month < 1 || month > 12) {
+    return { ok: false, error: '出生月份必須介於 1 至 12 月之間' };
+  }
+  if (calendarType === 'solar') {
+    const check = new Date(Date.UTC(year, month - 1, day));
+    if (
+      check.getUTCFullYear() !== year ||
+      check.getUTCMonth() !== month - 1 ||
+      check.getUTCDate() !== day
+    ) {
+      return { ok: false, error: `國曆 ${year}/${month}/${day} 不是真實存在的日期，請重新確認` };
+    }
+  } else {
+    if (day < 1 || day > 30) {
+      return { ok: false, error: `農曆日期必須介於 1 至 30 日之間` };
+    }
+  }
+
+  let hour: number | null = null;
+  let minute = 0;
+  if (body.hour !== null) {
+    if (typeof body.hour !== 'number' || !Number.isInteger(body.hour) || body.hour < 0 || body.hour > 23) {
+      return { ok: false, error: '請選擇正確的出生時辰，或勾選「忘記出生時間」' };
+    }
+    hour = body.hour;
+    if (
+      typeof body.minute !== 'number' ||
+      !Number.isInteger(body.minute) ||
+      body.minute < 0 ||
+      body.minute > 59
+    ) {
+      return { ok: false, error: '出生分鐘必須介於 0 至 59 之間' };
+    }
+    minute = body.minute;
+  }
+
+  const birthCity = typeof body.birthCity === 'string' ? body.birthCity.trim().slice(0, 30) : '';
+  if (!birthCity) return { ok: false, error: '請選擇出生地點' };
+
+  return {
+    ok: true,
+    data: { name, gender: body.gender, calendarType, year, month, day, hour, minute, birthCity },
+  };
+}
+
+async function verifyChartOwnership(
+  env: Env,
+  userId: string,
+  chartId: string
+): Promise<'owned' | 'foreign' | 'not_found'> {
+  if (!chartId || chartId === SAMPLE_CHART_ID) return 'not_found';
+
+  const rep = await env.DB.prepare(`SELECT user_id FROM reports WHERE id = ?1`)
+    .bind(chartId)
+    .first<{ user_id: string }>();
+  if (rep) {
+    return rep.user_id === userId ? 'owned' : 'foreign';
+  }
+
+  try {
+    const prof = await env.DB.prepare(`SELECT line_user_id FROM calendar_profiles WHERE chart_id = ?1`)
+      .bind(chartId)
+      .first<{ line_user_id: string }>();
+    if (prof) {
+      return prof.line_user_id === userId ? 'owned' : 'foreign';
+    }
+  } catch {
+    // calendar_profiles table may not exist yet before 0010 migration
+  }
+  return 'not_found';
+}
+
+async function getBirthEditCountSafe(env: Env, userId: string, chartId: string): Promise<number> {
+  try {
+    const row = await env.DB.prepare(
+      `SELECT COUNT(*) AS cnt FROM calendar_birth_edit_logs WHERE line_user_id = ?1 AND chart_id = ?2`
+    )
+      .bind(userId, chartId)
+      .first<{ cnt: number }>();
+    return row?.cnt ?? 0;
+  } catch {
+    return 0;
+  }
+}
+
 async function fulfillPaidEcpayOrder(
   env: Env,
   merchantTradeNo: string,
   ecpayTradeNo: string,
-  paymentType: string
-): Promise<{ productType: string; userId: string } | null> {
+  paymentType: string,
+  receivedTradeAmt?: string
+): Promise<{ ok: boolean; productType?: string; userId?: string; reason?: string }> {
   const order = await env.DB.prepare(
     `SELECT merchant_trade_no, user_id, product_type, amount, coupon_code, chart_id, chart_label, fulfilled
      FROM orders WHERE merchant_trade_no = ?1`
@@ -239,65 +363,117 @@ async function fulfillPaidEcpayOrder(
       fulfilled: number;
     }>();
 
-  if (!order) return null;
+  if (!order) return { ok: false, reason: 'order_not_found' };
+
+  // Verify TradeAmt matches the server-side order amount
+  if (receivedTradeAmt !== undefined && receivedTradeAmt !== '') {
+    const paidAmt = Number(receivedTradeAmt);
+    if (!Number.isFinite(paidAmt) || Math.round(paidAmt) !== order.amount) {
+      console.error(
+        JSON.stringify({
+          event: 'ecpay_amount_mismatch',
+          merchantTradeNo,
+          expected: order.amount,
+          received: receivedTradeAmt,
+        })
+      );
+      return { ok: false, reason: 'amount_mismatch' };
+    }
+  }
+
+  // Already fulfilled -> idempotent no-op (never double-extend or double-credit)
+  if (order.fulfilled === 1) {
+    return { ok: true, productType: order.product_type, userId: order.user_id };
+  }
 
   const nowDate = new Date();
   const now = nowDate.toISOString();
 
-  // Atomic idempotent claim so ReturnURL + OrderResultURL NEVER double-credit
-  const claim = await env.DB.prepare(
-    `UPDATE orders
-     SET status = 'paid', fulfilled = 1, ecpay_trade_no = ?1, payment_type = ?2, paid_at = ?3
-     WHERE merchant_trade_no = ?4 AND fulfilled = 0`
-  )
-    .bind(ecpayTradeNo, paymentType, now, merchantTradeNo)
-    .run();
+  // Build ALL fulfillment statements and execute atomically with the order claim in ONE D1 transaction
+  const stmts: D1PreparedStatement[] = [
+    env.DB.prepare(
+      `UPDATE orders
+       SET status = 'paid', fulfilled = 1, ecpay_trade_no = ?1, payment_type = ?2, paid_at = ?3
+       WHERE merchant_trade_no = ?4 AND fulfilled = 0`
+    ).bind(ecpayTradeNo, paymentType, now, merchantTradeNo),
+  ];
 
-  if ((claim.meta?.changes ?? 0) === 1) {
-    if (order.product_type === 'quick_chess_3pack') {
-      await env.DB.prepare(
+  if (order.product_type === 'quick_chess_3pack') {
+    stmts.push(
+      env.DB.prepare(
         `UPDATE users SET quick_chess_tickets = quick_chess_tickets + 3 WHERE line_user_id = ?1`
+      ).bind(order.user_id)
+    );
+  } else if (order.product_type === 'calendar_annual' || order.product_type === 'calendar_2027') {
+    if (order.chart_id && order.chart_id !== SAMPLE_CHART_ID) {
+      const todayYmd = getTaiwanTodayYmdWorker(nowDate);
+      const existing = await env.DB.prepare(
+        `SELECT unlock_start, unlock_end
+         FROM calendar_chart_subscriptions
+         WHERE line_user_id = ?1 AND chart_id = ?2`
       )
-        .bind(order.user_id)
-        .run();
-    } else if (
-      order.product_type === 'calendar_annual' ||
-      order.product_type === 'calendar_2027'
-    ) {
-      if (order.chart_id && order.chart_id !== SAMPLE_CHART_ID) {
-        await extendCalendarSubscription(
-          env,
+        .bind(order.user_id, order.chart_id)
+        .first<{ unlock_start: string; unlock_end: string }>();
+
+      let unlockStart: string;
+      let unlockEnd: string;
+      if (existing?.unlock_end && existing.unlock_end >= todayYmd) {
+        unlockStart = existing.unlock_start || todayYmd;
+        unlockEnd = addOneYearInclusiveYmdWorker(addDaysYmdWorker(existing.unlock_end, 1));
+      } else {
+        unlockStart = todayYmd;
+        unlockEnd = addOneYearInclusiveYmdWorker(todayYmd);
+      }
+
+      stmts.push(
+        env.DB.prepare(
+          `INSERT INTO calendar_chart_subscriptions (line_user_id, chart_id, chart_label, unlock_start, unlock_end, last_source, updated_at)
+           VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
+           ON CONFLICT(line_user_id, chart_id) DO UPDATE SET
+             chart_label = CASE WHEN excluded.chart_label != '' THEN excluded.chart_label ELSE calendar_chart_subscriptions.chart_label END,
+             unlock_start = excluded.unlock_start,
+             unlock_end = excluded.unlock_end,
+             last_source = excluded.last_source,
+             updated_at = excluded.updated_at`
+        ).bind(
           order.user_id,
           order.chart_id,
           order.chart_label || '',
+          unlockStart,
+          unlockEnd,
           `ecpay:${merchantTradeNo}`,
-          nowDate
-        );
-      }
-    } else if (order.product_type === 'life_report' && order.coupon_code) {
-      await env.DB.batch([
-        env.DB.prepare(`UPDATE coupons SET used_count = used_count + 1 WHERE code = ?1`).bind(
-          order.coupon_code
-        ),
-        env.DB.prepare(
-          `INSERT INTO coupon_redemptions (code, line_user_id, order_trade_no, created_at)
-           VALUES (?1, ?2, ?3, ?4)`
-        ).bind(order.coupon_code, order.user_id, merchantTradeNo, now),
-      ]);
+          now
+        )
+      );
     }
+  } else if (order.product_type === 'life_report' && order.coupon_code) {
+    stmts.push(
+      env.DB.prepare(`UPDATE coupons SET used_count = used_count + 1 WHERE code = ?1`).bind(
+        order.coupon_code
+      ),
+      env.DB.prepare(
+        `INSERT INTO coupon_redemptions (code, line_user_id, order_trade_no, created_at)
+         VALUES (?1, ?2, ?3, ?4)`
+      ).bind(order.coupon_code, order.user_id, merchantTradeNo, now)
+    );
+  }
 
+  // Single SQLite transaction: if any statement fails, order.fulfilled rolls back to 0 so retry succeeds
+  const results = await env.DB.batch(stmts);
+  if ((results[0]?.meta?.changes ?? 0) === 1) {
     console.log(
       JSON.stringify({
         event: 'ecpay_order_fulfilled',
         merchantTradeNo,
         productType: order.product_type,
+        chartId: order.chart_id,
         userId: order.user_id,
         amount: order.amount,
       })
     );
   }
 
-  return { productType: order.product_type, userId: order.user_id };
+  return { ok: true, productType: order.product_type, userId: order.user_id };
 }
 
 const DEFAULT_ADMIN_LINE_IDS = ['U764aef8b9529ab525363445bdec4b1e7'];
@@ -440,13 +616,17 @@ export default {
 
       // === ECPAY SERVER-TO-SERVER PAYMENT NOTIFY (ReturnURL) ===
       if (pathname === '/api/payments/ecpay/notify' && request.method === 'POST') {
-        if (!env.ECPAY_HASH_KEY || !env.ECPAY_HASH_IV) {
+        if (!env.ECPAY_MERCHANT_ID || !env.ECPAY_HASH_KEY || !env.ECPAY_HASH_IV) {
           return new Response('0|Unconfigured', { status: 500 });
         }
         const formData = await request.formData();
         const params: Record<string, string> = {};
         for (const [k, v] of formData.entries()) {
           params[k] = typeof v === 'string' ? v : '';
+        }
+        if ((params.MerchantID || '').trim() !== env.ECPAY_MERCHANT_ID.trim()) {
+          console.error(JSON.stringify({ event: 'ecpay_notify_merchant_mismatch' }));
+          return new Response('0|MerchantID Error', { status: 400 });
         }
         const receivedMac = (params.CheckMacValue || '').toUpperCase();
         const expectedMac = await computeEcpayCheckMacValue(
@@ -461,12 +641,16 @@ export default {
 
         const tradeNo = params.MerchantTradeNo || '';
         if (params.RtnCode === '1' && tradeNo) {
-          await fulfillPaidEcpayOrder(
+          const res = await fulfillPaidEcpayOrder(
             env,
             tradeNo,
             params.TradeNo || '',
-            params.PaymentType || ''
+            params.PaymentType || '',
+            params.TradeAmt
           );
+          if (!res.ok) {
+            return new Response(`0|${res.reason || 'Fulfill Error'}`, { status: 400 });
+          }
         } else if (tradeNo) {
           await env.DB.prepare(
             `UPDATE orders SET status = 'failed' WHERE merchant_trade_no = ?1 AND status = 'pending'`
@@ -482,13 +666,16 @@ export default {
 
       // === ECPAY BROWSER REDIRECT RESULT (OrderResultURL) ===
       if (pathname === '/api/payments/ecpay/result' && request.method === 'POST') {
-        if (!env.ECPAY_HASH_KEY || !env.ECPAY_HASH_IV) {
+        if (!env.ECPAY_MERCHANT_ID || !env.ECPAY_HASH_KEY || !env.ECPAY_HASH_IV) {
           return Response.redirect(`${url.origin}/?payment=error`, 303);
         }
         const formData = await request.formData();
         const params: Record<string, string> = {};
         for (const [k, v] of formData.entries()) {
           params[k] = typeof v === 'string' ? v : '';
+        }
+        if ((params.MerchantID || '').trim() !== env.ECPAY_MERCHANT_ID.trim()) {
+          return Response.redirect(`${url.origin}/?payment=merchant_error`, 303);
         }
         const receivedMac = (params.CheckMacValue || '').toUpperCase();
         const expectedMac = await computeEcpayCheckMacValue(
@@ -506,9 +693,13 @@ export default {
             env,
             tradeNo,
             params.TradeNo || '',
-            params.PaymentType || ''
+            params.PaymentType || '',
+            params.TradeAmt
           );
-          const prod = fulfilled?.productType || 'unknown';
+          if (!fulfilled.ok) {
+            return Response.redirect(`${url.origin}/?payment=amount_error`, 303);
+          }
+          const prod = fulfilled.productType || 'unknown';
           return Response.redirect(
             `${url.origin}/?payment=success&product=${encodeURIComponent(prod)}&order=${encodeURIComponent(tradeNo)}`,
             303
@@ -1310,6 +1501,32 @@ ${body.chessStagesSummary}
         let orderChartLabel = '';
 
         if (productType === 'life_report') {
+          const cid = (body.chartId || '').trim().slice(0, 100);
+          if (cid && cid !== SAMPLE_CHART_ID) {
+            // Backend guard: prevent double-buying a 終身命盤 that is already unlocked (via ECPay or coupon)
+            const existingRep = await env.DB.prepare(
+              `SELECT id FROM reports WHERE id = ?1 AND user_id = ?2 LIMIT 1`
+            )
+              .bind(cid, user.id)
+              .first<{ id: string }>();
+            const existingPaidOrder = await env.DB.prepare(
+              `SELECT merchant_trade_no FROM orders WHERE user_id = ?1 AND chart_id = ?2 AND product_type = 'life_report' AND status = 'paid' LIMIT 1`
+            )
+              .bind(user.id, cid)
+              .first<{ merchant_trade_no: string }>();
+            if (existingRep || existingPaidOrder) {
+              return jsonResponse(
+                {
+                  ok: false,
+                  error: '這份命盤的終身命盤已經解鎖過囉，請直接至收藏庫查看，無需重複付費！',
+                },
+                409
+              );
+            }
+            orderChartId = cid;
+            orderChartLabel = (body.chartLabel || '').trim().slice(0, 60);
+          }
+
           const priceInfo = getLifeReportPriceInfo();
           amount = priceInfo.currentPrice;
           itemName = '天心仙姑終身命盤';
@@ -1359,6 +1576,13 @@ ${body.chessStagesSummary}
               { ok: false, error: '請先切換或建立您自己的命盤，再解鎖該命盤的一年行動月曆' },
               400
             );
+          }
+          const ownership = await verifyChartOwnership(env, user.id, cid);
+          if (ownership === 'foreign') {
+            return jsonResponse({ ok: false, error: '無權操作其他帳號的命盤' }, 403);
+          }
+          if (ownership === 'not_found') {
+            return jsonResponse({ ok: false, error: '找不到屬於您帳號的命盤，請先建立命盤再結帳' }, 404);
           }
           orderChartId = cid;
           orderChartLabel = (body.chartLabel || '').trim().slice(0, 60);
@@ -1482,20 +1706,25 @@ ${body.chessStagesSummary}
           });
         }
 
+        const ownership = await verifyChartOwnership(env, user.id, chartId);
+        if (ownership === 'foreign') {
+          return jsonResponse({ ok: false, error: '無權查看其他帳號的命盤狀態' }, 403);
+        }
+
         const row = await env.DB.prepare(
-          `SELECT unlock_start, unlock_end, birth_edit_count
+          `SELECT unlock_start, unlock_end
            FROM calendar_chart_subscriptions
            WHERE line_user_id = ?1 AND chart_id = ?2`
         )
           .bind(user.id, chartId)
-          .first<{ unlock_start: string; unlock_end: string; birth_edit_count?: number }>();
+          .first<{ unlock_start: string; unlock_end: string }>();
 
         const state = evaluateCalendarSubscription(
           row?.unlock_start || '',
           row?.unlock_end || '',
           todayYmd
         );
-        const birthEditCount = row?.birth_edit_count ?? 0;
+        const birthEditCount = await getBirthEditCountSafe(env, user.id, chartId);
 
         return jsonResponse({
           ok: true,
@@ -1514,93 +1743,110 @@ ${body.chessStagesSummary}
 
       // === STANDALONE CALENDAR BIRTH PROFILES (LINE User Scoped, shared with 終身命盤 via chart_id) ===
       if (pathname === '/api/calendar/profiles' && request.method === 'GET') {
-        const rows = await env.DB.prepare(
-          `SELECT chart_id, name, gender, calendar_type, year, month, day, hour, minute, birth_city, birth_edit_count, created_at, updated_at
-           FROM calendar_profiles
-           WHERE line_user_id = ?1
-           ORDER BY updated_at DESC
-           LIMIT 50`
-        )
-          .bind(user.id)
-          .all<{
-            chart_id: string;
-            name: string;
-            gender: string;
-            calendar_type: string;
-            year: number;
-            month: number;
-            day: number;
-            hour: number | null;
-            minute: number;
-            birth_city: string;
-            birth_edit_count: number;
-            created_at: string;
-            updated_at: string;
-          }>();
+        try {
+          const rows = await env.DB.prepare(
+            `SELECT chart_id, name, gender, calendar_type, year, month, day, hour, minute, birth_city, created_at, updated_at
+             FROM calendar_profiles
+             WHERE line_user_id = ?1
+             ORDER BY updated_at DESC
+             LIMIT 50`
+          )
+            .bind(user.id)
+            .all<{
+              chart_id: string;
+              name: string;
+              gender: string;
+              calendar_type: string;
+              year: number;
+              month: number;
+              day: number;
+              hour: number | null;
+              minute: number;
+              birth_city: string;
+              created_at: string;
+              updated_at: string;
+            }>();
 
-        return jsonResponse({
-          ok: true,
-          items: (rows.results || []).map((r) => ({
-            chartId: r.chart_id,
-            name: r.name,
-            gender: r.gender === 'male' ? 'male' : 'female',
-            calendarType: r.calendar_type === 'lunar' ? 'lunar' : 'solar',
-            year: r.year,
-            month: r.month,
-            day: r.day,
-            hour: r.hour,
-            minute: r.minute,
-            birthCity: r.birth_city,
-            birthEditCount: r.birth_edit_count ?? 0,
-            createdAt: r.created_at,
-            updatedAt: r.updated_at,
-          })),
-        });
+          return jsonResponse({
+            ok: true,
+            items: (rows.results || []).map((r) => ({
+              chartId: r.chart_id,
+              name: r.name,
+              gender: r.gender === 'male' ? 'male' : 'female',
+              calendarType: r.calendar_type === 'lunar' ? 'lunar' : 'solar',
+              year: r.year,
+              month: r.month,
+              day: r.day,
+              hour: r.hour,
+              minute: r.minute,
+              birthCity: r.birth_city,
+              birthEditCount: 0,
+              createdAt: r.created_at,
+              updatedAt: r.updated_at,
+            })),
+          });
+        } catch {
+          return jsonResponse({ ok: true, items: [] });
+        }
       }
 
       if (pathname === '/api/calendar/profiles' && request.method === 'POST') {
-        const body = (await request.json()) as {
-          chartId?: string;
-          name?: string;
-          gender?: 'male' | 'female';
-          calendarType?: 'solar' | 'lunar';
-          year?: number;
-          month?: number;
-          day?: number;
-          hour?: number | null;
-          minute?: number;
-          birthCity?: string;
-        };
-        const name = (body.name || '').trim().slice(0, 30);
-        if (!name) return jsonResponse({ ok: false, error: '請輸入暱稱或稱呼' }, 400);
-        if (body.gender !== 'male' && body.gender !== 'female') {
-          return jsonResponse({ ok: false, error: '請選擇性別' }, 400);
+        const body = (await request.json()) as Record<string, unknown>;
+        const validated = validateRealBirthInput(body);
+        if (!validated.ok) {
+          return jsonResponse({ ok: false, error: validated.error }, 400);
         }
+        const { name, gender, calendarType, year, month, day, hour, minute, birthCity } =
+          validated.data;
+
+        const requestedChartId =
+          typeof body.chartId === 'string' ? body.chartId.trim().slice(0, 100) : '';
+        if (requestedChartId) {
+          const ownerCheck = await verifyChartOwnership(env, user.id, requestedChartId);
+          if (ownerCheck === 'foreign') {
+            return jsonResponse({ ok: false, error: '此命盤編號已屬於其他帳號，無法建立' }, 403);
+          }
+          if (ownerCheck === 'owned') {
+            return jsonResponse({ ok: false, error: '此命盤編號已存在，請直接切換使用' }, 409);
+          }
+        }
+
+        // Deduplicate same (calendar_type, year, month, day, hour, gender) under the same LINE user
+        const dupProfile = await env.DB.prepare(
+          `SELECT chart_id, name FROM calendar_profiles
+           WHERE line_user_id = ?1 AND calendar_type = ?2 AND year = ?3 AND month = ?4 AND day = ?5
+             AND ((hour IS NULL AND ?6 IS NULL) OR hour = ?6) AND gender = ?7
+           LIMIT 1`
+        )
+          .bind(user.id, calendarType, year, month, day, hour, gender)
+          .first<{ chart_id: string; name: string }>();
+
+        if (dupProfile) {
+          return jsonResponse(
+            {
+              ok: false,
+              duplicateChartId: dupProfile.chart_id,
+              duplicateName: dupProfile.name,
+              error: `您已建立過相同生辰與性別的命盤「${dupProfile.name}」，請直接切換使用以免重複付費`,
+            },
+            409
+          );
+        }
+
         const chartId =
-          (body.chartId || '').trim().slice(0, 100) ||
+          requestedChartId ||
           `cal_profile_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-        const calendarType = body.calendarType === 'lunar' ? 'lunar' : 'solar';
-        const year = Math.max(1920, Math.min(2030, Math.round(Number(body.year) || 1995)));
-        const month = Math.max(1, Math.min(12, Math.round(Number(body.month) || 1)));
-        const day = Math.max(1, Math.min(31, Math.round(Number(body.day) || 1)));
-        const hour =
-          body.hour === null || body.hour === undefined
-            ? null
-            : Math.max(0, Math.min(23, Math.round(Number(body.hour))));
-        const minute = Math.max(0, Math.min(59, Math.round(Number(body.minute) || 0)));
-        const birthCity = (body.birthCity || '台北市').trim().slice(0, 30);
         const now = new Date().toISOString();
 
         await env.DB.prepare(
-          `INSERT INTO calendar_profiles (chart_id, line_user_id, name, gender, calendar_type, year, month, day, hour, minute, birth_city, birth_edit_count, created_at, updated_at)
-           VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, 0, ?12, ?12)
-           ON CONFLICT(chart_id) DO NOTHING`
+          `INSERT INTO calendar_profiles (chart_id, line_user_id, name, gender, calendar_type, year, month, day, hour, minute, birth_city, created_at, updated_at)
+           VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?12)`
         )
           .bind(
             chartId,
             user.id,
             name,
-            body.gender,
+            gender,
             calendarType,
             year,
             month,
@@ -1619,7 +1865,7 @@ ${body.chessStagesSummary}
             profile: {
               chartId,
               name,
-              gender: body.gender,
+              gender,
               calendarType,
               year,
               month,
@@ -1636,42 +1882,57 @@ ${body.chessStagesSummary}
         );
       }
 
-      // === ONE-TIME BIRTH CORRECTION AFTER UNLOCK (Audited in D1, max 1 per chart) ===
+      // === ONE-TIME BIRTH CORRECTION AFTER UNLOCK (Strictly owner-scoped, audited in D1, max 1 per chart) ===
       if (pathname === '/api/calendar/profiles/correct' && request.method === 'POST') {
-        const body = (await request.json()) as {
-          chartId?: string;
-          before?: Record<string, unknown>;
-          name?: string;
-          gender?: 'male' | 'female';
-          calendarType?: 'solar' | 'lunar';
-          year?: number;
-          month?: number;
-          day?: number;
-          hour?: number | null;
-          minute?: number;
-          birthCity?: string;
-          chartLabel?: string;
-        };
-        const chartId = (body.chartId || '').trim().slice(0, 100);
+        const body = (await request.json()) as Record<string, unknown>;
+        const chartId = typeof body.chartId === 'string' ? body.chartId.trim().slice(0, 100) : '';
         if (!chartId || chartId === SAMPLE_CHART_ID) {
           return jsonResponse({ ok: false, error: '無效的命盤編號' }, 400);
         }
-        const name = (body.name || '').trim().slice(0, 30);
-        if (!name) return jsonResponse({ ok: false, error: '請輸入暱稱或稱呼' }, 400);
-        if (body.gender !== 'male' && body.gender !== 'female') {
-          return jsonResponse({ ok: false, error: '請選擇性別' }, 400);
+
+        const ownership = await verifyChartOwnership(env, user.id, chartId);
+        if (ownership === 'foreign') {
+          return jsonResponse({ ok: false, error: '無權修改其他帳號的命盤生辰' }, 403);
+        }
+        if (ownership === 'not_found') {
+          return jsonResponse({ ok: false, error: '找不到此命盤' }, 404);
         }
 
+        const validated = validateRealBirthInput(body);
+        if (!validated.ok) {
+          return jsonResponse({ ok: false, error: validated.error }, 400);
+        }
+        const { name, gender, calendarType, year, month, day, hour, minute, birthCity } =
+          validated.data;
+
         const subRow = await env.DB.prepare(
-          `SELECT unlock_start, unlock_end, birth_edit_count
+          `SELECT unlock_start, unlock_end
            FROM calendar_chart_subscriptions
            WHERE line_user_id = ?1 AND chart_id = ?2`
         )
           .bind(user.id, chartId)
-          .first<{ unlock_start: string; unlock_end: string; birth_edit_count?: number }>();
+          .first<{ unlock_start: string; unlock_end: string }>();
+
+        if (!subRow) {
+          return jsonResponse(
+            { ok: false, error: '此命盤尚未解鎖，未解鎖前可直接新增正確生辰命盤' },
+            400
+          );
+        }
+
+        const currentEditCount = await getBirthEditCountSafe(env, user.id, chartId);
+        if (currentEditCount >= 1) {
+          return jsonResponse(
+            {
+              ok: false,
+              error: '此命盤已使用過 1 次生辰修正機會，無法再次修改（如需查看另一人請新增命盤）',
+            },
+            409
+          );
+        }
 
         const profRow = await env.DB.prepare(
-          `SELECT name, gender, calendar_type, year, month, day, hour, minute, birth_city, birth_edit_count
+          `SELECT name, gender, calendar_type, year, month, day, hour, minute, birth_city
            FROM calendar_profiles
            WHERE line_user_id = ?1 AND chart_id = ?2`
         )
@@ -1686,38 +1947,26 @@ ${body.chessStagesSummary}
             hour: number | null;
             minute: number;
             birth_city: string;
-            birth_edit_count: number;
           }>();
 
-        const currentEditCount = Math.max(
-          subRow?.birth_edit_count ?? 0,
-          profRow?.birth_edit_count ?? 0
-        );
-        if (currentEditCount >= 1) {
-          return jsonResponse(
-            {
-              ok: false,
-              error: '此命盤已使用過 1 次生辰修正機會，無法再次修改（如需查看另一人請新增命盤）',
-            },
-            409
-          );
-        }
-
-        const calendarType = body.calendarType === 'lunar' ? 'lunar' : 'solar';
-        const year = Math.max(1920, Math.min(2030, Math.round(Number(body.year) || 1995)));
-        const month = Math.max(1, Math.min(12, Math.round(Number(body.month) || 1)));
-        const day = Math.max(1, Math.min(31, Math.round(Number(body.day) || 1)));
-        const hour =
-          body.hour === null || body.hour === undefined
-            ? null
-            : Math.max(0, Math.min(23, Math.round(Number(body.hour))));
-        const minute = Math.max(0, Math.min(59, Math.round(Number(body.minute) || 0)));
-        const birthCity = (body.birthCity || '台北市').trim().slice(0, 30);
-        const chartLabel = (body.chartLabel || `${name}（${year}/${month}/${day}）`).trim().slice(0, 60);
+        const chartLabel = (
+          (typeof body.chartLabel === 'string' && body.chartLabel.trim()) ||
+          `${name}（${year}/${month}/${day}）`
+        ).slice(0, 60);
         const now = new Date().toISOString();
 
         const beforeSnapshot = profRow || body.before || {};
-        const afterSnapshot = { name, gender: body.gender, calendarType, year, month, day, hour, minute, birthCity };
+        const afterSnapshot = {
+          name,
+          gender,
+          calendarType,
+          year,
+          month,
+          day,
+          hour,
+          minute,
+          birthCity,
+        };
 
         const stmts: D1PreparedStatement[] = [
           env.DB.prepare(
@@ -1725,43 +1974,34 @@ ${body.chessStagesSummary}
              VALUES (?1, ?2, ?3, ?4, ?5)`
           ).bind(user.id, chartId, JSON.stringify(beforeSnapshot), JSON.stringify(afterSnapshot), now),
           env.DB.prepare(
-            `INSERT INTO calendar_profiles (chart_id, line_user_id, name, gender, calendar_type, year, month, day, hour, minute, birth_city, birth_edit_count, created_at, updated_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, 1, ?12, ?12)
-             ON CONFLICT(chart_id) DO UPDATE SET
-               name = excluded.name,
-               gender = excluded.gender,
-               calendar_type = excluded.calendar_type,
-               year = excluded.year,
-               month = excluded.month,
-               day = excluded.day,
-               hour = excluded.hour,
-               minute = excluded.minute,
-               birth_city = excluded.birth_city,
-               birth_edit_count = 1,
-               updated_at = excluded.updated_at`
-          ).bind(
-            chartId,
-            user.id,
-            name,
-            body.gender,
-            calendarType,
-            year,
-            month,
-            day,
-            hour,
-            minute,
-            birthCity,
-            now
-          ),
+            `UPDATE calendar_chart_subscriptions
+             SET chart_label = ?1, updated_at = ?2
+             WHERE line_user_id = ?3 AND chart_id = ?4`
+          ).bind(chartLabel, now, user.id, chartId),
         ];
 
-        if (subRow) {
+        if (profRow) {
+          // Strict WHERE line_user_id = user.id so it can NEVER overwrite another user's row
           stmts.push(
             env.DB.prepare(
-              `UPDATE calendar_chart_subscriptions
-               SET birth_edit_count = 1, chart_label = ?1, updated_at = ?2
-               WHERE line_user_id = ?3 AND chart_id = ?4`
-            ).bind(chartLabel, now, user.id, chartId)
+              `UPDATE calendar_profiles
+               SET name = ?1, gender = ?2, calendar_type = ?3, year = ?4, month = ?5, day = ?6,
+                   hour = ?7, minute = ?8, birth_city = ?9, updated_at = ?10
+               WHERE chart_id = ?11 AND line_user_id = ?12`
+            ).bind(
+              name,
+              gender,
+              calendarType,
+              year,
+              month,
+              day,
+              hour,
+              minute,
+              birthCity,
+              now,
+              chartId,
+              user.id
+            )
           );
         }
 
@@ -1808,6 +2048,13 @@ ${body.chessStagesSummary}
             { ok: false, error: '請先切換為您自己的命盤再輸入解鎖碼（範例命盤不可解鎖）' },
             400
           );
+        }
+        const redeemOwner = await verifyChartOwnership(env, user.id, chartId);
+        if (redeemOwner === 'foreign') {
+          return jsonResponse({ ok: false, error: '無權為其他帳號的命盤套用解鎖碼' }, 403);
+        }
+        if (redeemOwner === 'not_found') {
+          return jsonResponse({ ok: false, error: '找不到屬於您帳號的命盤' }, 404);
         }
 
         const codeRow = await env.DB.prepare(

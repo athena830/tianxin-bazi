@@ -75,7 +75,8 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
     try {
       const raw = sessionStorage.getItem(ONBOARDING_DRAFT_KEY);
       if (!raw) return null;
-      return JSON.parse(raw) as {
+      const parsed = JSON.parse(raw) as {
+        chartId?: string;
         name?: string;
         gender?: Gender;
         calendarType?: CalendarType;
@@ -94,10 +95,18 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
         chessMode?: 'auto' | 'manual';
         draftPieces32?: ChessPiece[];
       };
+      // If upgrading from a specific calendar profile, never let a stale draft from another chart overwrite it
+      if (initialBirthProfile && parsed.chartId !== initialBirthProfile.chartId) {
+        sessionStorage.removeItem(ONBOARDING_DRAFT_KEY);
+        return null;
+      }
+      return parsed;
     } catch {
       return null;
     }
   })();
+
+  const activeChartId = initialBirthProfile?.chartId || savedDraft?.chartId || '';
 
   const [phase, setPhase] = useState<'intro' | 'form' | 'calculating'>(
     savedDraft ? 'form' : 'intro'
@@ -165,6 +174,7 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
       sessionStorage.setItem(
         ONBOARDING_DRAFT_KEY,
         JSON.stringify({
+          chartId: activeChartId || undefined,
           name,
           gender,
           calendarType,
@@ -258,7 +268,9 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
     setCouponInput(res.coupon.code);
   };
 
-  const buildOrderPayload = (): { input: BirthInput; chessLifeChart: ChessLifeChart } => {
+  const buildOrderPayload = (
+    overrideChartId?: string
+  ): { input: BirthInput; chessLifeChart: ChessLifeChart } => {
     const ownerName = name.trim() || '善信';
     let finalChess = selectedSealedChart;
     if (!finalChess) {
@@ -270,7 +282,8 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
     }
     const payload: BirthInput = {
       id:
-        initialBirthProfile?.chartId ||
+        overrideChartId ||
+        activeChartId ||
         `order_tianxin_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
       createdAt: new Date().toISOString(),
       targetRelation: '本人／已獲本人同意',
@@ -319,7 +332,13 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
     }
 
     setPayingEcpay(true);
-    const res = await createEcpayOrder('life_report', appliedCoupon?.code);
+    const targetChartId =
+      activeChartId ||
+      `order_tianxin_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    const res = await createEcpayOrder('life_report', appliedCoupon?.code, {
+      chartId: targetChartId,
+      chartLabel: `${name.trim() || '善信'}・終身命盤`,
+    });
     if (!res.ok || !res.actionUrl || !res.fields || !res.merchantTradeNo) {
       setPayingEcpay(false);
       setPayError(res.error || '無法建立綠界訂單，請稍後再試');
@@ -327,7 +346,7 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
     }
 
     // Persist birth input & 32-piece chart across ECPay redirect
-    const built = buildOrderPayload();
+    const built = buildOrderPayload(targetChartId);
     savePendingLifeOrder({
       merchantTradeNo: res.merchantTradeNo,
       input: built.input,

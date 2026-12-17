@@ -127,7 +127,13 @@ export async function createCalendarProfile(payload: {
   hour: number | null;
   minute: number;
   birthCity: string;
-}): Promise<{ ok: boolean; profile?: CalendarBirthProfile; error?: string }> {
+}): Promise<{
+  ok: boolean;
+  profile?: CalendarBirthProfile;
+  duplicateChartId?: string;
+  duplicateName?: string;
+  error?: string;
+}> {
   try {
     const res = await fetch('/api/calendar/profiles', {
       method: 'POST',
@@ -138,10 +144,17 @@ export async function createCalendarProfile(payload: {
     const data = (await res.json()) as {
       ok?: boolean;
       profile?: CalendarBirthProfile;
+      duplicateChartId?: string;
+      duplicateName?: string;
       error?: string;
     };
     if (!res.ok || !data.ok || !data.profile) {
-      return { ok: false, error: data.error || '儲存生辰失敗，請稍後再試' };
+      return {
+        ok: false,
+        duplicateChartId: data.duplicateChartId,
+        duplicateName: data.duplicateName,
+        error: data.error || '儲存生辰失敗，請稍後再試',
+      };
     }
     return { ok: true, profile: data.profile };
   } catch {
