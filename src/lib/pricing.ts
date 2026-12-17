@@ -48,3 +48,31 @@ export function getLifeReportPriceInfo(now: Date = new Date()): LifeReportPriceI
       : `終身命盤・線上優惠 NT$${LIFE_REPORT_PRICING.REGULAR_PRICE}`,
   };
 }
+
+// ==================== CENTRALIZED PRICING FOR COLLECTION CARDS ====================
+// All product prices shown in Collection Library & product cards come from here (zero hardcoded UI prices).
+
+export const CALENDAR_PRODUCT_PRICING = {
+  PROMO_PRICE: 49,
+  ORIGINAL_PRICE: 99,
+  BILLING_UNIT: '年',
+  FREE_SCOPE_LABEL: '本月＋下個月免費',
+  RENEWAL_NOTE: '每年續費一次・不自動扣款',
+} as const;
+
+export const LOVE_PRODUCT_PRICING = {
+  CURRENT_PRICE: 199,
+  ORIGINAL_PRICE: 680,
+  LABEL: '感情正緣',
+  /** Flip to false once feature/love is merged */
+  IS_COMING_SOON: true,
+} as const;
+
+export const ANNUAL_FORTUNE_PRICING = {
+  CURRENT_YEAR: 2027,
+  CURRENT_PRICE: 199,
+  ORIGINAL_PRICE: 680,
+  LABEL: '年運勢',
+  /** Flip to false once feature/annual-2027 is merged */
+  IS_COMING_SOON: true,
+} as const;

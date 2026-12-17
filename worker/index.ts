@@ -1,4 +1,7 @@
-import { getLifeReportPriceInfo } from '../src/lib/pricing';
+import {
+  ANNUAL_FORTUNE_PRICING,
+  getLifeReportPriceInfo,
+} from '../src/lib/pricing';
 
 export interface Env {
   DB: D1Database;
@@ -1823,6 +1826,152 @@ ${body.chessStagesSummary}
           status: row.status,
           fulfilled: Boolean(row.fulfilled),
           paidAt: row.paid_at,
+        });
+      }
+
+      // === COLLECTION LIBRARY: PER-CHART AUTHORITATIVE ENTITLEMENTS (D1, LINE user + chart_id) ===
+      if (pathname === '/api/collection/status' && request.method === 'GET') {
+        const todayYmd = getTaiwanTodayYmdWorker();
+        const currentAnnualYear = ANNUAL_FORTUNE_PRICING.CURRENT_YEAR;
+
+        const [reportsRes, subsRes, ordersRes] = await Promise.all([
+          env.DB.prepare(`SELECT id, created_at FROM reports WHERE user_id = ?1`)
+            .bind(user.id)
+            .all<{ id: string; created_at: string }>(),
+          env.DB.prepare(
+            `SELECT chart_id, unlock_start, unlock_end
+             FROM calendar_chart_subscriptions
+             WHERE line_user_id = ?1`
+          )
+            .bind(user.id)
+            .all<{ chart_id: string; unlock_start: string; unlock_end: string }>(),
+          env.DB.prepare(
+            `SELECT chart_id, product_type, paid_at, created_at
+             FROM orders
+             WHERE user_id = ?1 AND status = 'paid' AND chart_id != ''`
+          )
+            .bind(user.id)
+            .all<{ chart_id: string; product_type: string; paid_at: string; created_at: string }>(),
+        ]);
+
+        let profileRows: { chart_id: string; created_at: string }[] = [];
+        try {
+          const profRes = await env.DB.prepare(
+            `SELECT chart_id, created_at FROM calendar_profiles WHERE line_user_id = ?1`
+          )
+            .bind(user.id)
+            .all<{ chart_id: string; created_at: string }>();
+          profileRows = profRes.results || [];
+        } catch {
+          profileRows = [];
+        }
+
+        const chartIds = new Set<string>();
+        const reportMap = new Map<string, string>();
+        for (const r of reportsRes.results || []) {
+          if (!r.id || r.id === SAMPLE_CHART_ID) continue;
+          chartIds.add(r.id);
+          reportMap.set(r.id, r.created_at || '');
+        }
+        for (const p of profileRows) {
+          if (!p.chart_id || p.chart_id === SAMPLE_CHART_ID) continue;
+          chartIds.add(p.chart_id);
+        }
+
+        const subMap = new Map<string, { unlock_start: string; unlock_end: string }>();
+        for (const s of subsRes.results || []) {
+          if (!s.chart_id || s.chart_id === SAMPLE_CHART_ID) continue;
+          chartIds.add(s.chart_id);
+          subMap.set(s.chart_id, s);
+        }
+
+        const paidLifeMap = new Map<string, string>();
+        const paidLoveMap = new Map<string, string>();
+        const paidAnnualMap = new Map<string, Map<number, string>>();
+
+        for (const o of ordersRes.results || []) {
+          if (!o.chart_id || o.chart_id === SAMPLE_CHART_ID) continue;
+          chartIds.add(o.chart_id);
+          const paidAt = o.paid_at || o.created_at || '';
+          if (o.product_type === 'life_report') {
+            if (!paidLifeMap.has(o.chart_id)) paidLifeMap.set(o.chart_id, paidAt);
+          } else if (o.product_type === 'love_report') {
+            if (!paidLoveMap.has(o.chart_id)) paidLoveMap.set(o.chart_id, paidAt);
+          } else {
+            const match = /^annual_(\d{4})$/.exec(o.product_type);
+            if (match) {
+              const yr = Number(match[1]);
+              if (!paidAnnualMap.has(o.chart_id)) paidAnnualMap.set(o.chart_id, new Map());
+              const yrMap = paidAnnualMap.get(o.chart_id)!;
+              if (!yrMap.has(yr)) yrMap.set(yr, paidAt);
+            }
+          }
+        }
+
+        const byChartId: Record<string, unknown> = {};
+        for (const cid of chartIds) {
+          const repCreatedAt = reportMap.get(cid) || null;
+          const paidLifeAt = paidLifeMap.get(cid) || null;
+          const lifeUnlocked = Boolean(repCreatedAt || paidLifeAt);
+
+          const sub = subMap.get(cid);
+          const calState = evaluateCalendarSubscription(
+            sub?.unlock_start || '',
+            sub?.unlock_end || '',
+            todayYmd
+          );
+          const hasExpiredSub = Boolean(sub?.unlock_end && sub.unlock_end < todayYmd);
+
+          const paidLoveAt = paidLoveMap.get(cid) || null;
+          const loveIncluded = lifeUnlocked;
+          const loveUnlocked = lifeUnlocked || Boolean(paidLoveAt);
+
+          const yrMap = paidAnnualMap.get(cid);
+          const years = yrMap
+            ? Array.from(yrMap.entries())
+                .sort((a, b) => b[0] - a[0])
+                .map(([year, unlockedAt]) => ({
+                  year,
+                  unlocked: true,
+                  isExpired: year < currentAnnualYear,
+                  unlockedAt: unlockedAt || null,
+                }))
+            : [];
+
+          byChartId[cid] = {
+            chartId: cid,
+            lifeReport: {
+              unlocked: lifeUnlocked,
+              createdAt: repCreatedAt || paidLifeAt,
+            },
+            calendar: {
+              status: calState.status,
+              unlockStart: calState.unlockStart,
+              unlockEnd: calState.unlockEnd,
+              lastUnlockEnd: sub?.unlock_end || null,
+              hasExpiredSub,
+              daysRemaining: calState.daysRemaining,
+              isExpiringSoon: calState.isExpiringSoon,
+              canDownloadIcs: calState.canDownloadIcs,
+            },
+            love: {
+              unlocked: loveUnlocked,
+              includedByLifeReport: loveIncluded,
+              unlockedAt: paidLoveAt || repCreatedAt || paidLifeAt,
+            },
+            annual: {
+              currentYear: currentAnnualYear,
+              unlockedCurrentYear: years.some((y) => y.year === currentAnnualYear),
+              years,
+            },
+          };
+        }
+
+        return jsonResponse({
+          ok: true,
+          todayYmd,
+          currentAnnualYear,
+          byChartId,
         });
       }
 

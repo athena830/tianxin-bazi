@@ -1,11 +1,40 @@
-import React, { useMemo, useState } from 'react';
-import { ArrowLeft, Calendar, LogOut, Plus, Search, Shield, ShieldCheck, Ticket, Trash2 } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  ArrowLeft,
+  BookOpen,
+  Calendar,
+  CheckCircle2,
+  Clock,
+  Compass,
+  Heart,
+  LogOut,
+  Plus,
+  RefreshCw,
+  Search,
+  Shield,
+  ShieldCheck,
+  Ticket,
+  Trash2,
+} from 'lucide-react';
 import type { GeneratedReport } from '../types/bazi';
 import type { SavedQuickChess } from '../lib/storage';
 import type { LineUser } from '../lib/auth';
+import {
+  ANNUAL_FORTUNE_PRICING,
+  CALENDAR_PRODUCT_PRICING,
+  getLifeReportPriceInfo,
+  LOVE_PRODUCT_PRICING,
+} from '../lib/pricing';
+import {
+  fetchCollectionStatus,
+  type ChartCollectionEntitlement,
+} from '../lib/collectionApi';
 
 interface ReportLibraryProps {
-  reports: GeneratedReport[];
+  /** Unified list of all charts owned by the user (終身命盤 + standalone Action Calendar profiles) */
+  charts: GeneratedReport[];
+  /** Chart IDs that already have a full 終身命盤 locally/in cloud reports */
+  reportIds: Set<string>;
   quickChessList: SavedQuickChess[];
   lineUser: LineUser | null;
   ticketBalance?: number;
@@ -15,7 +44,12 @@ interface ReportLibraryProps {
   onLineLogout: () => void;
   onBackHome: () => void;
   onOpenReport: (report: GeneratedReport) => void;
-  onOpenCalendar?: (report: GeneratedReport) => void;
+  onBuyLifeReport: (chart: GeneratedReport) => void;
+  onOpenCalendar?: (chart: GeneratedReport) => void;
+  onOpenLoveProduct?: (chart: GeneratedReport) => void;
+  onBuyLoveProduct?: (chart: GeneratedReport) => void;
+  onOpenAnnualProduct?: (chart: GeneratedReport, year: number) => void;
+  onBuyAnnualProduct?: (chart: GeneratedReport, year: number) => void;
   onDeleteReport: (id: string) => void;
   onOpenQuickChess: (item: SavedQuickChess) => void;
   onDeleteQuickChess: (id: string) => void;
@@ -23,7 +57,7 @@ interface ReportLibraryProps {
   onStartQuickChess: () => void;
 }
 
-type LibraryTab = 'all' | 'life' | 'quick';
+type LibraryTab = 'all' | 'charts' | 'quick';
 
 function formatDateTime(iso: string): string {
   const d = new Date(iso);
@@ -36,8 +70,34 @@ function formatDateTime(iso: string): string {
   return `${yyyy}/${mm}/${dd} ${hh}:${mi}`;
 }
 
+function formatYmd(isoOrYmd: string | null | undefined): string {
+  if (!isoOrYmd) return '';
+  if (/^\d{4}-\d{2}-\d{2}$/.test(isoOrYmd)) {
+    return isoOrYmd.replace(/-/g, '/');
+  }
+  const d = new Date(isoOrYmd);
+  if (Number.isNaN(d.getTime())) return '';
+  const yyyy = String(d.getFullYear());
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  return `${yyyy}/${mm}/${dd}`;
+}
+
+function formatBirthSummary(chart: GeneratedReport): string {
+  const { calendarType, year, month, day, hour, minute, birthCity } = chart.input;
+  const calLabel = calendarType === 'lunar' ? '農曆' : '國曆';
+  const mm = String(month).padStart(2, '0');
+  const dd = String(day).padStart(2, '0');
+  const timeStr =
+    hour === null
+      ? '時辰未知'
+      : `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
+  return `${calLabel} ${year}/${mm}/${dd} ${timeStr}${birthCity ? ` · ${birthCity}` : ''}`;
+}
+
 export const ReportLibrary: React.FC<ReportLibraryProps> = ({
-  reports,
+  charts,
+  reportIds,
   quickChessList,
   lineUser,
   ticketBalance = 0,
@@ -47,7 +107,12 @@ export const ReportLibrary: React.FC<ReportLibraryProps> = ({
   onLineLogout,
   onBackHome,
   onOpenReport,
+  onBuyLifeReport,
   onOpenCalendar,
+  onOpenLoveProduct,
+  onBuyLoveProduct,
+  onOpenAnnualProduct,
+  onBuyAnnualProduct,
   onDeleteReport,
   onOpenQuickChess,
   onDeleteQuickChess,
@@ -55,22 +120,49 @@ export const ReportLibrary: React.FC<ReportLibraryProps> = ({
   onStartQuickChess,
 }) => {
   const [tab, setTab] = useState<LibraryTab>('all');
-  const [emailQuery, setEmailQuery] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
   const [appliedFilter, setAppliedFilter] = useState('');
+  const [entitlementsByChartId, setEntitlementsByChartId] = useState<
+    Record<string, ChartCollectionEntitlement>
+  >({});
+  const [loadingEntitlements, setLoadingEntitlements] = useState(false);
 
-  const visibleReports = useMemo(() => {
+  const lifePrice = getLifeReportPriceInfo();
+
+  // Authoritative D1 status fetch scoped to logged-in LINE user + chart_id
+  useEffect(() => {
+    if (!lineUser?.id) {
+      setEntitlementsByChartId({});
+      return;
+    }
+    let cancelled = false;
+    setLoadingEntitlements(true);
+    fetchCollectionStatus().then((res) => {
+      if (cancelled) return;
+      if (res?.byChartId) {
+        setEntitlementsByChartId(res.byChartId);
+      }
+      setLoadingEntitlements(false);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [lineUser?.id, charts.length]);
+
+  const visibleCharts = useMemo(() => {
     if (tab === 'quick') return [];
     const q = appliedFilter.trim().toLowerCase();
-    if (!q) return reports;
-    return reports.filter(
-      (r) =>
-        r.input.email.toLowerCase().includes(q) ||
-        r.input.name.toLowerCase().includes(q)
+    if (!q) return charts;
+    return charts.filter(
+      (c) =>
+        c.input.name.toLowerCase().includes(q) ||
+        c.input.birthCity.toLowerCase().includes(q) ||
+        `${c.input.year}/${c.input.month}/${c.input.day}`.includes(q)
     );
-  }, [reports, appliedFilter, tab]);
+  }, [charts, appliedFilter, tab]);
 
   const visibleQuick = useMemo(() => {
-    if (tab === 'life') return [];
+    if (tab === 'charts') return [];
     const q = appliedFilter.trim().toLowerCase();
     if (!q) return quickChessList;
     return quickChessList.filter(
@@ -80,7 +172,7 @@ export const ReportLibrary: React.FC<ReportLibraryProps> = ({
     );
   }, [quickChessList, appliedFilter, tab]);
 
-  const totalShown = visibleReports.length + visibleQuick.length;
+  const totalShown = visibleCharts.length + visibleQuick.length;
 
   return (
     <div className="min-h-screen w-full max-w-[430px] mx-auto bg-[#0B0B0E] flex flex-col border-x border-white/5 pb-28">
@@ -102,12 +194,12 @@ export const ReportLibrary: React.FC<ReportLibraryProps> = ({
         <div className="w-9" />
       </header>
 
-      <div className="px-5 pt-6 space-y-5">
+      <div className="px-4 pt-5 space-y-5">
         <div className="flex items-end justify-between gap-2">
           <div>
             <h1 className="font-serif-tc text-2xl font-black text-white">報告收藏庫</h1>
             <p className="text-xs text-zinc-400 mt-1">
-              終身命盤與象棋單卦快占皆自動保存於此
+              依命盤整理已購服務、到期日與單卦紀錄
             </p>
           </div>
           <button
@@ -138,7 +230,8 @@ export const ReportLibrary: React.FC<ReportLibraryProps> = ({
                 <div className="min-w-0">
                   <p className="text-xs font-bold text-white truncate">{lineUser.displayName}</p>
                   <p className="text-[10px] text-[#7CF0A6] flex items-center gap-1">
-                    <ShieldCheck className="w-3 h-3" /> LINE 個人雲端隔離同步中
+                    <ShieldCheck className="w-3 h-3" />{' '}
+                    {loadingEntitlements ? '同步各命盤權益狀態中…' : 'LINE 個人雲端隔離同步中'}
                   </p>
                 </div>
               </div>
@@ -170,10 +263,10 @@ export const ReportLibrary: React.FC<ReportLibraryProps> = ({
           <div className="rounded-2xl bg-[#16131E] border border-[#06C755]/35 p-4 space-y-2.5">
             <div className="space-y-0.5">
               <p className="text-xs font-bold text-white flex items-center gap-1.5">
-                <ShieldCheck className="w-4 h-4 text-[#06C755]" /> 用 LINE 登入・隔離你的專屬收藏庫
+                <ShieldCheck className="w-4 h-4 text-[#06C755]" /> 用 LINE 登入・同步你的專屬收藏庫
               </p>
               <p className="text-[11px] text-zinc-400 leading-relaxed">
-                未登入時資料僅暫存於目前手機；登入 LINE 後，你的終身命盤與單卦紀錄將加密隔離保存在雲端，換手機也能隨時調閱。
+                登入 LINE 後即可依命盤查看已解鎖服務、行動月曆到期日與雲端備份，換手機也能隨時調閱。
               </p>
             </div>
             <button
@@ -189,8 +282,8 @@ export const ReportLibrary: React.FC<ReportLibraryProps> = ({
         {/* Filter Tabs */}
         <div className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-white/[0.04] border border-white/10">
           {[
-            { id: 'all' as LibraryTab, label: `全部 (${reports.length + quickChessList.length})` },
-            { id: 'life' as LibraryTab, label: `終身命盤 (${reports.length})` },
+            { id: 'all' as LibraryTab, label: `全部 (${charts.length + quickChessList.length})` },
+            { id: 'charts' as LibraryTab, label: `命盤 (${charts.length})` },
             { id: 'quick' as LibraryTab, label: `象棋單卦 (${quickChessList.length})` },
           ].map((t) => (
             <button
@@ -210,7 +303,7 @@ export const ReportLibrary: React.FC<ReportLibraryProps> = ({
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            setAppliedFilter(emailQuery);
+            setAppliedFilter(searchQuery);
           }}
           className="space-y-1.5"
         >
@@ -218,12 +311,12 @@ export const ReportLibrary: React.FC<ReportLibraryProps> = ({
             <Search className="w-4 h-4 text-zinc-500 shrink-0" />
             <input
               type="text"
-              value={emailQuery}
+              value={searchQuery}
               onChange={(e) => {
-                setEmailQuery(e.target.value);
+                setSearchQuery(e.target.value);
                 if (!e.target.value.trim()) setAppliedFilter('');
               }}
-              placeholder="搜尋姓名、問題或格局"
+              placeholder="搜尋命盤暱稱、生日或單卦問題"
               className="flex-1 bg-transparent text-xs text-white placeholder:text-zinc-500 focus:outline-none"
             />
             <button
@@ -235,14 +328,16 @@ export const ReportLibrary: React.FC<ReportLibraryProps> = ({
           </div>
         </form>
 
-        {/* Saved Items List */}
-        <div className="space-y-3 pt-1">
+        {/* Grouped Charts + Quick Chess List */}
+        <div className="space-y-4 pt-1">
           {totalShown === 0 ? (
             <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-8 text-center space-y-3">
               <p className="text-sm text-zinc-400">
                 {tab === 'quick' && !appliedFilter
                   ? '目前還沒有象棋單卦快占紀錄'
-                  : '找不到符合條件的收藏紀錄'}
+                  : appliedFilter
+                  ? '找不到符合條件的收藏紀錄'
+                  : '目前還沒有已建立的命盤'}
               </p>
               {tab === 'quick' && !appliedFilter ? (
                 <button
@@ -252,11 +347,11 @@ export const ReportLibrary: React.FC<ReportLibraryProps> = ({
                 >
                   ♟️ 立即抽一卦試試
                 </button>
-              ) : (
+              ) : appliedFilter ? (
                 <button
                   type="button"
                   onClick={() => {
-                    setEmailQuery('');
+                    setSearchQuery('');
                     setAppliedFilter('');
                     setTab('all');
                   }}
@@ -264,140 +359,480 @@ export const ReportLibrary: React.FC<ReportLibraryProps> = ({
                 >
                   顯示全部收藏
                 </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={onStartNew}
+                  className="px-4 py-2 rounded-full bg-[#C81E3A] text-white text-xs font-bold"
+                >
+                  排我的終身命盤
+                </button>
               )}
             </div>
           ) : (
             <>
-              {/* Dual Bazi + 32-Piece Life Reports */}
-              {visibleReports.map((r) => {
-                const isDemo = r.id === 'order_tianxin_demo_001';
-                const cleanName = r.input.name
-                  .replace(/（[^）]*範例）|\([^)]*範例\)/g, '')
-                  .trim();
-                const displayEmail =
-                  !isDemo && r.input.email && !r.input.email.includes('demo@')
-                    ? r.input.email
-                    : '';
+              {/* === CHART-GROUPED SECTIONS (1 block per chart, 4 product cards in order) === */}
+              {visibleCharts.map((chart) => {
+                const isDemo = chart.id === 'order_tianxin_demo_001';
+                const cleanName =
+                  chart.input.name
+                    .replace(/（[^）]*範例）|\([^)]*範例\)/g, '')
+                    .trim() || '善信';
+                const genderLabel = chart.input.gender === 'male' ? '男' : '女';
+
+                // Authoritative D1 entitlement for this exact chart_id (strictly isolated per chart)
+                const ent = entitlementsByChartId[chart.id];
+                const hasLocalFullReport = reportIds.has(chart.id);
+                const lifeUnlocked = ent ? ent.lifeReport.unlocked : hasLocalFullReport;
+                const lifeCreatedDate = formatYmd(ent?.lifeReport.createdAt || chart.createdAt);
+
+                const calStatus = ent?.calendar.status ?? 'free';
+                const calUnlockEnd = formatYmd(ent?.calendar.unlockEnd);
+                const calExpiringSoon = Boolean(ent?.calendar.isExpiringSoon);
+                const calExpired =
+                  calStatus === 'grace' || Boolean(ent?.calendar.hasExpiredSub && calStatus !== 'active');
+
+                const loveIncluded = ent ? ent.love.includedByLifeReport : lifeUnlocked;
+                const loveStandaloneUnlocked = Boolean(ent?.love.unlocked && !loveIncluded);
+
+                const currentAnnualYear =
+                  ent?.annual.currentYear ?? ANNUAL_FORTUNE_PRICING.CURRENT_YEAR;
+                const annualCurrentUnlocked = Boolean(ent?.annual.unlockedCurrentYear);
+                const expiredAnnualYears = (ent?.annual.years || []).filter((y) => y.isExpired);
 
                 return (
-                  <div
-                    key={r.id}
-                    onClick={() => onOpenReport(r)}
-                    className="group flex items-start gap-3 p-3.5 rounded-2xl bg-[#14131A] border border-white/12 hover:border-[#C81E3A]/60 transition cursor-pointer"
+                  <section
+                    key={chart.id}
+                    className="rounded-2xl bg-[#13121A] border border-white/12 p-3.5 space-y-3"
                   >
-                    <img
-                      src="/images/cover-xiangu.jpg"
-                      alt="天心仙姑終身命盤"
-                      className="w-16 h-16 rounded-xl object-cover object-top border border-[#D4AF37]/30 shrink-0 bg-[#2B1018]"
-                    />
-                    <div className="flex-1 min-w-0 space-y-1">
-                      <h3 className="font-serif-tc text-sm font-bold text-white leading-snug break-words">
-                        終身命盤・{cleanName}
-                        {isDemo ? '（範例）' : ''}
-                      </h3>
-                      <p className="text-[11px] text-[#E8C96D]">
-                        {r.chart.dayMaster}
-                        {r.chart.dayMasterWuxing}日主 · {r.chart.dominantTenGod}
-                      </p>
-                      <p className="text-[11px] text-zinc-300">
-                        {formatDateTime(r.createdAt)}
-                        {displayEmail ? ` · ${displayEmail}` : ''}
-                      </p>
-                    </div>
+                    {/* Chart Group Header: 暱稱＋生辰 */}
+                    <div className="flex items-start justify-between gap-2 pb-2.5 border-b border-white/10">
+                      <div className="min-w-0 space-y-0.5">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <h2 className="font-serif-tc text-base font-black text-white truncate">
+                            {cleanName}（{genderLabel}）
+                            {isDemo ? '・範例' : ''}
+                          </h2>
+                          <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#D4AF37]/15 text-[#F3D57C] border border-[#D4AF37]/30 font-bold">
+                            {chart.chart.dayMaster}
+                            {chart.chart.dayMasterWuxing}日主
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-zinc-300 leading-snug">
+                          {formatBirthSummary(chart)}
+                        </p>
+                      </div>
 
-                    <div className="flex flex-col items-end gap-2 shrink-0">
-                      <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#D4AF37]/15 text-[#F3D57C] border border-[#D4AF37]/35">
-                        {isDemo ? '5頁範例' : '終身命盤'}
-                      </span>
-                      {onOpenCalendar && (
+                      {hasLocalFullReport && (
                         <button
                           type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onOpenCalendar(r);
-                          }}
-                          className="flex items-center gap-1 px-2 py-1 rounded-lg bg-[#D4AF37]/15 border border-[#D4AF37]/40 text-[11px] font-bold text-[#F3D57C] hover:bg-[#D4AF37]/25 transition"
+                          onClick={() => onDeleteReport(chart.id)}
+                          className="flex items-center gap-1 px-2 py-1 rounded-lg bg-white/[0.05] text-[10px] text-zinc-400 hover:text-rose-300 hover:bg-rose-500/15 transition shrink-0"
+                          title="刪除此終身命盤紀錄"
                         >
-                          <Calendar className="w-3 h-3" /> 行動月曆
+                          <Trash2 className="w-3 h-3" /> 刪除
                         </button>
                       )}
+                    </div>
+
+                    {/* 4 Product Cards in exact order: 終身命盤、行動月曆、感情正緣、年運勢 */}
+                    <div className="grid grid-cols-2 gap-2.5">
+                      {/* 1. 終身命盤 */}
                       <button
                         type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onDeleteReport(r.id);
-                        }}
-                        className="flex items-center gap-1 px-2 py-1 rounded-lg bg-white/[0.05] text-[11px] text-zinc-300 hover:text-rose-300 hover:bg-rose-500/15 transition"
+                        onClick={() =>
+                          lifeUnlocked ? onOpenReport(chart) : onBuyLifeReport(chart)
+                        }
+                        className={`text-left rounded-xl p-3 border transition flex flex-col justify-between gap-2 min-h-[112px] ${
+                          lifeUnlocked
+                            ? 'bg-gradient-to-b from-[#23131C] to-[#17121A] border-[#C81E3A]/55 hover:border-[#C81E3A]'
+                            : 'bg-white/[0.03] border-white/10 hover:border-white/25 text-zinc-400'
+                        }`}
                       >
-                        <Trash2 className="w-3 h-3" /> 刪除
+                        <div className="space-y-1.5">
+                          <div className="flex items-center justify-between gap-1">
+                            <span
+                              className={`inline-flex items-center gap-1 text-xs font-bold ${
+                                lifeUnlocked ? 'text-white' : 'text-zinc-300'
+                              }`}
+                            >
+                              <BookOpen
+                                className={`w-3.5 h-3.5 ${
+                                  lifeUnlocked ? 'text-[#FF7A9C]' : 'text-zinc-500'
+                                }`}
+                              />
+                              終身命盤
+                            </span>
+                            {lifeUnlocked ? (
+                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold shrink-0">
+                                已解鎖
+                              </span>
+                            ) : (
+                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-white/8 text-zinc-400 font-medium shrink-0">
+                                未購買
+                              </span>
+                            )}
+                          </div>
+
+                          {lifeUnlocked ? (
+                            <p className="text-[11px] text-zinc-300 leading-snug">
+                              排盤日期：{lifeCreatedDate || '已保存'}
+                            </p>
+                          ) : (
+                            <p className="text-[10px] text-zinc-400 leading-snug">
+                              {lifePrice.isPromo
+                                ? `${lifePrice.shortLabel.replace('終身命盤・', '')}（到 1/31，2/1 恢復 NT$${lifePrice.regularPrice}）`
+                                : `NT$${lifePrice.currentPrice}`}
+                            </p>
+                          )}
+                        </div>
+
+                        <span
+                          className={`text-[11px] font-bold ${
+                            lifeUnlocked ? 'text-[#F3D57C]' : 'text-zinc-300'
+                          }`}
+                        >
+                          {lifeUnlocked ? '點此查看命盤 ›' : `了解並解鎖 NT$${lifePrice.currentPrice} ›`}
+                        </span>
                       </button>
+
+                      {/* 2. 行動月曆 */}
+                      <button
+                        type="button"
+                        onClick={() => onOpenCalendar?.(chart)}
+                        className={`text-left rounded-xl p-3 border transition flex flex-col justify-between gap-2 min-h-[112px] ${
+                          calStatus === 'active'
+                            ? 'bg-gradient-to-b from-[#1F1A12] to-[#16141A] border-[#D4AF37]/55 hover:border-[#D4AF37]'
+                            : calExpired
+                            ? 'bg-[#1D1615] border-amber-500/40 hover:border-amber-400/70'
+                            : 'bg-white/[0.03] border-white/10 hover:border-white/25 text-zinc-400'
+                        }`}
+                      >
+                        <div className="space-y-1.5">
+                          <div className="flex items-center justify-between gap-1">
+                            <span
+                              className={`inline-flex items-center gap-1 text-xs font-bold ${
+                                calStatus === 'active' || calExpired ? 'text-white' : 'text-zinc-300'
+                              }`}
+                            >
+                              <Calendar
+                                className={`w-3.5 h-3.5 ${
+                                  calStatus === 'active'
+                                    ? 'text-[#F3D57C]'
+                                    : calExpired
+                                    ? 'text-amber-300'
+                                    : 'text-zinc-500'
+                                }`}
+                              />
+                              行動月曆
+                            </span>
+                            {calStatus === 'active' ? (
+                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold shrink-0">
+                                已解鎖
+                              </span>
+                            ) : calExpired ? (
+                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-200 font-bold shrink-0">
+                                已到期
+                              </span>
+                            ) : (
+                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-white/8 text-zinc-400 font-medium shrink-0">
+                                未購買
+                              </span>
+                            )}
+                          </div>
+
+                          {calStatus === 'active' ? (
+                            <div className="space-y-1">
+                              <p className="text-[11px] text-zinc-300 leading-snug">
+                                到期日：{calUnlockEnd || '一年期效內'}
+                              </p>
+                              {calExpiringSoon && (
+                                <span className="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-200 font-bold">
+                                  <Clock className="w-2.5 h-2.5" /> 30 天內到期・可續費
+                                </span>
+                              )}
+                            </div>
+                          ) : calExpired ? (
+                            <p className="text-[10px] text-zinc-300 leading-snug">
+                              {CALENDAR_PRODUCT_PRICING.FREE_SCOPE_LABEL}仍可看 · 續費 NT$
+                              {CALENDAR_PRODUCT_PRICING.PROMO_PRICE}／{CALENDAR_PRODUCT_PRICING.BILLING_UNIT}
+                            </p>
+                          ) : (
+                            <p className="text-[10px] text-zinc-400 leading-snug">
+                              {CALENDAR_PRODUCT_PRICING.FREE_SCOPE_LABEL} · 一年期 NT$
+                              {CALENDAR_PRODUCT_PRICING.PROMO_PRICE}／{CALENDAR_PRODUCT_PRICING.BILLING_UNIT}
+                            </p>
+                          )}
+                        </div>
+
+                        <span
+                          className={`text-[11px] font-bold inline-flex items-center gap-1 ${
+                            calStatus === 'active'
+                              ? 'text-[#F3D57C]'
+                              : calExpired
+                              ? 'text-amber-200'
+                              : 'text-zinc-300'
+                          }`}
+                        >
+                          {calStatus === 'active' ? (
+                            '進入行動月曆 ›'
+                          ) : calExpired ? (
+                            <>
+                              <RefreshCw className="w-3 h-3" /> 前往續費／查看免費月 ›
+                            </>
+                          ) : (
+                            `查看與解鎖 NT$${CALENDAR_PRODUCT_PRICING.PROMO_PRICE} ›`
+                          )}
+                        </span>
+                      </button>
+
+                      {/* 3. 感情正緣 */}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (loveIncluded) {
+                            onOpenReport(chart);
+                          } else if (loveStandaloneUnlocked) {
+                            onOpenLoveProduct?.(chart);
+                          } else {
+                            onBuyLoveProduct?.(chart);
+                          }
+                        }}
+                        className={`text-left rounded-xl p-3 border transition flex flex-col justify-between gap-2 min-h-[112px] ${
+                          loveIncluded || loveStandaloneUnlocked
+                            ? 'bg-gradient-to-b from-[#211422] to-[#16121B] border-rose-400/45 hover:border-rose-400/80'
+                            : 'bg-white/[0.03] border-white/10 hover:border-white/25 text-zinc-400'
+                        }`}
+                      >
+                        <div className="space-y-1.5">
+                          <div className="flex items-center justify-between gap-1">
+                            <span
+                              className={`inline-flex items-center gap-1 text-xs font-bold ${
+                                loveIncluded || loveStandaloneUnlocked
+                                  ? 'text-white'
+                                  : 'text-zinc-300'
+                              }`}
+                            >
+                              <Heart
+                                className={`w-3.5 h-3.5 ${
+                                  loveIncluded || loveStandaloneUnlocked
+                                    ? 'text-rose-300'
+                                    : 'text-zinc-500'
+                                }`}
+                              />
+                              {LOVE_PRODUCT_PRICING.LABEL}
+                            </span>
+                            {loveIncluded ? (
+                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold shrink-0">
+                                已包含
+                              </span>
+                            ) : loveStandaloneUnlocked ? (
+                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold shrink-0">
+                                已解鎖
+                              </span>
+                            ) : (
+                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-white/8 text-zinc-400 font-medium shrink-0">
+                                未購買
+                              </span>
+                            )}
+                          </div>
+
+                          {loveIncluded ? (
+                            <p className="text-[10px] text-zinc-300 leading-snug flex items-start gap-1">
+                              <CheckCircle2 className="w-3 h-3 text-emerald-400 shrink-0 mt-0.5" />
+                              已包含於終身命盤，不重複收費
+                            </p>
+                          ) : loveStandaloneUnlocked ? (
+                            <p className="text-[11px] text-zinc-300 leading-snug">
+                              已單獨解鎖正緣解析
+                            </p>
+                          ) : (
+                            <p className="text-[10px] text-zinc-400 leading-snug">
+                              正緣檔案與桃花時機 · NT${LOVE_PRODUCT_PRICING.CURRENT_PRICE}
+                            </p>
+                          )}
+                        </div>
+
+                        <span
+                          className={`text-[11px] font-bold ${
+                            loveIncluded || loveStandaloneUnlocked
+                              ? 'text-rose-200'
+                              : 'text-zinc-300'
+                          }`}
+                        >
+                          {loveIncluded
+                            ? '於終身命盤查看 ›'
+                            : loveStandaloneUnlocked
+                            ? '查看感情正緣 ›'
+                            : `查看方案 NT$${LOVE_PRODUCT_PRICING.CURRENT_PRICE} ›`}
+                        </span>
+                      </button>
+
+                      {/* 4. 年運勢 */}
+                      <div
+                        onClick={() =>
+                          annualCurrentUnlocked
+                            ? onOpenAnnualProduct?.(chart, currentAnnualYear)
+                            : onBuyAnnualProduct?.(chart, currentAnnualYear)
+                        }
+                        role="button"
+                        tabIndex={0}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            if (annualCurrentUnlocked) {
+                              onOpenAnnualProduct?.(chart, currentAnnualYear);
+                            } else {
+                              onBuyAnnualProduct?.(chart, currentAnnualYear);
+                            }
+                          }
+                        }}
+                        className={`text-left rounded-xl p-3 border transition flex flex-col justify-between gap-2 min-h-[112px] cursor-pointer ${
+                          annualCurrentUnlocked
+                            ? 'bg-gradient-to-b from-[#171B2A] to-[#13141E] border-indigo-400/50 hover:border-indigo-300'
+                            : 'bg-white/[0.03] border-white/10 hover:border-white/25 text-zinc-400'
+                        }`}
+                      >
+                        <div className="space-y-1.5">
+                          <div className="flex items-center justify-between gap-1">
+                            <span
+                              className={`inline-flex items-center gap-1 text-xs font-bold ${
+                                annualCurrentUnlocked ? 'text-white' : 'text-zinc-300'
+                              }`}
+                            >
+                              <Compass
+                                className={`w-3.5 h-3.5 ${
+                                  annualCurrentUnlocked ? 'text-indigo-300' : 'text-zinc-500'
+                                }`}
+                              />
+                              {currentAnnualYear} 年運勢
+                            </span>
+                            {annualCurrentUnlocked ? (
+                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold shrink-0">
+                                已解鎖
+                              </span>
+                            ) : (
+                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-white/8 text-zinc-400 font-medium shrink-0">
+                                未購買
+                              </span>
+                            )}
+                          </div>
+
+                          {annualCurrentUnlocked ? (
+                            <p className="text-[11px] text-zinc-300 leading-snug">
+                              {currentAnnualYear} 流年運勢已開啟
+                            </p>
+                          ) : (
+                            <p className="text-[10px] text-zinc-400 leading-snug">
+                              {currentAnnualYear} 全年流年重點 · NT$
+                              {ANNUAL_FORTUNE_PRICING.CURRENT_PRICE}
+                            </p>
+                          )}
+
+                          {/* Expired past years retained as viewable historical records */}
+                          {expiredAnnualYears.length > 0 && (
+                            <div className="flex flex-wrap gap-1 pt-0.5">
+                              {expiredAnnualYears.map((yr) => (
+                                <button
+                                  key={yr.year}
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    onOpenAnnualProduct?.(chart, yr.year);
+                                  }}
+                                  className="text-[9px] px-1.5 py-0.5 rounded bg-white/10 text-zinc-200 hover:bg-white/20 transition"
+                                >
+                                  {yr.year} 歷史紀錄
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+
+                        <span
+                          className={`text-[11px] font-bold ${
+                            annualCurrentUnlocked ? 'text-indigo-200' : 'text-zinc-300'
+                          }`}
+                        >
+                          {annualCurrentUnlocked
+                            ? `查看 ${currentAnnualYear} 年運勢 ›`
+                            : `查看方案 NT$${ANNUAL_FORTUNE_PRICING.CURRENT_PRICE} ›`}
+                        </span>
+                      </div>
                     </div>
-                  </div>
+                  </section>
                 );
               })}
 
               {/* Saved Quick Chess Divinations */}
-              {visibleQuick.map((q) => {
-                const cmp =
-                  q.analysis.gains > q.analysis.losses
-                    ? '>'
-                    : q.analysis.gains < q.analysis.losses
-                    ? '<'
-                    : '=';
-                const formTags =
-                  q.analysis.formations.map((f) => f.name).slice(0, 2).join('、') || '穩健平局';
+              {visibleQuick.length > 0 && (
+                <div className="space-y-2.5 pt-1">
+                  {tab === 'all' && visibleCharts.length > 0 && (
+                    <h3 className="text-xs font-bold text-zinc-400 px-1">
+                      象棋單卦快占紀錄（{visibleQuick.length}）
+                    </h3>
+                  )}
+                  {visibleQuick.map((q) => {
+                    const cmp =
+                      q.analysis.gains > q.analysis.losses
+                        ? '>'
+                        : q.analysis.gains < q.analysis.losses
+                        ? '<'
+                        : '=';
+                    const formTags =
+                      q.analysis.formations.map((f) => f.name).slice(0, 2).join('、') ||
+                      '穩健平局';
 
-                return (
-                  <div
-                    key={q.id}
-                    onClick={() => onOpenQuickChess(q)}
-                    className="group flex items-start gap-3 p-3.5 rounded-2xl bg-[#161221] border border-[#D4AF37]/25 hover:border-[#D4AF37]/60 transition cursor-pointer"
-                  >
-                    {/* Mini 5-piece preview icon */}
-                    <div className="w-16 h-16 rounded-xl bg-black/50 border border-[#D4AF37]/30 flex flex-col items-center justify-center shrink-0">
-                      <span
-                        className={`w-7 h-7 rounded-full bg-[#FFF7E8] border border-[#D4AF37] flex items-center justify-center font-serif-tc text-sm font-black ${
-                          q.pieces[0]?.isRed ? 'text-[#C81E3A]' : 'text-[#141418]'
-                        }`}
+                    return (
+                      <div
+                        key={q.id}
+                        onClick={() => onOpenQuickChess(q)}
+                        className="group flex items-start gap-3 p-3.5 rounded-2xl bg-[#161221] border border-[#D4AF37]/25 hover:border-[#D4AF37]/60 transition cursor-pointer"
                       >
-                        {q.pieces[0]?.character || '棋'}
-                      </span>
-                      <span className="text-[9px] text-[#E8C96D] mt-1 font-bold">
-                        {q.analysis.gains} {cmp} {q.analysis.losses}
-                      </span>
-                    </div>
+                        <div className="w-16 h-16 rounded-xl bg-black/50 border border-[#D4AF37]/30 flex flex-col items-center justify-center shrink-0">
+                          <span
+                            className={`w-7 h-7 rounded-full bg-[#FFF7E8] border border-[#D4AF37] flex items-center justify-center font-serif-tc text-sm font-black ${
+                              q.pieces[0]?.isRed ? 'text-[#C81E3A]' : 'text-[#141418]'
+                            }`}
+                          >
+                            {q.pieces[0]?.character || '棋'}
+                          </span>
+                          <span className="text-[9px] text-[#E8C96D] mt-1 font-bold">
+                            {q.analysis.gains} {cmp} {q.analysis.losses}
+                          </span>
+                        </div>
 
-                    <div className="flex-1 min-w-0 space-y-1">
-                      <h3 className="font-serif-tc text-sm font-bold text-white leading-snug break-words">
-                        ♟️ {q.topic}
-                      </h3>
-                      <p className="text-[11px] text-[#FF9BB0] leading-snug">
-                        {formTags}
-                      </p>
-                      <p className="text-[11px] text-zinc-300">
-                        {formatDateTime(q.createdAt)} · 五顆十字：
-                        {q.pieces.map((p) => p.character).join(' ')}
-                      </p>
-                    </div>
+                        <div className="flex-1 min-w-0 space-y-1">
+                          <h3 className="font-serif-tc text-sm font-bold text-white leading-snug break-words">
+                            ♟️ {q.topic}
+                          </h3>
+                          <p className="text-[11px] text-[#FF9BB0] leading-snug">{formTags}</p>
+                          <p className="text-[11px] text-zinc-300">
+                            {formatDateTime(q.createdAt)} · 五顆十字：
+                            {q.pieces.map((p) => p.character).join(' ')}
+                          </p>
+                        </div>
 
-                    <div className="flex flex-col items-end gap-2 shrink-0">
-                      <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#C81E3A]/20 text-[#FF9BB0] border border-[#C81E3A]/35">
-                        象棋單卦
-                      </span>
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onDeleteQuickChess(q.id);
-                        }}
-                        className="flex items-center gap-1 px-2 py-1 rounded-lg bg-white/[0.05] text-[11px] text-zinc-300 hover:text-rose-300 hover:bg-rose-500/15 transition"
-                      >
-                        <Trash2 className="w-3 h-3" /> 刪除
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
+                        <div className="flex flex-col items-end gap-2 shrink-0">
+                          <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#C81E3A]/20 text-[#FF9BB0] border border-[#C81E3A]/35">
+                            象棋單卦
+                          </span>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onDeleteQuickChess(q.id);
+                            }}
+                            className="flex items-center gap-1 px-2 py-1 rounded-lg bg-white/[0.05] text-[11px] text-zinc-300 hover:text-rose-300 hover:bg-rose-500/15 transition"
+                          >
+                            <Trash2 className="w-3 h-3" /> 刪除
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </>
           )}
         </div>
