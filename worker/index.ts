@@ -1291,6 +1291,47 @@ ${body.chessStagesSummary}
         return jsonResponse({ ok: true, id });
       }
 
+      // === CASCADE DELETE CHART (Removes 終身命盤 + 行動月曆 profile/subscription/edit logs + sealed chess for this chart_id only) ===
+      if (pathname.startsWith('/api/charts/') && request.method === 'DELETE') {
+        const chartId = decodeURIComponent(pathname.slice('/api/charts/'.length)).trim().slice(0, 100);
+        if (!chartId || chartId === SAMPLE_CHART_ID) {
+          return jsonResponse({ ok: false, error: '無法刪除此命盤' }, 400);
+        }
+        const ownership = await verifyChartOwnership(env, user.id, chartId);
+        if (ownership === 'foreign') {
+          return jsonResponse({ ok: false, error: '無權刪除其他帳號的命盤' }, 403);
+        }
+
+        // Core tables
+        await env.DB.batch([
+          env.DB.prepare('DELETE FROM reports WHERE id = ?1 AND user_id = ?2').bind(chartId, user.id),
+          env.DB.prepare('DELETE FROM sealed_chess_charts WHERE id = ?1 AND user_id = ?2').bind(
+            chartId,
+            user.id
+          ),
+          env.DB.prepare(
+            'DELETE FROM calendar_chart_subscriptions WHERE chart_id = ?1 AND line_user_id = ?2'
+          ).bind(chartId, user.id),
+        ]);
+
+        // Standalone calendar profile + birth edit logs (safe if table not migrated)
+        try {
+          await env.DB.batch([
+            env.DB.prepare(
+              'DELETE FROM calendar_profiles WHERE chart_id = ?1 AND line_user_id = ?2'
+            ).bind(chartId, user.id),
+            env.DB.prepare(
+              'DELETE FROM calendar_birth_edit_logs WHERE chart_id = ?1 AND line_user_id = ?2'
+            ).bind(chartId, user.id),
+          ]);
+        } catch {
+          // ignore if optional calendar_profiles table not present
+        }
+
+        console.log(JSON.stringify({ event: 'chart_cascade_deleted', chartId, userId: user.id }));
+        return jsonResponse({ ok: true, chartId });
+      }
+
       // === SEALED 32-PIECE CHESS CHARTS (Scoped strictly to user.id) ===
       if (pathname === '/api/sealed-charts' && request.method === 'GET') {
         const rows = await env.DB.prepare(

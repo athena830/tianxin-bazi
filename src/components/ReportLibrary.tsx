@@ -430,32 +430,30 @@ export const ReportLibrary: React.FC<ReportLibraryProps> = ({
                         </p>
                       </div>
 
-                      {hasLocalFullReport && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setPendingDelete({
-                              kind: 'report',
-                              id: chart.id,
-                              title: '確認刪除終身命盤',
-                              targetSummary: `${cleanName}（${genderLabel}）· ${chart.chart.dayMaster}${chart.chart.dayMasterWuxing}日主`,
-                              targetSubtext: formatBirthSummary(chart),
-                              consequence:
-                                '刪除後無法復原，此份終身命盤與已解鎖的章節內容將從收藏庫永久消失。',
-                              paidWarning: !isDemo
-                                ? calStatus === 'active'
-                                  ? '提醒：已付費解鎖的終身命盤／行動月曆內容，刪除後無法復原且不予退款，請再次確認。'
-                                  : '提醒：已付費解鎖的終身命盤內容，刪除後無法復原且不予退款，請再次確認。'
-                                : undefined,
-                              successMsg: `✓ 已刪除「${cleanName}」的終身命盤`,
-                            })
-                          }
-                          className="flex items-center gap-1 px-2 py-1 rounded-lg bg-white/[0.05] text-[10px] text-zinc-400 hover:text-rose-300 hover:bg-rose-500/15 transition shrink-0"
-                          title="刪除此終身命盤紀錄"
-                        >
-                          <Trash2 className="w-3 h-3" /> 刪除
-                        </button>
-                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const hasPaidContent = !isDemo && (lifeUnlocked || calStatus === 'active');
+                          setPendingDelete({
+                            kind: 'report',
+                            id: chart.id,
+                            title: '確認刪除此命盤',
+                            targetSummary: `${cleanName}（${genderLabel}）· ${chart.chart.dayMaster}${chart.chart.dayMasterWuxing}日主`,
+                            targetSubtext: formatBirthSummary(chart),
+                            consequence: hasPaidContent
+                              ? '刪除後無法復原，這份命盤的終身命盤與行動月曆資料將一併從收藏庫永久移除。'
+                              : '刪除後無法復原，這份命盤與已填寫的生辰／月曆資料將從收藏庫永久移除。',
+                            paidWarning: hasPaidContent
+                              ? '提醒：此命盤包含已付費解鎖的內容，刪除後無法復原且不予退款，請再次確認。'
+                              : undefined,
+                            successMsg: `✓ 已刪除「${cleanName}」的命盤資料`,
+                          });
+                        }}
+                        className="flex items-center gap-1 px-2 py-1 rounded-lg bg-white/[0.05] text-[10px] text-zinc-400 hover:text-rose-300 hover:bg-rose-500/15 transition shrink-0"
+                        title="刪除此命盤資料"
+                      >
+                        <Trash2 className="w-3 h-3" /> 刪除
+                      </button>
                     </div>
 
                     {/* 4 Product Cards in exact order: 終身命盤、行動月曆、感情正緣、年運勢 */}

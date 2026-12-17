@@ -256,6 +256,17 @@ export async function deleteReportFromCloud(id: string): Promise<void> {
   }
 }
 
+export async function deleteChartCascadeFromCloud(chartId: string): Promise<void> {
+  try {
+    await fetch(`/api/charts/${encodeURIComponent(chartId)}`, {
+      method: 'DELETE',
+      credentials: 'include',
+    });
+  } catch {
+    // ignore
+  }
+}
+
 export async function syncSealedChartsFromCloud(): Promise<ChessLifeChart[] | null> {
   try {
     const res = await fetch('/api/sealed-charts', { credentials: 'include' });

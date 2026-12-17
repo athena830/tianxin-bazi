@@ -29,10 +29,11 @@ import { calculateBaziChart } from './lib/baziEngine';
 import { enhanceReportWithBackendAI, generateTianxinReport } from './lib/reportGenerator';
 import {
   createSampleReport,
+  deleteChartCascadeFromCloud,
   deleteQuickChess,
   deleteQuickChessFromCloud,
   deleteReport,
-  deleteReportFromCloud,
+  deleteSealedChessChart,
   loadQuickChessList,
   loadReports,
   pushQuickChessToCloud,
@@ -323,8 +324,17 @@ export default function App() {
 
   const handleDeleteReport = (id: string) => {
     deleteReport(id);
+    deleteSealedChessChart(id);
+    try {
+      localStorage.removeItem(`tianxin_cal_prev_dates_${id}`);
+    } catch {
+      // ignore
+    }
     setReports((prev) => prev.filter((r) => r.id !== id));
-    void deleteReportFromCloud(id);
+    setCalendarProfiles((prev) => prev.filter((p) => p.chartId !== id));
+    setCalendarReport((prev) => (prev?.id === id ? null : prev));
+    setActiveReport((prev) => (prev?.id === id ? null : prev));
+    void deleteChartCascadeFromCloud(id);
   };
 
   const handleSaveQuickChess = async (item: SavedQuickChess): Promise<boolean> => {
