@@ -24,6 +24,7 @@ import {
   fetchCollectionStatus,
   type ChartCollectionEntitlement,
 } from '../lib/collectionApi';
+import { ConfirmDeleteModal } from './ConfirmDeleteModal';
 
 interface ReportLibraryProps {
   /** Unified list of all charts owned by the user (終身命盤 + standalone Action Calendar profiles) */
@@ -113,6 +114,33 @@ export const ReportLibrary: React.FC<ReportLibraryProps> = ({
     Record<string, ChartCollectionEntitlement>
   >({});
   const [loadingEntitlements, setLoadingEntitlements] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<{
+    kind: 'report' | 'quick';
+    id: string;
+    title: string;
+    targetSummary: string;
+    targetSubtext: string;
+    consequence: string;
+    paidWarning?: string;
+    successMsg: string;
+  } | null>(null);
+  const [deleteToast, setDeleteToast] = useState<string | null>(null);
+
+  const showDeleteToast = (msg: string) => {
+    setDeleteToast(msg);
+    setTimeout(() => setDeleteToast(null), 3200);
+  };
+
+  const handleConfirmDelete = () => {
+    if (!pendingDelete) return;
+    if (pendingDelete.kind === 'report') {
+      onDeleteReport(pendingDelete.id);
+    } else {
+      onDeleteQuickChess(pendingDelete.id);
+    }
+    showDeleteToast(pendingDelete.successMsg);
+    setPendingDelete(null);
+  };
 
   const lifePrice = getLifeReportPriceInfo();
 
@@ -405,7 +433,23 @@ export const ReportLibrary: React.FC<ReportLibraryProps> = ({
                       {hasLocalFullReport && (
                         <button
                           type="button"
-                          onClick={() => onDeleteReport(chart.id)}
+                          onClick={() =>
+                            setPendingDelete({
+                              kind: 'report',
+                              id: chart.id,
+                              title: '確認刪除終身命盤',
+                              targetSummary: `${cleanName}（${genderLabel}）· ${chart.chart.dayMaster}${chart.chart.dayMasterWuxing}日主`,
+                              targetSubtext: formatBirthSummary(chart),
+                              consequence:
+                                '刪除後無法復原，此份終身命盤與已解鎖的章節內容將從收藏庫永久消失。',
+                              paidWarning: !isDemo
+                                ? calStatus === 'active'
+                                  ? '提醒：已付費解鎖的終身命盤／行動月曆內容，刪除後無法復原且不予退款，請再次確認。'
+                                  : '提醒：已付費解鎖的終身命盤內容，刪除後無法復原且不予退款，請再次確認。'
+                                : undefined,
+                              successMsg: `✓ 已刪除「${cleanName}」的終身命盤`,
+                            })
+                          }
                           className="flex items-center gap-1 px-2 py-1 rounded-lg bg-white/[0.05] text-[10px] text-zinc-400 hover:text-rose-300 hover:bg-rose-500/15 transition shrink-0"
                           title="刪除此終身命盤紀錄"
                         >
@@ -626,7 +670,16 @@ export const ReportLibrary: React.FC<ReportLibraryProps> = ({
                             type="button"
                             onClick={(e) => {
                               e.stopPropagation();
-                              onDeleteQuickChess(q.id);
+                              setPendingDelete({
+                                kind: 'quick',
+                                id: q.id,
+                                title: '確認刪除象棋單卦紀錄',
+                                targetSummary: `♟️ ${q.topic}`,
+                                targetSubtext: `${formatDateTime(q.createdAt)} · ${formTags}`,
+                                consequence:
+                                  '刪除後無法復原，此筆卜卦問題與五顆象棋解析紀錄將永久消失。',
+                                successMsg: '✓ 已刪除象棋單卦紀錄',
+                              });
                             }}
                             className="flex items-center gap-1 px-2 py-1 rounded-lg bg-white/[0.05] text-[11px] text-zinc-300 hover:text-rose-300 hover:bg-rose-500/15 transition"
                           >
@@ -642,6 +695,23 @@ export const ReportLibrary: React.FC<ReportLibraryProps> = ({
           )}
         </div>
       </div>
+
+      {deleteToast && (
+        <div className="fixed top-16 left-1/2 -translate-x-1/2 z-50 w-[calc(100%-32px)] max-w-[390px] px-4 py-2.5 rounded-2xl bg-[#1A1522]/95 border border-emerald-500/55 text-xs text-emerald-200 text-center font-bold shadow-2xl">
+          {deleteToast}
+        </div>
+      )}
+
+      <ConfirmDeleteModal
+        open={Boolean(pendingDelete)}
+        title={pendingDelete?.title || '確認刪除'}
+        targetSummary={pendingDelete?.targetSummary || ''}
+        targetSubtext={pendingDelete?.targetSubtext}
+        consequence={pendingDelete?.consequence || ''}
+        paidWarning={pendingDelete?.paidWarning}
+        onCancel={() => setPendingDelete(null)}
+        onConfirm={handleConfirmDelete}
+      />
     </div>
   );
 };
