@@ -67,7 +67,7 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({
       </p>
 
       <p className="text-[11px] text-zinc-500">
-        Copyright © 2026 天心仙姑八字 All Rights Reserved.
+        Copyright © 2026 天心仙姑 All Rights Reserved.
       </p>
     </footer>
   );
