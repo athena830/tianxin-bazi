@@ -20,7 +20,7 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({
   return (
     <footer
       className={`w-full max-w-[430px] mx-auto px-5 pt-6 ${
-        hasBottomNav ? 'pb-28' : 'pb-10'
+        hasBottomNav ? 'pb-40' : 'pb-10'
       } border-t border-white/10 bg-[#08070B] text-center space-y-2.5`}
     >
       <nav
