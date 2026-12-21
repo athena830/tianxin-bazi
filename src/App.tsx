@@ -61,10 +61,28 @@ import {
 } from './lib/calendarApi';
 import type { CalendarBirthFormValue } from './components/CalendarBirthModal';
 import { SafeImage } from './components/SafeImage';
+import { SiteFooter, type LegalRoute } from './components/SiteFooter';
+import { LegalPages } from './components/LegalPages';
 
 const POST_LOGIN_INTENT_KEY = 'tianxin_post_login_intent_v1';
 
-type ViewMode = 'home' | 'onboarding' | 'reader' | 'library' | 'calendar';
+type ViewMode =
+  | 'home'
+  | 'onboarding'
+  | 'reader'
+  | 'library'
+  | 'calendar'
+  | 'terms'
+  | 'privacy'
+  | 'pricing';
+
+function getLegalRouteFromPath(pathname: string): LegalRoute | null {
+  const clean = pathname.replace(/\/+$/, '').toLowerCase();
+  if (clean === '/terms') return 'terms';
+  if (clean === '/privacy') return 'privacy';
+  if (clean === '/pricing') return 'pricing';
+  return null;
+}
 
 const REVIEWS = [
   {
@@ -107,12 +125,51 @@ const REVIEWS = [
 
 export default function App() {
   const [view, setView] = useState<ViewMode>(() => {
+    const legalFromUrl = getLegalRouteFromPath(window.location.pathname);
+    if (legalFromUrl) return legalFromUrl;
     try {
       return sessionStorage.getItem(ONBOARDING_DRAFT_KEY) ? 'onboarding' : 'home';
     } catch {
       return 'home';
     }
   });
+
+  useEffect(() => {
+    const onPopState = () => {
+      const legalFromUrl = getLegalRouteFromPath(window.location.pathname);
+      if (legalFromUrl) {
+        setView(legalFromUrl);
+      } else {
+        setView((prev) =>
+          prev === 'terms' || prev === 'privacy' || prev === 'pricing' ? 'home' : prev
+        );
+      }
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  const handleNavigateLegal = (route: LegalRoute) => {
+    try {
+      if (window.location.pathname !== `/${route}`) {
+        window.history.pushState({}, '', `/${route}`);
+      }
+    } catch {
+      // ignore
+    }
+    setView(route);
+  };
+
+  const handleBackHome = () => {
+    try {
+      if (getLegalRouteFromPath(window.location.pathname)) {
+        window.history.pushState({}, '', '/');
+      }
+    } catch {
+      // ignore
+    }
+    setView('home');
+  };
   const [reports, setReports] = useState<GeneratedReport[]>(() => loadReports());
   const [calendarProfiles, setCalendarProfiles] = useState<CalendarBirthProfile[]>([]);
   const [prefillBirthProfile, setPrefillBirthProfile] = useState<PrefillBirthProfile | null>(null);
@@ -474,6 +531,25 @@ export default function App() {
     setView('onboarding');
   };
 
+  if (view === 'terms' || view === 'privacy' || view === 'pricing') {
+    return (
+      <LegalPages
+        route={view}
+        onBackHome={handleBackHome}
+        onNavigateLegal={handleNavigateLegal}
+        onStartLifeReport={() => {
+          handleBackHome();
+          setPrefillBirthProfile(null);
+          setView('onboarding');
+        }}
+        onOpenCalendar={() => {
+          handleBackHome();
+          handleOpenStandaloneCalendar();
+        }}
+      />
+    );
+  }
+
   if (view === 'onboarding') {
     const reportIds = new Set(reports.map((r) => r.id));
     const savedBirthProfiles: PrefillBirthProfile[] = allCalendarCharts.map((c) => ({
@@ -490,69 +566,78 @@ export default function App() {
       hasLifeReport: reportIds.has(c.id),
     }));
     return (
-      <OnboardingFunnel
-        lineUser={lineUser}
-        initialBirthProfile={prefillBirthProfile}
-        savedBirthProfiles={savedBirthProfiles}
-        onOpenExistingReport={(chartId) => {
-          const found = reports.find((r) => r.id === chartId);
-          if (found) {
+      <>
+        <OnboardingFunnel
+          lineUser={lineUser}
+          initialBirthProfile={prefillBirthProfile}
+          savedBirthProfiles={savedBirthProfiles}
+          onOpenExistingReport={(chartId) => {
+            const found = reports.find((r) => r.id === chartId);
+            if (found) {
+              setPrefillBirthProfile(null);
+              handleOpenReport(found);
+            }
+          }}
+          onLineLogin={startLineLogin}
+          onCancel={() => {
             setPrefillBirthProfile(null);
-            handleOpenReport(found);
-          }
-        }}
-        onLineLogin={startLineLogin}
-        onCancel={() => {
-          setPrefillBirthProfile(null);
-          setView('home');
-        }}
-        onComplete={(input, chessLifeChart) => {
-          setPrefillBirthProfile(null);
-          void handleCompleteOnboarding(input, chessLifeChart);
-        }}
-      />
+            setView('home');
+          }}
+          onComplete={(input, chessLifeChart) => {
+            setPrefillBirthProfile(null);
+            void handleCompleteOnboarding(input, chessLifeChart);
+          }}
+        />
+        <SiteFooter onNavigateLegal={handleNavigateLegal} />
+      </>
     );
   }
 
   if (view === 'calendar' && calendarReport) {
     const hasFullReport = reports.some((r) => r.id === calendarReport.id);
     return (
-      <BaziCalendar
-        report={calendarReport}
-        isSample={calendarReport.id === demoReport.id}
-        autoOpenBirthForm={calendarAutoOpenForm}
-        hasFullLifeReport={hasFullReport}
-        savedReports={allCalendarCharts}
-        onSelectReport={(r) => setCalendarReport(r)}
-        onProfileCreated={handleCalendarProfileCreated}
-        onBirthCorrected={handleCalendarBirthCorrected}
-        onUpgradeToLifeReport={handleUpgradeFromCalendar}
-        onStartOwnReport={() => {
-          setPrefillBirthProfile(null);
-          setView('onboarding');
-        }}
-        lineUser={lineUser}
-        onLineLogin={startCalendarLineLogin}
-        onBack={() => setView(calendarReturnView)}
-      />
+      <>
+        <BaziCalendar
+          report={calendarReport}
+          isSample={calendarReport.id === demoReport.id}
+          autoOpenBirthForm={calendarAutoOpenForm}
+          hasFullLifeReport={hasFullReport}
+          savedReports={allCalendarCharts}
+          onSelectReport={(r) => setCalendarReport(r)}
+          onProfileCreated={handleCalendarProfileCreated}
+          onBirthCorrected={handleCalendarBirthCorrected}
+          onUpgradeToLifeReport={handleUpgradeFromCalendar}
+          onStartOwnReport={() => {
+            setPrefillBirthProfile(null);
+            setView('onboarding');
+          }}
+          lineUser={lineUser}
+          onLineLogin={startCalendarLineLogin}
+          onBack={() => setView(calendarReturnView)}
+        />
+        <SiteFooter onNavigateLegal={handleNavigateLegal} />
+      </>
     );
   }
 
   if (view === 'reader' && activeReport) {
     return (
-      <ReportReader
-        report={activeReport}
-        previewMode={readerPreviewMode}
-        lineUser={lineUser}
-        onLineLogin={startLineLogin}
-        onStartOwnReport={() => {
-          setReaderPreviewMode(false);
-          setView('onboarding');
-        }}
-        onOpenCalendar={(r) => handleOpenCalendar(r, 'reader')}
-        onBackHome={() => setView('home')}
-        onOpenLibrary={() => setView('library')}
-      />
+      <>
+        <ReportReader
+          report={activeReport}
+          previewMode={readerPreviewMode}
+          lineUser={lineUser}
+          onLineLogin={startLineLogin}
+          onStartOwnReport={() => {
+            setReaderPreviewMode(false);
+            setView('onboarding');
+          }}
+          onOpenCalendar={(r) => handleOpenCalendar(r, 'reader')}
+          onBackHome={() => setView('home')}
+          onOpenLibrary={() => setView('library')}
+        />
+        <SiteFooter onNavigateLegal={handleNavigateLegal} />
+      </>
     );
   }
 
@@ -588,6 +673,7 @@ export default function App() {
           }}
           onStartQuickChess={handleOpenNewQuickChess}
         />
+        <SiteFooter onNavigateLegal={handleNavigateLegal} hasBottomNav />
         <BottomNav
           active="library"
           onHome={() => setView('home')}
@@ -625,7 +711,7 @@ export default function App() {
 
   // HOME SHRINE LANDING — demoReport is memoized at top-level so hooks order never changes
   return (
-    <div className="min-h-screen w-full max-w-[430px] mx-auto shrine-bg border-x border-white/5 pb-28 relative overflow-hidden">
+    <div className="min-h-screen w-full max-w-[430px] mx-auto shrine-bg border-x border-white/5 relative overflow-hidden">
       {/* Top Brand Header */}
       <header className="sticky top-0 z-30 h-14 px-4 bg-[#0B0B0E]/85 backdrop-blur-md border-b border-white/10 flex items-center justify-between">
         <div className="flex items-center gap-2">
@@ -1077,6 +1163,10 @@ export default function App() {
           );
         })()}
       </section>
+
+      <div className="mt-8">
+        <SiteFooter onNavigateLegal={handleNavigateLegal} hasBottomNav />
+      </div>
 
       {/* Floating Temple Worship Shortcut Widget */}
       <a
