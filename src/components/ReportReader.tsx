@@ -22,6 +22,8 @@ import { ReviewFormCard } from './ReviewFormCard';
 import { getLifeReportPriceInfo } from '../lib/pricing';
 import { fetchCalendarStatus } from '../lib/calendarApi';
 import { SafeImage } from './SafeImage';
+import { getDayMasterVideo } from '../lib/dayMasterVideos';
+import { DayMasterVideoOverlay } from './DayMasterVideoOverlay';
 
 interface ReportReaderProps {
   report: GeneratedReport;
@@ -60,7 +62,8 @@ export const ReportReader: React.FC<ReportReaderProps> = ({
   onBackHome,
   onOpenLibrary,
 }) => {
-  const [showSplash, setShowSplash] = useState(!previewMode);
+  // Ritual stage: 'splash' (點擊掀開終身命盤) -> 'video' (十天干專屬影片) -> 'reading' (第 1 頁起)
+  const [stage, setStage] = useState<'splash' | 'video' | 'reading'>('splash');
   const [pageIndex, setPageIndex] = useState(0);
   const [tocOpen, setTocOpen] = useState(false);
   const [glossaryOpen, setGlossaryOpen] = useState(false);
@@ -89,6 +92,10 @@ export const ReportReader: React.FC<ReportReaderProps> = ({
 
   const isSampleReport = previewMode || report.id === 'order_tianxin_demo_001';
   const displayTitle = splitDisplayName(report.input.name, isSampleReport);
+  const dayMasterVideo = useMemo(
+    () => getDayMasterVideo(report.chart.dayMaster),
+    [report.chart.dayMaster]
+  );
 
   const pages: ReaderPage[] = useMemo(() => {
     if (previewMode) {
@@ -148,16 +155,16 @@ export const ReportReader: React.FC<ReportReaderProps> = ({
   const currentPage = pages[pageIndex] || pages[0];
   const isLastPage = pageIndex >= pages.length - 1;
 
-  // Reset page index when switching report or mode
+  // Reset page index & ritual stage every time a report is opened (including sample preview)
   useEffect(() => {
     setPageIndex(0);
-    setShowSplash(!previewMode);
+    setStage('splash');
     setTocOpen(false);
   }, [report.id, previewMode]);
 
   // P0: Always scroll back to top & move keyboard/screen-reader focus to the page title on page turn
   useEffect(() => {
-    if (showSplash) return;
+    if (stage !== 'reading') return;
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
     document.documentElement.scrollTop = 0;
     document.body.scrollTop = 0;
@@ -166,7 +173,7 @@ export const ReportReader: React.FC<ReportReaderProps> = ({
       pageHeadingRef.current?.focus({ preventScroll: true });
     });
     return () => cancelAnimationFrame(raf);
-  }, [pageIndex, showSplash]);
+  }, [pageIndex, stage]);
 
   const goToPage = (idx: number) => {
     const clamped = Math.max(0, Math.min(pages.length - 1, idx));
@@ -219,14 +226,14 @@ export const ReportReader: React.FC<ReportReaderProps> = ({
     }
   };
 
-  // Ritual Splash Overlay (Full Report only; Preview jumps straight to Cover 1/5)
-  if (showSplash) {
+  // Stage 1: Ritual Splash Overlay (Full Report + Sample Preview)
+  if (stage === 'splash') {
     return (
       <div className="min-h-screen w-full max-w-[430px] mx-auto bg-[#070609] relative flex flex-col items-center justify-center px-8 text-center overflow-hidden">
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_42%,rgba(200,30,58,0.28),transparent_60%)]" />
         <button
           type="button"
-          onClick={() => setShowSplash(false)}
+          onClick={() => setStage('reading')}
           className="absolute top-6 right-5 text-xs text-zinc-200 hover:text-white px-3 py-1.5 rounded-full border border-white/20 bg-black/50 z-10"
         >
           略過 ›
@@ -241,7 +248,7 @@ export const ReportReader: React.FC<ReportReaderProps> = ({
               Tianxin Xiangu Sacred Bazi
             </p>
             <h1 className="font-serif-tc text-2xl font-black text-white">
-              {displayTitle.name} 的終身命盤已啟封
+              {displayTitle.name} 的終身命盤{isSampleReport ? '範例' : '已啟封'}
             </h1>
             <p className="text-xs text-zinc-300 leading-relaxed">
               {report.chart.dayMaster}
@@ -251,13 +258,25 @@ export const ReportReader: React.FC<ReportReaderProps> = ({
           </div>
           <button
             type="button"
-            onClick={() => setShowSplash(false)}
+            onClick={() => setStage(dayMasterVideo ? 'video' : 'reading')}
             className="px-8 py-3.5 rounded-full bg-gradient-to-r from-[#C81E3A] to-[#9E142C] text-white font-bold text-sm crimson-glow hover:brightness-110 transition"
           >
             點擊掀開終身命盤
           </button>
         </div>
       </div>
+    );
+  }
+
+  // Stage 2: Day Master 10-Heavenly-Stem Element Video (with audio/narration + Skip button)
+  if (stage === 'video' && dayMasterVideo) {
+    return (
+      <DayMasterVideoOverlay
+        videoInfo={dayMasterVideo}
+        ownerName={displayTitle.name}
+        isSample={isSampleReport}
+        onFinish={() => setStage('reading')}
+      />
     );
   }
 
