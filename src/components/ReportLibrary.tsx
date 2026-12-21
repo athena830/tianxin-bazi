@@ -190,7 +190,7 @@ export const ReportLibrary: React.FC<ReportLibraryProps> = ({
   const totalShown = visibleCharts.length + visibleQuick.length;
 
   return (
-    <div className="min-h-screen w-full max-w-[430px] mx-auto bg-[#0B0B0E] flex flex-col border-x border-white/5 pb-28">
+    <div className="min-h-screen w-full max-w-[430px] mx-auto bg-[#0B0B0E] flex flex-col border-x border-white/5 pb-8">
       <header className="h-14 px-4 flex items-center justify-between border-b border-white/10">
         <button
           type="button"

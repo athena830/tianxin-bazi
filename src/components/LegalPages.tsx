@@ -1,0 +1,342 @@
+import React, { useEffect } from 'react';
+import { ArrowLeft, Calendar, Flame, Mail, ShieldCheck } from 'lucide-react';
+import {
+  CALENDAR_PRODUCT_PRICING,
+  getLifeReportPriceInfo,
+  LIFE_REPORT_PRICING,
+} from '../lib/pricing';
+import { SiteFooter, type LegalRoute } from './SiteFooter';
+
+interface LegalPageProps {
+  route: LegalRoute;
+  onBackHome: () => void;
+  onNavigateLegal: (route: LegalRoute) => void;
+  onStartLifeReport: () => void;
+  onOpenCalendar: () => void;
+}
+
+const CONTACT_EMAIL = 'yurain9283@gmail.com';
+const EFFECTIVE_DATE = '2026-12-21';
+
+export const LegalPages: React.FC<LegalPageProps> = ({
+  route,
+  onBackHome,
+  onNavigateLegal,
+  onStartLifeReport,
+  onOpenCalendar,
+}) => {
+  const lifePrice = getLifeReportPriceInfo();
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }, [route]);
+
+  const pageTitle =
+    route === 'terms' ? '使用條款' : route === 'privacy' ? '隱私權政策' : '收費說明';
+
+  return (
+    <div className="min-h-screen w-full max-w-[430px] mx-auto bg-[#0B0B0E] flex flex-col border-x border-white/5">
+      <header className="sticky top-0 z-30 h-14 px-4 bg-[#0B0B0E]/92 backdrop-blur-md border-b border-white/10 flex items-center justify-between">
+        <button
+          type="button"
+          onClick={onBackHome}
+          className="flex items-center gap-1 px-2 py-1.5 -ml-2 rounded-lg text-zinc-300 hover:text-white hover:bg-white/10 text-xs font-medium"
+        >
+          <ArrowLeft className="w-4 h-4" /> 返回首頁
+        </button>
+        <span className="font-serif-tc text-sm font-black text-[#F3D57C]">{pageTitle}</span>
+        <div className="w-16" />
+      </header>
+
+      <main className="flex-1 px-5 py-6 space-y-5">
+        {/* === /terms 使用條款 === */}
+        {route === 'terms' && (
+          <>
+            <div className="space-y-2">
+              <h1 className="font-serif-tc text-2xl font-black text-white">使用條款</h1>
+              <p className="text-xs text-zinc-300 leading-relaxed">
+                歡迎使用天心仙姑八字（以下稱「本服務」）。使用本服務即表示您已閱讀並同意本條款。
+              </p>
+              <p className="text-[11px] text-zinc-400">生效日：{EFFECTIVE_DATE}</p>
+            </div>
+
+            <div className="space-y-3">
+              {[
+                {
+                  title: '一、服務內容',
+                  body: '本服務提供八字命盤、象棋卜卦命盤、行動月曆等數位內容，僅供傳統文化參考與自我反思，不構成醫療、法律、投資理財或其他重大人生決策之專業建議。',
+                },
+                {
+                  title: '二、帳號與使用資格',
+                  body: '本服務以 LINE 帳號登入，帳號與個人命盤資料綁定。請妥善保管帳號且勿轉讓他人使用；若替他人輸入出生日期與時間，應先取得當事人同意。',
+                },
+                {
+                  title: '三、收費方式',
+                  body: `終身命盤年末感謝祭 NT$${LIFE_REPORT_PRICING.PROMO_PRICE}（原價 NT$${LIFE_REPORT_PRICING.ORIGINAL_PRICE.toLocaleString('en-US')}）至 2027-01-31 止，2027-02-01 起恢復為 NT$${LIFE_REPORT_PRICING.REGULAR_PRICE}。行動月曆提供本節氣月＋下節氣月免費使用，付費方案為 NT$${CALENDAR_PRODUCT_PRICING.PROMO_PRICE}／年（定價 NT$${CALENDAR_PRODUCT_PRICING.ORIGINAL_PRICE}），自購買日起解鎖一年，逐年手動續約、不自動扣款。每筆付款僅解鎖單一命盤之對應內容。`,
+                },
+                {
+                  title: '四、付款與開通',
+                  body: '本服務透過綠界科技（ECPay）金流進行收款，付款完成並經系統驗證入帳後，數位內容即自動開通並綁定於您的 LINE 帳號與指定命盤。',
+                },
+                {
+                  title: '五、退款政策',
+                  body: `本服務屬非以有形媒介提供之數位內容，開通後原則上不予退費。若因系統錯誤導致您無法正常查看已付費內容，請來信 ${CONTACT_EMAIL} 聯繫我們，我們將優先協助修復或重新開通；若經確認仍無法提供服務，將為您辦理退款。`,
+                },
+                {
+                  title: '六、智慧財產權',
+                  body: '本網站之介面設計、命盤報告版式、文字內容與圖像均屬天心仙姑八字所有，未經書面同意不得複製、轉售、公開散布或作商業利用。使用者自行輸入之個人資料與提問內容，其權利仍歸使用者本人所有。',
+                },
+                {
+                  title: '七、禁止行為',
+                  body: '使用本服務時不得冒用他人資料、干擾或破壞網站正常運作、以自動化程式大量存取或爬取資料，亦不得試圖繞過權限、竊取系統或未授權之付費內容。',
+                },
+                {
+                  title: '八、服務變更與中斷',
+                  body: '本服務可能因系統維護、升級或不可抗力因素暫時中斷；若有重大功能或條款變更，將於本網站公告通知。',
+                },
+                {
+                  title: '九、免責聲明',
+                  body: '命理與占卜解析具文化詮釋性質，本服務不保證其準確性或特定結果；使用者依據本服務內容所為之任何決定與行動，均由使用者自行判斷並承擔責任。',
+                },
+                {
+                  title: '十、條款修改',
+                  body: '本服務保留隨時修訂本條款之權利，修改後之內容將公告於本網站；公告後繼續使用本服務者，視為同意修改後之條款。',
+                },
+                {
+                  title: '十一、準據法與管轄法院',
+                  body: '本條款之解釋與適用均以中華民國法律為準據法。因本服務所生之任何爭議，雙方同意以臺灣臺中地方法院為第一審管轄法院。',
+                },
+              ].map((item) => (
+                <section
+                  key={item.title}
+                  className="rounded-2xl bg-[#14131B] border border-white/10 p-4 space-y-1.5"
+                >
+                  <h2 className="text-xs font-bold text-[#F3D57C]">{item.title}</h2>
+                  <p className="text-xs text-zinc-200 leading-relaxed">{item.body}</p>
+                </section>
+              ))}
+
+              <section className="rounded-2xl bg-[#14131B] border border-[#D4AF37]/30 p-4 space-y-1.5">
+                <h2 className="text-xs font-bold text-[#F3D57C]">十二、聯絡方式</h2>
+                <p className="text-xs text-zinc-200 leading-relaxed flex items-center gap-1.5 flex-wrap">
+                  <Mail className="w-3.5 h-3.5 text-[#D4AF37] shrink-0" />
+                  客服信箱：
+                  <a
+                    href={`mailto:${CONTACT_EMAIL}`}
+                    className="text-[#FFE184] underline underline-offset-2"
+                  >
+                    {CONTACT_EMAIL}
+                  </a>
+                </p>
+                <p className="text-[11px] text-zinc-400">生效日期：{EFFECTIVE_DATE}</p>
+              </section>
+            </div>
+          </>
+        )}
+
+        {/* === /privacy 隱私權政策 === */}
+        {route === 'privacy' && (
+          <>
+            <div className="space-y-2">
+              <h1 className="font-serif-tc text-2xl font-black text-white">隱私權政策</h1>
+              <p className="text-xs text-zinc-300 leading-relaxed">
+                天心仙姑八字重視您的個人資料安全與隱私保護，以下說明本服務如何蒐集、使用、保存及保護您的資料。
+              </p>
+              <p className="text-[11px] text-zinc-400">生效日：{EFFECTIVE_DATE}</p>
+            </div>
+
+            <div className="space-y-3">
+              {[
+                {
+                  title: '一、蒐集項目',
+                  body: '1. LINE 登入識別資訊：LINE user ID、顯示名稱（與頭像網址）。\n2. 命盤資料：您輸入之暱稱、性別、出生日期與時間、出生地點（如有填寫）。\n3. 付款紀錄：訂單編號、交易金額、付款時間與開通項目；信用卡或付款憑證資料均由綠界科技（ECPay）直接處理，本站不儲存您的信用卡卡號。',
+                },
+                {
+                  title: '二、使用目的',
+                  body: '所蒐集之資料僅用於產生與保存您的八字／象棋命盤、行動月曆計算、個人收藏庫隔離顯示、付款驗證開通及客服問題回覆。',
+                },
+                {
+                  title: '三、保存期間',
+                  body: '您的命盤資料將於帳號存續期間內保存；若您在收藏庫自行刪除命盤，或來信要求刪除個人資料，我們將於確認後進行刪除。訂單與付款紀錄將依相關法令規定之年限保存。',
+                },
+                {
+                  title: '四、第三方服務與資料提供',
+                  body: '本服務為提供登入、收款與網站運作，使用以下第三方服務：LINE（帳號登入驗證）、綠界科技 ECPay（金流收款）、Cloudflare（網站託管與資料庫服務）。除法令要求或經您同意外，我們絕不出售或提供您的個人資料予其他第三方。',
+                },
+                {
+                  title: '五、使用者權利',
+                  body: `您可隨時在「報告收藏庫」中自行刪除已建立的命盤紀錄，亦可來信 ${CONTACT_EMAIL} 要求查閱、更正或刪除您的個人資料。`,
+                },
+                {
+                  title: '六、資料安全保護',
+                  body: '本服務全站採用 HTTPS 加密傳輸，並透過 LINE 帳號隔離存取控制，僅授權之必要系統維護人員可於業務需要範圍內存取資料。',
+                },
+                {
+                  title: '七、政策修改',
+                  body: '本隱私權政策得因應服務調整或法令變更進行修訂，修改後將公告於本網站。',
+                },
+              ].map((item) => (
+                <section
+                  key={item.title}
+                  className="rounded-2xl bg-[#14131B] border border-white/10 p-4 space-y-1.5"
+                >
+                  <h2 className="text-xs font-bold text-[#F3D57C]">{item.title}</h2>
+                  <p className="text-xs text-zinc-200 leading-relaxed whitespace-pre-line">
+                    {item.body}
+                  </p>
+                </section>
+              ))}
+
+              <section className="rounded-2xl bg-[#14131B] border border-[#D4AF37]/30 p-4 space-y-1.5">
+                <h2 className="text-xs font-bold text-[#F3D57C]">八、聯絡方式</h2>
+                <p className="text-xs text-zinc-200 leading-relaxed flex items-center gap-1.5 flex-wrap">
+                  <Mail className="w-3.5 h-3.5 text-[#D4AF37] shrink-0" />
+                  隱私權與資料刪除聯繫：
+                  <a
+                    href={`mailto:${CONTACT_EMAIL}`}
+                    className="text-[#FFE184] underline underline-offset-2"
+                  >
+                    {CONTACT_EMAIL}
+                  </a>
+                </p>
+                <p className="text-[11px] text-zinc-400">生效日期：{EFFECTIVE_DATE}</p>
+              </section>
+            </div>
+          </>
+        )}
+
+        {/* === /pricing 收費說明 === */}
+        {route === 'pricing' && (
+          <>
+            <div className="space-y-2">
+              <h1 className="font-serif-tc text-2xl font-black text-white">收費說明</h1>
+              <p className="text-xs text-zinc-300 leading-relaxed">
+                天心仙姑八字所有收費項目公開透明、不自動扣款，每筆付款僅解鎖單一命盤之對應數位內容，永久綁定您的 LINE 帳號。
+              </p>
+            </div>
+
+            {/* 1. 終身命盤 */}
+            <section className="rounded-2xl bg-gradient-to-b from-[#23131C] to-[#15121B] border border-[#C81E3A]/55 p-4 space-y-3">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#C81E3A]/25 text-[#FF9BB0] font-bold">
+                    一次付費・永久保存
+                  </span>
+                  <h2 className="font-serif-tc text-lg font-black text-white mt-1.5">
+                    終身命盤
+                  </h2>
+                  <p className="text-[11px] text-zinc-300 mt-0.5">
+                    八字先天命盤 × 象棋卜卦 32 支（0 到 80 歲），雙盤對照完整 18 頁
+                  </p>
+                </div>
+                <div className="text-right shrink-0">
+                  <p className="text-[10px] text-zinc-400 line-through">
+                    原價 NT${lifePrice.originalPrice.toLocaleString('en-US')}
+                  </p>
+                  <p className="font-serif-tc text-2xl font-black text-[#F3D57C]">
+                    NT${lifePrice.currentPrice}
+                  </p>
+                </div>
+              </div>
+
+              <div className="rounded-xl bg-black/35 border border-[#D4AF37]/30 px-3 py-2 text-[11px] text-[#FFE184] leading-relaxed">
+                {lifePrice.priceBannerText}
+              </div>
+
+              <ul className="text-xs text-zinc-200 space-y-1.5 leading-relaxed">
+                <li>• 完整四柱八字、喜用神、總格、事業格、情感正緣與 1–80 歲流年大運</li>
+                <li>• 每份付款對應單一命盤，解鎖後永久保存於個人收藏庫，不會重複收費</li>
+              </ul>
+
+              <button
+                type="button"
+                onClick={onStartLifeReport}
+                className="w-full py-2.5 rounded-xl bg-gradient-to-r from-[#C81E3A] to-[#9E142C] text-white text-xs font-bold flex items-center justify-center gap-1.5 hover:brightness-110 transition"
+              >
+                <Flame className="w-3.5 h-3.5 text-[#F3D57C]" /> 前往排我的終身命盤
+              </button>
+            </section>
+
+            {/* 2. 行動月曆 */}
+            <section className="rounded-2xl bg-gradient-to-b from-[#1F1A12] to-[#15121B] border border-[#D4AF37]/50 p-4 space-y-3">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#D4AF37]/20 text-[#F3D57C] font-bold">
+                    {CALENDAR_PRODUCT_PRICING.FREE_SCOPE_LABEL}
+                  </span>
+                  <h2 className="font-serif-tc text-lg font-black text-white mt-1.5">
+                    個人八字行動月曆
+                  </h2>
+                  <p className="text-[11px] text-zinc-300 mt-0.5">
+                    依節氣換月，貴人日／進財日／桃花日與 .ics 行事曆匯入
+                  </p>
+                </div>
+                <div className="text-right shrink-0">
+                  <p className="text-[10px] text-zinc-400 line-through">
+                    定價 NT${CALENDAR_PRODUCT_PRICING.ORIGINAL_PRICE}／年
+                  </p>
+                  <p className="font-serif-tc text-2xl font-black text-[#F3D57C]">
+                    NT${CALENDAR_PRODUCT_PRICING.PROMO_PRICE}
+                    <span className="text-xs font-normal text-zinc-300">／年</span>
+                  </p>
+                </div>
+              </div>
+
+              <ul className="text-xs text-zinc-200 space-y-1.5 leading-relaxed">
+                <li>• 免費範圍：LINE 登入輸入生辰即可免費查看並下載「本節氣月＋下節氣月」</li>
+                <li>• 付費解鎖：購買日起算一整年（滾動一年制），{CALENDAR_PRODUCT_PRICING.RENEWAL_NOTE}</li>
+                <li>• 每筆付款僅解鎖該份指定命盤，到期後仍可免費查看本月＋下個月</li>
+              </ul>
+
+              <button
+                type="button"
+                onClick={onOpenCalendar}
+                className="w-full py-2.5 rounded-xl bg-gradient-to-r from-[#D4AF37] to-[#B68E25] text-[#170C10] text-xs font-black flex items-center justify-center gap-1.5 hover:brightness-110 transition"
+              >
+                <Calendar className="w-3.5 h-3.5" /> 前往開啟行動月曆
+              </button>
+            </section>
+
+            {/* 3. 象棋單卦券 */}
+            <section className="rounded-2xl bg-[#14131B] border border-white/12 p-4 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="font-serif-tc text-base font-black text-white">
+                  ♟️ 象棋單卦快占券（3 張組）
+                </h2>
+                <div className="text-right shrink-0">
+                  <span className="text-[10px] text-zinc-400 line-through mr-1.5">原價 NT$99</span>
+                  <span className="font-serif-tc text-lg font-black text-[#F3D57C]">NT$49</span>
+                </div>
+              </div>
+              <p className="text-xs text-zinc-300 leading-relaxed">
+                首次 LINE 登入即贈 1 張免費單卦體驗券；另有 3 張組加購方案，適用短期單一問題快占。
+              </p>
+            </section>
+
+            {/* Payment & Refund */}
+            <section className="rounded-2xl bg-[#14131B] border border-white/10 p-4 space-y-2 text-xs text-zinc-300 leading-relaxed">
+              <p className="font-bold text-white flex items-center gap-1.5">
+                <ShieldCheck className="w-4 h-4 text-[#06C755]" /> 付款安全與退款說明
+              </p>
+              <p>
+                全站付款皆透過綠界科技（ECPay）安全金流處理，本站不儲存信用卡資料，付款完成後數位內容即自動開通。
+              </p>
+              <p>
+                數位內容開通後原則上不退費；若因系統錯誤無法正常查看內容，請來信{' '}
+                <a
+                  href={`mailto:${CONTACT_EMAIL}`}
+                  className="text-[#FFE184] underline underline-offset-2"
+                >
+                  {CONTACT_EMAIL}
+                </a>
+                ，我們會優先協助修復或重新開通，仍無法提供時辦理退款。
+              </p>
+            </section>
+          </>
+        )}
+      </main>
+
+      <SiteFooter onNavigateLegal={onNavigateLegal} />
+    </div>
+  );
+};
