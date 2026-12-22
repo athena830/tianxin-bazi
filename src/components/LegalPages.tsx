@@ -18,7 +18,7 @@ interface LegalPageProps {
 }
 
 const CONTACT_EMAIL = 'yurain9283@gmail.com';
-const EFFECTIVE_DATE = '2026-12-21';
+const EFFECTIVE_DATE = '2026-12-22';
 
 export const LegalPages: React.FC<LegalPageProps> = ({
   route,
@@ -67,7 +67,7 @@ export const LegalPages: React.FC<LegalPageProps> = ({
               {[
                 {
                   title: '一、服務內容',
-                  body: '本服務提供八字命盤、象棋卜卦命盤、行動月曆等數位內容，僅供傳統文化參考與自我反思，不構成醫療、法律、投資理財或其他重大人生決策之專業建議。',
+                  body: '本服務提供八字命盤、象棋卜卦命盤、感情正緣、行動月曆等數位內容，僅供傳統文化參考與自我反思，不保證感情遇見或特定時間準確性、不鼓勵介入他人關係，亦不構成醫療、法律、投資理財或其他重大人生決策之專業建議。',
                 },
                 {
                   title: '二、帳號與使用資格',
@@ -156,7 +156,7 @@ export const LegalPages: React.FC<LegalPageProps> = ({
                 },
                 {
                   title: '二、使用目的',
-                  body: '所蒐集之資料僅用於產生與保存您的八字／象棋命盤、行動月曆計算、個人收藏庫隔離顯示、付款驗證開通及客服問題回覆。',
+                  body: '所蒐集之資料僅用於產生與保存您的八字／象棋命盤、感情正緣解析、行動月曆計算、個人收藏庫隔離顯示、付款驗證開通及客服問題回覆。',
                 },
                 {
                   title: '三、保存期間',
