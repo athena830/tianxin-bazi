@@ -63,12 +63,12 @@ const LoveClothBanner: React.FC<{ line1: string; line2: string }> = ({ line1, li
       alt="天使仙仙與惡魔姑姑拉布條"
       className="w-full h-full object-cover"
     />
-    {/* Text sits strictly inside the central blank ivory cloth zone — never covers either character's face */}
-    <div className="absolute left-[27%] right-[27%] top-[44%] bottom-[16%] flex flex-col items-center justify-center text-center px-1.5">
-      <p className="font-serif-tc text-xs sm:text-[13px] font-black text-[#2C141A] leading-tight">
+    {/* Text sits strictly inside the central blank ivory cloth zone (58%–81% height, 32%–68% width) */}
+    <div className="absolute left-[32%] right-[32%] top-[58%] bottom-[19%] flex flex-col items-center justify-center text-center px-1">
+      <p className="font-serif-tc text-[11px] sm:text-xs font-black text-[#2C141A] leading-tight">
         {line1}
       </p>
-      <p className="font-serif-tc text-xs sm:text-[13px] font-black text-[#A81430] leading-tight mt-0.5">
+      <p className="font-serif-tc text-[11px] sm:text-xs font-black text-[#A81430] leading-tight mt-0.5">
         {line2}
       </p>
     </div>
