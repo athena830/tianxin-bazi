@@ -1056,33 +1056,20 @@ export default function App() {
               <div className="pt-1 space-y-2">
                 <button
                   type="button"
-                  onClick={handleOpenStandaloneCalendar}
+                  onClick={() =>
+                    lineUser
+                      ? handleOpenStandaloneCalendar()
+                      : handleOpenCalendar(demoReport, 'home')
+                  }
                   className="w-full py-3.5 rounded-xl bg-gradient-to-r from-[#D4AF37] to-[#B68E25] text-[#170C10] font-black text-sm shadow-xl hover:brightness-110 active:scale-[0.99] transition flex items-center justify-center gap-2"
                 >
-                  <Calendar className="w-4 h-4" /> 開啟行動月曆（NT$49／年）
+                  <Calendar className="w-4 h-4" /> 進入行動月曆（免費預覽）
                 </button>
 
                 <div className="flex items-center justify-center text-center text-[11px] bg-black/55 rounded-lg py-1.5 px-3 border border-[#D4AF37]/30">
                   <span className="text-[#F3D57C] font-bold leading-snug">
                     本月＋下個月免費，NT$49 解鎖一整年（原價 NT$99／年・不自動扣款）
                   </span>
-                </div>
-
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => handleOpenCalendar(demoReport, 'home')}
-                    className="py-2.5 px-2 rounded-xl bg-black/65 backdrop-blur-md border border-[#D4AF37]/40 text-[#F3D57C] text-xs font-bold hover:bg-black/80 transition"
-                  >
-                    先看月曆範例預覽 ›
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleOpenNewQuickChess}
-                    className="py-2.5 px-2 rounded-xl bg-black/60 backdrop-blur-md border border-white/20 text-white text-xs font-bold hover:border-[#C81E3A] transition"
-                  >
-                    ♟️ 象棋單卦快占
-                  </button>
                 </div>
               </div>
             </div>
