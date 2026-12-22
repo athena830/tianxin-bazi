@@ -62,7 +62,7 @@ export const CALENDAR_PRODUCT_PRICING = {
 
 export const LOVE_PRODUCT_PRICING = {
   /** Configurable price (pending final confirmation from 玉盈; single source of truth for frontend & Worker) */
-  CURRENT_PRICE: 399,
+  CURRENT_PRICE: 299,
   ORIGINAL_PRICE: 680,
   LABEL: '感情正緣',
   SUBTITLE: '八字 × 桃花格・天使仙仙 × 惡魔姑姑',
