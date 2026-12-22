@@ -600,6 +600,10 @@ export default function App() {
           setPrefillBirthProfile(null);
           setView('onboarding');
         }}
+        onOpenLove={() => {
+          handleBackHome();
+          handleOpenStandaloneLove(undefined, 'home');
+        }}
         onOpenCalendar={() => {
           handleBackHome();
           handleOpenStandaloneCalendar();
