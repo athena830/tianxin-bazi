@@ -435,7 +435,7 @@ export function generateLoveFullReading(
   const sections: LoveSectionBlock[] = [
     {
       id: 'style',
-      badge: '第一節',
+      badge: '第 3 頁',
       title: '你在愛裡的樣子',
       bannerLine1: profile.banner1,
       bannerLine2: profile.banner2,
@@ -455,7 +455,7 @@ export function generateLoveFullReading(
     },
     {
       id: 'soulmate',
-      badge: '第二節',
+      badge: '第 4 頁',
       title: '正緣檔案',
       bannerLine1: '對的人不必讓你踮腳',
       bannerLine2: '他會剛剛好接住你',
@@ -474,7 +474,7 @@ export function generateLoveFullReading(
     },
     {
       id: 'timing',
-      badge: '第三節',
+      badge: '第 5 頁',
       title: '正緣時間',
       bannerLine1: '花有花開的節氣',
       bannerLine2: '你只需要在對的時候出現',
@@ -493,7 +493,7 @@ export function generateLoveFullReading(
     },
     {
       id: 'pitfalls',
-      badge: '第四節',
+      badge: '第 6 頁',
       title: '避雷指南',
       bannerLine1: '心軟是善良',
       bannerLine2: '看清才不會受傷',
@@ -511,7 +511,7 @@ export function generateLoveFullReading(
     },
     {
       id: 'actions',
-      badge: '第五節',
+      badge: '第 7 頁',
       title: '今年可以做的三件事',
       bannerLine1: '先把日子過成喜歡的樣子',
       bannerLine2: '愛就會順著光走進來',

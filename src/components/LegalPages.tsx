@@ -214,7 +214,7 @@ export const LegalPages: React.FC<LegalPageProps> = ({
             <div className="space-y-2">
               <h1 className="font-serif-tc text-2xl font-black text-white">收費說明</h1>
               <p className="text-xs text-zinc-300 leading-relaxed">
-                天心仙姑八字所有收費項目公開透明、不自動扣款，每筆付款僅解鎖單一命盤之對應數位內容，永久綁定您的 LINE 帳號。
+                天心仙姑八字所有收費項目公開透明、不自動扣款，每筆付款僅解鎖單一命盤之對應數位內容，綁定您的 LINE 帳號（使用期限依各方案：終身命盤與感情正緣一次付費永久使用，行動月曆為購買日起算一年）。
               </p>
             </div>
 
@@ -243,7 +243,9 @@ export const LegalPages: React.FC<LegalPageProps> = ({
               </div>
 
               <div className="rounded-xl bg-black/35 border border-[#D4AF37]/30 px-3 py-2 text-[11px] text-[#FFE184] leading-relaxed">
-                {lifePrice.priceBannerText}
+                {lifePrice.isPromo
+                  ? `終身命盤・年末感謝祭 NT$${lifePrice.promoPrice}，到 2027-01-31 止，2027-02-01 起恢復 NT$${lifePrice.regularPrice}（原價 NT$${lifePrice.originalPrice.toLocaleString('en-US')}）`
+                  : lifePrice.priceBannerText}
               </div>
 
               <ul className="text-xs text-zinc-200 space-y-1.5 leading-relaxed">
