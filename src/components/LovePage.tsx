@@ -1134,76 +1134,9 @@ export const LovePage: React.FC<LovePageProps> = ({
                   </section>
                 )}
 
-                {/* === UNLOCKED FULL READING (PAGINATED 6-PAGE READER + TOC + THIS MONTH PEACH DAYS) === */}
+                {/* === UNLOCKED FULL READING (PAGINATED 7-PAGE READER + TOC + THIS MONTH PEACH DAYS) === */}
                 {effectiveUnlocked && fullReading && effectivePeachPieces && (
                   <div className="space-y-4">
-                    {/* Reader Top Bar: Progress + Table of Contents (目錄) */}
-                    <section className="rounded-2xl bg-[#18121E] border border-[#D4AF37]/40 p-3.5 space-y-2.5 shadow-xl">
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="min-w-0">
-                          <p className="text-[10px] font-bold text-[#F3D57C] tracking-wider">
-                            第 {readingPage + 1} / {LOVE_BOOK_CHAPTERS.length} 頁
-                          </p>
-                          <p className="font-serif-tc text-sm font-black text-white truncate">
-                            {LOVE_BOOK_CHAPTERS[readingPage].title}
-                          </p>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => setTocOpen((v) => !v)}
-                          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition shrink-0 ${
-                            tocOpen
-                              ? 'bg-[#D4AF37] text-[#170C10] border-[#F3D57C]'
-                              : 'bg-white/[0.06] text-[#F3D57C] border-[#D4AF37]/40 hover:bg-[#D4AF37]/15'
-                          }`}
-                        >
-                          <BookOpen className="w-3.5 h-3.5" />
-                          {tocOpen ? '收合目錄' : '目錄'}
-                        </button>
-                      </div>
-
-                      {/* Progress Bar */}
-                      <div className="w-full h-1.5 rounded-full bg-white/10 overflow-hidden">
-                        <div
-                          className="h-full rounded-full bg-gradient-to-r from-[#C81E3A] to-[#F3D57C] transition-all duration-300"
-                          style={{
-                            width: `${((readingPage + 1) / LOVE_BOOK_CHAPTERS.length) * 100}%`,
-                          }}
-                        />
-                      </div>
-
-                      {/* Expandable Table of Contents Drawer */}
-                      {tocOpen && (
-                        <div className="pt-2 border-t border-white/10 grid grid-cols-1 gap-1.5">
-                          {LOVE_BOOK_CHAPTERS.map((ch) => {
-                            const isCurrent = ch.page === readingPage;
-                            return (
-                              <button
-                                key={ch.page}
-                                type="button"
-                                onClick={() => goToReadingPage(ch.page)}
-                                className={`w-full text-left px-3 py-2 rounded-xl text-xs font-bold flex items-center justify-between border transition ${
-                                  isCurrent
-                                    ? 'bg-[#C81E3A]/30 border-[#FF5C85] text-white'
-                                    : 'bg-white/[0.03] border-white/10 text-zinc-300 hover:bg-white/[0.08]'
-                                }`}
-                              >
-                                <span className="flex items-center gap-2">
-                                  <span className="text-[10px] font-black text-[#F3D57C]">
-                                    {ch.label}
-                                  </span>
-                                  <span>{ch.title}</span>
-                                </span>
-                                {isCurrent && (
-                                  <span className="text-[10px] text-[#FF9BB0]">目前頁面</span>
-                                )}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      )}
-                    </section>
-
                     {/* === PAGE 1: 專屬感情正緣封面（大圖只在第 1 頁出現，與終身命盤一致） === */}
                     {readingPage === 0 && (
                       <section className="relative rounded-3xl overflow-hidden shadow-2xl border border-[#D4AF37]/45 bg-[#120B10]">
@@ -1474,6 +1407,73 @@ export const LovePage: React.FC<LovePageProps> = ({
                         </button>
                       )}
                     </div>
+
+                    {/* Reader Bottom Bar: Page Indicator + Progress + Table of Contents (目錄) */}
+                    <section className="rounded-2xl bg-[#18121E] border border-[#D4AF37]/40 p-3.5 space-y-2.5 shadow-xl">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="text-[10px] font-bold text-[#F3D57C] tracking-wider">
+                            第 {readingPage + 1} / {LOVE_BOOK_CHAPTERS.length} 頁
+                          </p>
+                          <p className="font-serif-tc text-sm font-black text-white truncate">
+                            {LOVE_BOOK_CHAPTERS[readingPage].title}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setTocOpen((v) => !v)}
+                          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition shrink-0 ${
+                            tocOpen
+                              ? 'bg-[#D4AF37] text-[#170C10] border-[#F3D57C]'
+                              : 'bg-white/[0.06] text-[#F3D57C] border-[#D4AF37]/40 hover:bg-[#D4AF37]/15'
+                          }`}
+                        >
+                          <BookOpen className="w-3.5 h-3.5" />
+                          {tocOpen ? '收合目錄' : '目錄'}
+                        </button>
+                      </div>
+
+                      {/* Progress Bar */}
+                      <div className="w-full h-1.5 rounded-full bg-white/10 overflow-hidden">
+                        <div
+                          className="h-full rounded-full bg-gradient-to-r from-[#C81E3A] to-[#F3D57C] transition-all duration-300"
+                          style={{
+                            width: `${((readingPage + 1) / LOVE_BOOK_CHAPTERS.length) * 100}%`,
+                          }}
+                        />
+                      </div>
+
+                      {/* Expandable Table of Contents Drawer */}
+                      {tocOpen && (
+                        <div className="pt-2 border-t border-white/10 grid grid-cols-1 gap-1.5">
+                          {LOVE_BOOK_CHAPTERS.map((ch) => {
+                            const isCurrent = ch.page === readingPage;
+                            return (
+                              <button
+                                key={ch.page}
+                                type="button"
+                                onClick={() => goToReadingPage(ch.page)}
+                                className={`w-full text-left px-3 py-2 rounded-xl text-xs font-bold flex items-center justify-between border transition ${
+                                  isCurrent
+                                    ? 'bg-[#C81E3A]/30 border-[#FF5C85] text-white'
+                                    : 'bg-white/[0.03] border-white/10 text-zinc-300 hover:bg-white/[0.08]'
+                                }`}
+                              >
+                                <span className="flex items-center gap-2">
+                                  <span className="text-[10px] font-black text-[#F3D57C]">
+                                    {ch.label}
+                                  </span>
+                                  <span>{ch.title}</span>
+                                </span>
+                                {isCurrent && (
+                                  <span className="text-[10px] text-[#FF9BB0]">目前頁面</span>
+                                )}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </section>
                   </div>
                 )}
               </>
