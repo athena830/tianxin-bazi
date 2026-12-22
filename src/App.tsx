@@ -1000,9 +1000,9 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => handleOpenStandaloneLove(undefined, 'home')}
-                  className="w-full py-3.5 rounded-xl bg-gradient-to-r from-[#C81E3A] to-[#9E142C] text-white font-black text-sm crimson-glow hover:brightness-110 active:scale-[0.99] transition flex items-center justify-center gap-2"
+                  className="w-full py-3.5 rounded-xl bg-gradient-to-r from-[#E85D90] to-[#C83B72] text-white font-black text-sm shadow-[0_0_24px_rgba(232,93,144,0.45)] hover:brightness-110 active:scale-[0.99] transition flex items-center justify-center gap-2"
                 >
-                  <Heart className="w-4 h-4 fill-[#F3D57C] text-[#F3D57C]" /> 進入感情正緣（免費預覽）
+                  <Heart className="w-4 h-4 fill-[#FFE0EC] text-[#FFE0EC]" /> 進入感情正緣（免費預覽）
                 </button>
 
                 <div className="flex items-center justify-center text-center text-[11px] bg-black/55 rounded-lg py-1.5 px-3 border border-[#D4AF37]/30">
