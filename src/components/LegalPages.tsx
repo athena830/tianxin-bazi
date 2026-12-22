@@ -261,22 +261,22 @@ export const LegalPages: React.FC<LegalPageProps> = ({
             </section>
 
             {/* 2. 感情正緣 */}
-            <section className="rounded-2xl bg-gradient-to-b from-[#281320] to-[#15121B] border border-rose-400/50 p-4 space-y-3">
+            <section className="rounded-2xl bg-gradient-to-b from-[#2E1626] via-[#211320] to-[#15121B] border border-[#FF85B3]/65 shadow-[0_0_24px_rgba(255,133,179,0.12)] p-4 space-y-3">
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#C81E3A]/25 text-[#FF9BB0] font-bold">
+                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#FF85B3]/20 border border-[#FF85B3]/45 text-[#FFC2DA] font-bold">
                     獨立戀愛解盤・一次付費永久保存
                   </span>
                   <h2 className="font-serif-tc text-lg font-black text-white mt-1.5">
                     感情正緣
                   </h2>
-                  <p className="text-[11px] text-zinc-300 mt-0.5">
+                  <p className="text-[11px] text-[#FFD6E6]/90 mt-0.5">
                     八字＋桃花格｜天使仙仙 × 惡魔姑姑，免費預覽感情特質與正緣區間
                   </p>
                 </div>
                 <div className="text-right shrink-0">
-                  <p className="text-[10px] text-zinc-400">單一命盤</p>
-                  <p className="font-serif-tc text-2xl font-black text-[#F3D57C]">
+                  <p className="text-[10px] text-[#FFC2DA]/80">單一命盤</p>
+                  <p className="font-serif-tc text-2xl font-black text-[#FFA6C9]">
                     NT${LOVE_PRODUCT_PRICING.CURRENT_PRICE}
                   </p>
                 </div>
@@ -291,9 +291,9 @@ export const LegalPages: React.FC<LegalPageProps> = ({
               <button
                 type="button"
                 onClick={onOpenLove}
-                className="w-full py-2.5 rounded-xl bg-gradient-to-r from-[#C81E3A] to-[#9E142C] text-white text-xs font-bold flex items-center justify-center gap-1.5 hover:brightness-110 transition"
+                className="w-full py-2.5 rounded-xl bg-gradient-to-r from-[#E85D90] to-[#C83B72] text-white text-xs font-bold flex items-center justify-center gap-1.5 hover:brightness-110 transition shadow-lg"
               >
-                <Heart className="w-3.5 h-3.5 fill-[#F3D57C] text-[#F3D57C]" /> 前往進入感情正緣（免費預覽）
+                <Heart className="w-3.5 h-3.5 fill-[#FFE0EC] text-[#FFE0EC]" /> 前往進入感情正緣（免費預覽）
               </button>
             </section>
 
