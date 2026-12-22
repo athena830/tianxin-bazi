@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { AlertTriangle, Calendar, Sparkles, X } from 'lucide-react';
+import { AlertTriangle, Sparkles, X } from 'lucide-react';
 import type { CalendarType, Gender } from '../types/bazi';
 import { CITY_LONGITUDES } from '../lib/baziEngine';
 
@@ -19,6 +19,7 @@ interface CalendarBirthModalProps {
   open: boolean;
   mode: 'create' | 'correct';
   initial?: Partial<CalendarBirthFormValue>;
+  submitLabel?: string;
   submitting?: boolean;
   error?: string | null;
   onClose: () => void;
@@ -63,6 +64,7 @@ export const CalendarBirthModal: React.FC<CalendarBirthModalProps> = ({
   open,
   mode,
   initial,
+  submitLabel,
   submitting = false,
   error = null,
   onClose,
@@ -149,9 +151,9 @@ export const CalendarBirthModal: React.FC<CalendarBirthModalProps> = ({
       <div className="w-full max-w-[430px] max-h-[92vh] bg-[#12101A] border border-[#D4AF37]/40 rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden shadow-2xl">
         <div className="px-4 py-3.5 border-b border-white/10 flex items-center justify-between gap-2 bg-[#1A1424]">
           <div className="flex items-center gap-2">
-            <Calendar className="w-4 h-4 text-[#F3D57C]" />
+            <Sparkles className="w-4 h-4 text-[#F3D57C]" />
             <h3 className="font-serif-tc text-sm font-black text-white">
-              {mode === 'correct' ? '生辰填錯・免費修正一次' : '輸入生辰・開啟專屬行動月曆'}
+              {mode === 'correct' ? '生辰填錯・免費修正一次' : '建立個人生辰資料'}
             </h3>
           </div>
           <button
@@ -169,12 +171,12 @@ export const CalendarBirthModal: React.FC<CalendarBirthModalProps> = ({
             <div className="rounded-xl bg-amber-500/15 border border-amber-400/45 p-3 text-[11px] text-amber-100 leading-relaxed flex items-start gap-2">
               <AlertTriangle className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" />
               <p>
-                每份已解鎖命盤提供<strong>免費修正生辰 1 次</strong>（不需再付 NT$49），修正後立即重新計算全年好日子，修正紀錄將留存後台備查，請確認無誤再送出。
+                每份已解鎖命盤提供<strong>免費修正生辰 1 次</strong>（不需重複付費），修正後將立即重新計算八字內容，修正紀錄會留存後台備查，請確認無誤再送出。
               </p>
             </div>
           ) : (
             <p className="text-xs text-zinc-300 leading-relaxed">
-              這份生辰將綁定於您的 LINE 帳號，送出後立即免費看<strong className="text-[#F3D57C]">本月＋下個月好日子</strong>，未來升級「終身命盤」也會沿用同一份生辰。
+              這份生辰將綁定於您的 LINE 帳號，送出後即可立即開啟個人化預覽，未來使用<strong className="text-[#F3D57C]">終身命盤、感情正緣或其他個人服務</strong>時也會直接沿用，免重複填寫。
             </p>
           )}
 
@@ -366,7 +368,7 @@ export const CalendarBirthModal: React.FC<CalendarBirthModalProps> = ({
               ? '儲存並計算中…'
               : mode === 'correct'
               ? '確認修正生辰（限一次・重新計算）'
-              : '立即看我的本月＋下個月好日子'}
+              : submitLabel || '儲存生辰並開始查看'}
           </button>
         </form>
       </div>

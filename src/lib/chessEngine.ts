@@ -630,6 +630,43 @@ export function draw32LifePieces(): ChessPiece[] {
 }
 
 /**
+ * Extract the 5 Peach Blossom (情感格 / stage 2) pieces in [中, 左, 右, 上, 下] order from a 32-piece chart.
+ * Stage k=2 indices: 中=10, 左=9, 右=11, 上=8, 下=12.
+ */
+export function extractPeachPiecesFrom32(pieces32: ChessPiece[]): ChessPiece[] {
+  if (pieces32.length < 13) return [];
+  return [pieces32[10], pieces32[9], pieces32[11], pieces32[8], pieces32[12]];
+}
+
+/**
+ * Draw a 32-piece life chart while preserving the exact 5 locked Peach Blossom (桃花格) pieces
+ * in their original [中, 左, 右, 上, 下] positions (indices 10, 9, 11, 8, 12).
+ */
+export function draw32WithLockedPeach(lockedPeach5: ChessPiece[]): ChessPiece[] {
+  if (lockedPeach5.length !== 5) return draw32LifePieces();
+  const lockedIds = new Set(lockedPeach5.map((p) => p.index));
+  const remaining = ALL_PIECES.filter((p) => !lockedIds.has(p.index));
+  for (let i = remaining.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [remaining[i], remaining[j]] = [remaining[j], remaining[i]];
+  }
+  const result: ChessPiece[] = new Array(32);
+  // Lock stage 2 (情感格 / 桃花格): [0:中=10, 1:左=9, 2:右=11, 3:上=8, 4:下=12]
+  result[10] = lockedPeach5[0];
+  result[9] = lockedPeach5[1];
+  result[11] = lockedPeach5[2];
+  result[8] = lockedPeach5[3];
+  result[12] = lockedPeach5[4];
+
+  let cursor = 0;
+  for (let idx = 0; idx < 32; idx++) {
+    if (result[idx]) continue;
+    result[idx] = remaining[cursor++];
+  }
+  return result;
+}
+
+/**
  * Draw 5 unique physical pieces for a quick single-question divination
  */
 export function draw5QuickPieces(): ChessPiece[] {

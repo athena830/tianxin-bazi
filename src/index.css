@@ -1,5 +1,15 @@
 @import "tailwindcss";
 
+/* Slightly larger, more comfortable reading scale for Traditional Chinese on mobile without breaking layouts */
+@theme {
+  --text-xs: 0.84375rem;       /* 13.5px (was 12px) */
+  --text-xs--line-height: 1.6;
+  --text-sm: 0.9375rem;        /* 15px (was 14px) */
+  --text-sm--line-height: 1.65;
+  --text-base: 1.0625rem;      /* 17px (was 16px) */
+  --text-base--line-height: 1.65;
+}
+
 @layer base {
   :root {
     --font-sans: 'Noto Sans TC', -apple-system, BlinkMacSystemFont, sans-serif;
