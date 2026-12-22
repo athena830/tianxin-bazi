@@ -983,7 +983,7 @@ export default function App() {
             {/* Love Hero Copy + CTA */}
             <div className="absolute bottom-0 left-0 right-0 z-10 p-5 space-y-3">
               <p className="text-xs font-bold text-[#F3D57C] tracking-widest">
-                🌸 天使仙仙 👼 × 惡魔姑姑 😈｜八字＋桃花格
+                🌸 八字＋桃花格｜天使仙仙 👼 × 惡魔姑姑 😈
               </p>
               <h2 className="font-serif-tc text-2xl font-black text-white leading-snug">
                 他是不是喜歡我？醒醒吧。
