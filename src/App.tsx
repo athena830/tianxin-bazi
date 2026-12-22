@@ -1117,7 +1117,7 @@ export default function App() {
             <span
               className={`w-1.5 h-1.5 rounded-full ${heroSlide === 1 ? 'bg-[#FF6B8B]' : 'bg-zinc-500'}`}
             />
-            終身命盤 NT${lifePrice.currentPrice}
+            終身命盤
           </button>
           <button
             type="button"
@@ -1131,7 +1131,7 @@ export default function App() {
             <span
               className={`w-1.5 h-1.5 rounded-full ${heroSlide === 2 ? 'bg-[#F3D57C]' : 'bg-zinc-500'}`}
             />
-            行動月曆 NT$49/年
+            行動月曆
           </button>
         </div>
       </section>
