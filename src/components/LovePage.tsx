@@ -583,7 +583,7 @@ export const LovePage: React.FC<LovePageProps> = ({
                 ['birth_empty', '2.填生辰'],
                 ['free_preview', '3.免費預覽'],
                 ['draw_peach', '4.抽桃花格'],
-                ['full_reading', '5.完整5節'],
+                ['full_reading', '5.完整7頁'],
               ] as const
             ).map(([stepKey, label]) => {
               const active =
@@ -704,7 +704,7 @@ export const LovePage: React.FC<LovePageProps> = ({
                   angelSays: preview.angelSays,
                   devilSays: preview.devilSays,
                   chartSays:
-                    '登入並輸入你的出生資料後，這裡會依你的八字日主、夫妻宮與專屬桃花格，寫出只屬於你的完整五節感情解盤（含你在愛裡的樣子、正緣檔案、正緣時間、避雷指南、今年三件行動清單）。',
+                    '登入並輸入你的出生資料後，這裡會依你的八字日主、夫妻宮與專屬桃花格，寫出只屬於你的 7 頁完整戀愛解析與本月桃花日（含專屬桃花格總覽、你在愛裡的樣子、正緣檔案、正緣時間、避雷指南、今年三件行動清單與本月桃花日）。',
                   highlights: [
                     '本產品與終身命盤分開販售，不須先買終身命盤也能單獨開通',
                     '文化與自我反思參考，不保證遇見或特定時間',
@@ -725,7 +725,7 @@ export const LovePage: React.FC<LovePageProps> = ({
               </div>
               <ul className="space-y-1.5 text-[11px] text-zinc-300 leading-relaxed">
                 <li>• <strong className="text-white">免費預覽</strong>：LINE 登入填寫生辰，免費看感情特質一句話＋正緣年份區間模糊版。</li>
-                <li>• <strong className="text-white">完整版解鎖（NT${LOVE_PRODUCT_PRICING.CURRENT_PRICE}）</strong>：一次付款永久解鎖單一命盤（綁 LINE 帳號＋命盤），抽並鎖定「桃花格」展開完整五節個人化解析。</li>
+                <li>• <strong className="text-white">完整版解鎖（NT${LOVE_PRODUCT_PRICING.CURRENT_PRICE}）</strong>：一次付款永久解鎖單一命盤（綁 LINE 帳號＋命盤），抽並鎖定「桃花格」，展開 7 頁完整戀愛解析與本月桃花日。</li>
                 <li>• <strong className="text-white">與終身命盤分開販售</strong>：已買終身命盤者不自動包含本產品；若已有終身命盤，解鎖本產品後將直接沿用原盤的桃花格，不重抽。</li>
                 <li>• <strong className="text-white">付款與生辰修正</strong>：透過綠界科技（ECPay）安全收款；解鎖後若發現生辰填錯，可免費修正一次重算八字（不重抽桃花格）。</li>
               </ul>
@@ -912,7 +912,7 @@ export const LovePage: React.FC<LovePageProps> = ({
                             ? '直接沿用您原命盤的「桃花格」合參解盤（不重抽）'
                             : '解鎖後親手抽取「桃花格」並永久鎖定於這份命盤'}
                         </li>
-                        <li>• 完整五節個人化解析：你在愛裡的樣子、正緣檔案、正緣時間、避雷指南、今年三件行動清單</li>
+                        <li>• 7 頁完整戀愛解析與本月桃花日：專屬桃花格總覽、你在愛裡的樣子、正緣檔案、正緣時間、避雷指南、今年三件行動清單</li>
                         <li>• 與終身命盤分開販售；若日後升級終身命盤，這組桃花格將原樣保留</li>
                       </ul>
 
@@ -1296,7 +1296,7 @@ export const LovePage: React.FC<LovePageProps> = ({
                       <LoveSectionCard section={fullReading.sections[readingPage - 2]} />
                     )}
 
-                    {/* === PAGE 7: 第五節行動清單 + 本月桃花日清單 + 行動月曆推薦 === */}
+                    {/* === PAGE 7: 行動清單 + 本月桃花日清單 + 行動月曆推薦 === */}
                     {readingPage === 6 && (
                       <div className="space-y-4">
                         <LoveSectionCard section={fullReading.sections[4]} />
