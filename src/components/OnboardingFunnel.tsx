@@ -1045,7 +1045,7 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
             <div className="space-y-4">
               {lockedPeach5 && lockedPeach5.length === 5 && (
                 <div className="rounded-xl bg-[#2A1520] border border-[#E5A7B8]/50 px-3.5 py-2.5 text-[11px] text-[#FFD6E2] leading-relaxed">
-                  🌸 此命盤已於「感情正緣」鎖定桃花格五隻棋（
+                  🌸 此命盤已於「感情正緣」鎖定桃花格（
                   <strong className="text-white">
                     {lockedPeach5.map((p) => p.character).join('・')}
                   </strong>

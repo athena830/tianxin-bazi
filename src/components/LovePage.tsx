@@ -289,7 +289,7 @@ export const LovePage: React.FC<LovePageProps> = ({
     }
     setPeachPieces(res.peachPieces);
     setPeachSource(res.peachSource || 'love');
-    showToast('🌸 桃花格五隻棋已永久鎖定，感情正緣完整版已為你展開！');
+    showToast('🌸 桃花格已永久鎖定，感情正緣完整版已為你展開！');
   };
 
   const handleSubmitBirthModal = async (val: CalendarBirthFormValue) => {
@@ -349,7 +349,7 @@ export const LovePage: React.FC<LovePageProps> = ({
     setCanEditBirth(false);
     setBirthModalOpen(false);
     onBirthCorrected(chart.id, val);
-    showToast('✓ 已完成生辰修正並重算八字（原本鎖定的桃花格五隻棋維持不變）');
+    showToast('✓ 已完成生辰修正並重算八字（原本鎖定的桃花格維持不變）');
   };
 
   return (
@@ -396,7 +396,7 @@ export const LovePage: React.FC<LovePageProps> = ({
 
           <div className="absolute top-3 left-3 right-3 flex items-center justify-between pointer-events-none">
             <span className="px-3 py-1 rounded-full bg-black/65 backdrop-blur-md border border-[#FF9BB0]/45 text-[11px] font-bold text-[#FFD1DC]">
-              🌸 八字 × 桃花格五隻棋
+              🌸 八字 × 桃花格
             </span>
             <span className="px-2.5 py-1 rounded-full bg-[#C81E3A]/90 text-[10px] font-bold text-white">
               獨立戀愛解盤
@@ -414,7 +414,7 @@ export const LovePage: React.FC<LovePageProps> = ({
               </span>
             </h1>
             <p className="text-[11px] text-zinc-300 leading-relaxed">
-              天使仙仙懂你的心動，惡魔姑姑幫你看清現實，再用八字＋桃花格五隻棋陪你找到答案。
+              天使仙仙懂你的心動，惡魔姑姑幫你看清現實，再用八字＋桃花格陪你找到答案。
             </p>
           </div>
         </section>
@@ -428,7 +428,7 @@ export const LovePage: React.FC<LovePageProps> = ({
                 <ShieldCheck className="w-4 h-4 text-[#06C755]" /> 先用 LINE 登入，免費看你的感情特質預覽
               </p>
               <p className="text-[11px] text-zinc-300 leading-relaxed">
-                登入後輸入（或帶入）生辰，即可免費看你的雙聲音感情特質＋正緣年份區間；付費解鎖後才會抽取並永久綁定你的「桃花格五隻棋」。
+                登入後輸入（或帶入）生辰，即可免費看你的雙聲音感情特質＋正緣年份區間；付費解鎖後才會抽取並永久綁定你的「桃花格」。
               </p>
               <button
                 type="button"
@@ -454,7 +454,7 @@ export const LovePage: React.FC<LovePageProps> = ({
                   angelSays: preview.angelSays,
                   devilSays: preview.devilSays,
                   chartSays:
-                    '登入並輸入你的出生資料後，這裡會依你的八字日主、夫妻宮與專屬桃花格五隻棋，寫出只屬於你的完整五節感情解盤（含你在愛裡的樣子、正緣檔案、正緣時間、避雷指南、今年三件行動清單）。',
+                    '登入並輸入你的出生資料後，這裡會依你的八字日主、夫妻宮與專屬桃花格，寫出只屬於你的完整五節感情解盤（含你在愛裡的樣子、正緣檔案、正緣時間、避雷指南、今年三件行動清單）。',
                   highlights: [
                     '本產品與終身命盤分開販售，不須先買終身命盤也能單獨開通',
                     '文化與自我反思參考，不保證遇見或特定時間',
@@ -475,8 +475,8 @@ export const LovePage: React.FC<LovePageProps> = ({
               </div>
               <ul className="space-y-1.5 text-[11px] text-zinc-300 leading-relaxed">
                 <li>• <strong className="text-white">免費預覽</strong>：LINE 登入填寫生辰，免費看感情特質雙聲音各一句＋正緣年份區間模糊版。</li>
-                <li>• <strong className="text-white">完整版解鎖（NT${LOVE_PRODUCT_PRICING.CURRENT_PRICE}）</strong>：一次付款永久解鎖單一命盤（綁 LINE 帳號＋命盤），抽並鎖定「桃花格五隻棋」展開完整五節個人化解析。</li>
-                <li>• <strong className="text-white">與終身命盤分開販售</strong>：已買終身命盤者不自動包含本產品；若已有終身命盤，解鎖本產品後將直接沿用原盤的桃花格五隻棋，不重抽。</li>
+                <li>• <strong className="text-white">完整版解鎖（NT${LOVE_PRODUCT_PRICING.CURRENT_PRICE}）</strong>：一次付款永久解鎖單一命盤（綁 LINE 帳號＋命盤），抽並鎖定「桃花格」展開完整五節個人化解析。</li>
+                <li>• <strong className="text-white">與終身命盤分開販售</strong>：已買終身命盤者不自動包含本產品；若已有終身命盤，解鎖本產品後將直接沿用原盤的桃花格，不重抽。</li>
                 <li>• <strong className="text-white">付款與生辰修正</strong>：透過綠界科技（ECPay）安全收款；解鎖後若發現生辰填錯，可免費修正一次重算八字（不重抽桃花格）。</li>
               </ul>
             </section>
@@ -659,11 +659,11 @@ export const LovePage: React.FC<LovePageProps> = ({
                         <li>
                           •{' '}
                           {hasFullLifeReport || peachPieces
-                            ? '直接沿用您原命盤的「桃花格五隻棋」合參解盤（不重抽）'
-                            : '解鎖後親手抽取「桃花格五隻棋」並永久鎖定於這份命盤'}
+                            ? '直接沿用您原命盤的「桃花格」合參解盤（不重抽）'
+                            : '解鎖後親手抽取「桃花格」並永久鎖定於這份命盤'}
                         </li>
                         <li>• 完整五節雙聲音解盤：你在愛裡的樣子、正緣檔案、正緣時間、避雷指南、今年三件行動清單</li>
-                        <li>• 與終身命盤分開販售；若日後升級終身命盤，這組桃花格五隻棋將原樣保留</li>
+                        <li>• 與終身命盤分開販售；若日後升級終身命盤，這組桃花格將原樣保留</li>
                       </ul>
 
                       {payError && (
@@ -699,7 +699,7 @@ export const LovePage: React.FC<LovePageProps> = ({
                         <CheckCircle2 className="w-3.5 h-3.5" /> 已解鎖・最後一步
                       </span>
                       <h2 className="font-serif-tc text-xl font-black text-white">
-                        親手抽出你的「桃花格五隻棋」
+                        親手抽出你的「桃花格」
                       </h2>
                       <p className="text-xs text-zinc-300 leading-relaxed">
                         請靜下心想著自己的感情，依序點擊翻開 5 顆象棋（中 → 左 → 右 → 上 → 下）。鎖定後將永久屬於這份命盤，不重抽、不換棋。
@@ -844,7 +844,7 @@ export const LovePage: React.FC<LovePageProps> = ({
                         ? '正在鎖定桃花格並展開解盤…'
                         : revealedCount < 5
                         ? `請依序翻開第 ${revealedCount + 1} 顆（${POSITION_LABELS[revealedCount]}）`
-                        : '鎖定這五隻桃花格棋・展開完整感情正緣'}
+                        : '鎖定這組桃花格・展開完整感情正緣'}
                     </button>
                   </section>
                 )}
@@ -856,7 +856,7 @@ export const LovePage: React.FC<LovePageProps> = ({
                     <section className="rounded-3xl bg-[#18121B] border border-[#D4AF37]/40 p-4 space-y-3 shadow-xl">
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-xs font-black text-[#F3D57C]">
-                          🌸 專屬桃花格五隻棋（已鎖定）
+                          🌸 專屬桃花格（已鎖定）
                         </span>
                         <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#C81E3A]/25 border border-[#C81E3A]/45 text-[#FF9BB0] font-bold">
                           {peachSource === 'lifetime' ? '沿用終身命盤桃花格' : '感情正緣鎖定'}

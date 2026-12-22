@@ -65,7 +65,7 @@ export const LOVE_PRODUCT_PRICING = {
   CURRENT_PRICE: 399,
   ORIGINAL_PRICE: 680,
   LABEL: '感情正緣',
-  SUBTITLE: '八字 × 桃花格五隻棋・天使仙仙與惡魔姑姑雙聲音解盤',
+  SUBTITLE: '八字 × 桃花格・天使仙仙與惡魔姑姑雙聲音解盤',
   IS_COMING_SOON: false,
 } as const;
 

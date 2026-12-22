@@ -256,7 +256,7 @@ export default function App() {
         } else if (paymentProduct === 'calendar_annual' || paymentProduct === 'calendar_2027') {
           showAuthToast('🎉 付款成功！行動月曆已為您解鎖／續費一整年，隨時可下載 .ics');
         } else if (paymentProduct === 'love_report') {
-          showAuthToast('🌸 付款成功！感情正緣完整版已為您解鎖，快來抽取桃花格五隻棋');
+          showAuthToast('🌸 付款成功！感情正緣完整版已為您解鎖，快來抽取桃花格');
         } else if (paymentProduct === 'life_report') {
           showAuthToast('🎉 付款成功！正在為您啟封專屬 18 頁終身命盤…');
         } else {
@@ -859,8 +859,8 @@ export default function App() {
           <div className="relative w-full shrink-0 snap-center overflow-hidden">
             <SafeImage
               src="/images/love-hero-home.jpg"
-              alt="感情正緣｜八字 × 桃花格五隻棋"
-              fallbackTitle="感情正緣｜八字 × 桃花格五隻棋"
+              alt="感情正緣｜八字 × 桃花格"
+              fallbackTitle="感情正緣｜八字 × 桃花格"
               className="w-full aspect-[3/4]"
               imgClassName="w-full h-full object-cover object-top"
             />
@@ -889,12 +889,12 @@ export default function App() {
             {/* Love Hero Copy + CTA */}
             <div className="absolute bottom-0 left-0 right-0 z-10 p-5 space-y-3">
               <p className="text-xs font-bold text-[#F3D57C] tracking-widest">
-                🌸 天使仙仙 👼 × 惡魔姑姑 😈｜八字＋桃花格五隻棋
+                🌸 天使仙仙 👼 × 惡魔姑姑 😈｜八字＋桃花格
               </p>
               <h1 className="font-serif-tc text-2xl font-black text-white leading-snug">
                 他一定是喜歡我？醒醒吧。
                 <span className="block text-[13px] font-normal text-zinc-200 mt-1.5 leading-relaxed">
-                  你的正緣，什麼時候出現？先免費看感情特質雙聲音預覽，付費抽桃花格五隻棋展開完整解盤
+                  你的正緣，什麼時候出現？先免費看感情特質雙聲音預覽，付費抽桃花格展開完整解盤
                 </span>
               </h1>
 

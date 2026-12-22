@@ -72,7 +72,7 @@ export async function lockPeachPieces(
       error?: string;
     };
     if (!res.ok || !data?.ok) {
-      return { ok: false, error: data?.error || '無法鎖定桃花格五隻棋，請稍後再試' };
+      return { ok: false, error: data?.error || '無法鎖定桃花格，請稍後再試' };
     }
     return data;
   } catch {

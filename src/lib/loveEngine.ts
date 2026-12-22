@@ -313,7 +313,7 @@ export function generateLovePreview(input: BirthInput, chart: BaziChart): LovePr
     angelSays: profile.angelStyle,
     devilSays: profile.devilStyle,
     vagueYearWindow: timing.vagueWindow,
-    vagueTimingNote: `從你的八字日主與夫妻宮氣場來看，${timing.vagueWindow}是情感能量相對容易流動的區間（完整版將結合你的「桃花格五隻棋」展開年份節奏與主動月份）。`,
+    vagueTimingNote: `從你的八字日主與夫妻宮氣場來看，${timing.vagueWindow}是情感能量相對容易流動的區間（完整版將結合你的「桃花格」展開年份節奏與主動月份）。`,
   };
 }
 
@@ -333,7 +333,7 @@ function describePeachOverlay(analysis: CrossAnalysis): {
   const centerChar = analysis.pieces[0]?.character || '棋';
   const formationLabel = names.length > 0 ? names.slice(0, 3).join('、') : '平穩蓄勢格';
 
-  const summary = `桃花格五隻棋以「${centerChar}」坐鎮中宮，呈現【${formationLabel}】（收穫 ${analysis.gains} ／ 付出 ${analysis.losses}）。`;
+  const summary = `桃花格以「${centerChar}」坐鎮中宮，呈現【${formationLabel}】（收穫 ${analysis.gains} ／ 付出 ${analysis.losses}）。`;
 
   const styleAddOn = gainsHigher
     ? `桃花格收穫高於付出（${analysis.gains} vs ${analysis.losses}），代表你在感情裡只要保持真實自我，就容易吸引願意雙向奔赴的人，不必刻意討好。`
@@ -378,7 +378,7 @@ export function generateLoveFullReading(
       bannerLine2: profile.banner2,
       angelSays: profile.angelStyle,
       devilSays: profile.devilStyle,
-      chartSays: `${profile.loveStyle}\n\n${profile.attractedTo}\n\n結合你的桃花格五隻棋：${peach.styleAddOn}`,
+      chartSays: `${profile.loveStyle}\n\n${profile.attractedTo}\n\n結合你的桃花格：${peach.styleAddOn}`,
       highlights: [
         `八字日主：${chart.dayMaster}${chart.dayMasterWuxing}（${chart.strength}）`,
         `夫妻宮地支：${chart.pillars.day.zhi}｜喜用五行：${chart.favorableElements.join('、')}`,
@@ -435,7 +435,7 @@ export function generateLoveFullReading(
       bannerLine2: '愛就會順著光走進來',
       angelSays: '每一小步溫柔的改變，都在讓你離更舒服的感情更近一點。',
       devilSays: '看完了要真的去做，不要收藏起來就當作自己努力過了喔！',
-      chartSays: `依你的八字喜用神（${chart.favorableElements.join('、')}）與桃花格五隻棋，今年最適合從三個具體小行動開始，把感情磁場調回輕鬆又清醒的頻率：\n\n${peach.actionAddOn}`,
+      chartSays: `依你的八字喜用神（${chart.favorableElements.join('、')}）與桃花格，今年最適合從三個具體小行動開始，把感情磁場調回輕鬆又清醒的頻率：\n\n${peach.actionAddOn}`,
       highlights: profile.actions,
     },
   ];
