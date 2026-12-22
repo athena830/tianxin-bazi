@@ -992,44 +992,41 @@ export const LovePage: React.FC<LovePageProps> = ({
                     </div>
 
                     {/* 5-Piece Cross Grid: 上(3), 左(1) 中(0) 右(2), 下(4) */}
-                    <div className="grid grid-cols-3 gap-2.5 max-w-[240px] mx-auto py-2">
+                    <div className="grid grid-cols-3 gap-y-3 gap-x-2 max-w-[240px] mx-auto py-2 place-items-center">
                       <div />
                       {([3] as const).map((posIdx) => {
                         const revealed = posIdx < revealedCount;
                         const isNext = posIdx === revealedCount;
                         const pc = draftDeck5[posIdx];
                         return (
-                          <button
-                            key={posIdx}
-                            type="button"
-                            onClick={() => handleRevealPeachSlot(posIdx)}
-                            className={`aspect-square rounded-2xl border-2 flex flex-col items-center justify-center transition ${
-                              revealed
-                                ? 'bg-[#FFF7E8] border-[#D4AF37] shadow-lg'
-                                : isNext
-                                ? 'bg-[#C81E3A]/30 border-[#FF5C85] animate-pulse cursor-pointer'
-                                : 'bg-white/[0.04] border-white/15 opacity-60'
-                            }`}
-                          >
+                          <div key={posIdx} className="flex flex-col items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => handleRevealPeachSlot(posIdx)}
+                              className={`w-14 h-14 rounded-full border-2 flex items-center justify-center font-serif-tc text-2xl font-black select-none transition-all duration-300 ${
+                                revealed
+                                  ? `bg-[#FFF7E8] animate-flip-reveal border-[#C81E3A]/85 shadow-[0_0_12px_rgba(200,30,58,0.45)] ${
+                                      pc.isRed ? 'text-[#C81E3A]' : 'text-[#141418]'
+                                    }`
+                                  : isNext
+                                  ? 'bg-gradient-to-br from-[#4D1627] to-[#210D16] border-[#F3D57C] text-[#F3D57C] shadow-[0_0_18px_rgba(243,213,124,0.65)] scale-105 cursor-pointer animate-pulse'
+                                  : 'bg-gradient-to-br from-[#2B151D] to-[#120D14] border-[#D4AF37]/30 text-[#D4AF37]/50'
+                              }`}
+                            >
+                              {revealed ? pc.character : '✿'}
+                            </button>
                             <span
-                              className={`text-[10px] font-bold ${
-                                revealed ? 'text-[#7A5A28]' : 'text-zinc-400'
+                              className={`text-[10px] font-medium ${
+                                isNext
+                                  ? 'text-[#F3D57C] font-bold'
+                                  : revealed
+                                  ? 'text-zinc-200'
+                                  : 'text-zinc-400'
                               }`}
                             >
                               {POSITION_LABELS[posIdx]}
                             </span>
-                            <span
-                              className={`font-serif-tc text-2xl font-black ${
-                                revealed
-                                  ? pc.isRed
-                                    ? 'text-[#C81E3A]'
-                                    : 'text-[#141418]'
-                                  : 'text-[#F3D57C]'
-                              }`}
-                            >
-                              {revealed ? pc.character : '✿'}
-                            </span>
-                          </button>
+                          </div>
                         );
                       })}
                       <div />
@@ -1039,37 +1036,36 @@ export const LovePage: React.FC<LovePageProps> = ({
                         const isNext = posIdx === revealedCount;
                         const pc = draftDeck5[posIdx];
                         return (
-                          <button
-                            key={posIdx}
-                            type="button"
-                            onClick={() => handleRevealPeachSlot(posIdx)}
-                            className={`aspect-square rounded-2xl border-2 flex flex-col items-center justify-center transition ${
-                              revealed
-                                ? 'bg-[#FFF7E8] border-[#D4AF37] shadow-lg'
-                                : isNext
-                                ? 'bg-[#C81E3A]/30 border-[#FF5C85] animate-pulse cursor-pointer'
-                                : 'bg-white/[0.04] border-white/15 opacity-60'
-                            }`}
-                          >
+                          <div key={posIdx} className="flex flex-col items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => handleRevealPeachSlot(posIdx)}
+                              className={`w-14 h-14 rounded-full border-2 flex items-center justify-center font-serif-tc text-2xl font-black select-none transition-all duration-300 ${
+                                revealed
+                                  ? `bg-[#FFF7E8] animate-flip-reveal ${
+                                      posIdx === 0
+                                        ? 'border-[#D4AF37] ring-1 ring-[#D4AF37] shadow-[0_0_20px_rgba(212,175,55,0.75)]'
+                                        : 'border-[#C81E3A]/85 shadow-[0_0_12px_rgba(200,30,58,0.45)]'
+                                    } ${pc.isRed ? 'text-[#C81E3A]' : 'text-[#141418]'}`
+                                  : isNext
+                                  ? 'bg-gradient-to-br from-[#4D1627] to-[#210D16] border-[#F3D57C] text-[#F3D57C] shadow-[0_0_18px_rgba(243,213,124,0.65)] scale-105 cursor-pointer animate-pulse'
+                                  : 'bg-gradient-to-br from-[#2B151D] to-[#120D14] border-[#D4AF37]/30 text-[#D4AF37]/50'
+                              }`}
+                            >
+                              {revealed ? pc.character : '✿'}
+                            </button>
                             <span
-                              className={`text-[10px] font-bold ${
-                                revealed ? 'text-[#7A5A28]' : 'text-zinc-400'
+                              className={`text-[10px] font-medium ${
+                                isNext
+                                  ? 'text-[#F3D57C] font-bold'
+                                  : revealed
+                                  ? 'text-zinc-200'
+                                  : 'text-zinc-400'
                               }`}
                             >
                               {POSITION_LABELS[posIdx]}
                             </span>
-                            <span
-                              className={`font-serif-tc text-2xl font-black ${
-                                revealed
-                                  ? pc.isRed
-                                    ? 'text-[#C81E3A]'
-                                    : 'text-[#141418]'
-                                  : 'text-[#F3D57C]'
-                              }`}
-                            >
-                              {revealed ? pc.character : '✿'}
-                            </span>
-                          </button>
+                          </div>
                         );
                       })}
 
@@ -1079,37 +1075,34 @@ export const LovePage: React.FC<LovePageProps> = ({
                         const isNext = posIdx === revealedCount;
                         const pc = draftDeck5[posIdx];
                         return (
-                          <button
-                            key={posIdx}
-                            type="button"
-                            onClick={() => handleRevealPeachSlot(posIdx)}
-                            className={`aspect-square rounded-2xl border-2 flex flex-col items-center justify-center transition ${
-                              revealed
-                                ? 'bg-[#FFF7E8] border-[#D4AF37] shadow-lg'
-                                : isNext
-                                ? 'bg-[#C81E3A]/30 border-[#FF5C85] animate-pulse cursor-pointer'
-                                : 'bg-white/[0.04] border-white/15 opacity-60'
-                            }`}
-                          >
+                          <div key={posIdx} className="flex flex-col items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => handleRevealPeachSlot(posIdx)}
+                              className={`w-14 h-14 rounded-full border-2 flex items-center justify-center font-serif-tc text-2xl font-black select-none transition-all duration-300 ${
+                                revealed
+                                  ? `bg-[#FFF7E8] animate-flip-reveal border-[#C81E3A]/85 shadow-[0_0_12px_rgba(200,30,58,0.45)] ${
+                                      pc.isRed ? 'text-[#C81E3A]' : 'text-[#141418]'
+                                    }`
+                                  : isNext
+                                  ? 'bg-gradient-to-br from-[#4D1627] to-[#210D16] border-[#F3D57C] text-[#F3D57C] shadow-[0_0_18px_rgba(243,213,124,0.65)] scale-105 cursor-pointer animate-pulse'
+                                  : 'bg-gradient-to-br from-[#2B151D] to-[#120D14] border-[#D4AF37]/30 text-[#D4AF37]/50'
+                              }`}
+                            >
+                              {revealed ? pc.character : '✿'}
+                            </button>
                             <span
-                              className={`text-[10px] font-bold ${
-                                revealed ? 'text-[#7A5A28]' : 'text-zinc-400'
+                              className={`text-[10px] font-medium ${
+                                isNext
+                                  ? 'text-[#F3D57C] font-bold'
+                                  : revealed
+                                  ? 'text-zinc-200'
+                                  : 'text-zinc-400'
                               }`}
                             >
                               {POSITION_LABELS[posIdx]}
                             </span>
-                            <span
-                              className={`font-serif-tc text-2xl font-black ${
-                                revealed
-                                  ? pc.isRed
-                                    ? 'text-[#C81E3A]'
-                                    : 'text-[#141418]'
-                                  : 'text-[#F3D57C]'
-                              }`}
-                            >
-                              {revealed ? pc.character : '✿'}
-                            </span>
-                          </button>
+                          </div>
                         );
                       })}
                       <div />
@@ -1188,24 +1181,24 @@ export const LovePage: React.FC<LovePageProps> = ({
                         </div>
 
                         {/* 5-Piece Cross Grid: 上(3), 左(1) 中(0) 右(2), 下(4) */}
-                        <div className="grid grid-cols-3 gap-2 max-w-[220px] mx-auto py-1 text-center">
+                        <div className="grid grid-cols-3 gap-y-3 gap-x-2 max-w-[230px] mx-auto py-1 text-center place-items-center">
                           <div />
                           {([3] as const).map((posIdx) => {
                             const pc = effectivePeachPieces[posIdx];
                             return (
                               <div
                                 key={`${pc.index}_${posIdx}`}
-                                className="aspect-square rounded-2xl bg-[#FFF7E8] border-2 border-[#D4AF37] shadow-md flex flex-col items-center justify-center"
+                                className="flex flex-col items-center gap-1"
                               >
-                                <span className="text-[10px] text-[#7A5A28] font-bold">
-                                  {POSITION_LABELS[posIdx]}
-                                </span>
-                                <span
-                                  className={`font-serif-tc text-2xl font-black leading-tight ${
+                                <div
+                                  className={`w-14 h-14 rounded-full bg-[#FFF7E8] border-2 border-[#C81E3A]/85 shadow-[0_0_12px_rgba(200,30,58,0.45)] flex items-center justify-center font-serif-tc text-2xl font-black select-none ${
                                     pc.isRed ? 'text-[#C81E3A]' : 'text-[#141418]'
                                   }`}
                                 >
                                   {pc.character}
+                                </div>
+                                <span className="text-[10px] text-zinc-300 font-medium">
+                                  {POSITION_LABELS[posIdx]}
                                 </span>
                               </div>
                             );
@@ -1217,21 +1210,23 @@ export const LovePage: React.FC<LovePageProps> = ({
                             return (
                               <div
                                 key={`${pc.index}_${posIdx}`}
-                                className={`aspect-square rounded-2xl bg-[#FFF7E8] border-2 shadow-md flex flex-col items-center justify-center ${
-                                  posIdx === 0
-                                    ? 'border-[#C81E3A] ring-2 ring-[#D4AF37]/50'
-                                    : 'border-[#D4AF37]'
-                                }`}
+                                className="flex flex-col items-center gap-1"
                               >
-                                <span className="text-[10px] text-[#7A5A28] font-bold">
-                                  {POSITION_LABELS[posIdx]}
-                                </span>
-                                <span
-                                  className={`font-serif-tc text-2xl font-black leading-tight ${
-                                    pc.isRed ? 'text-[#C81E3A]' : 'text-[#141418]'
-                                  }`}
+                                <div
+                                  className={`w-14 h-14 rounded-full bg-[#FFF7E8] border-2 flex items-center justify-center font-serif-tc text-2xl font-black select-none ${
+                                    posIdx === 0
+                                      ? 'border-[#D4AF37] ring-1 ring-[#D4AF37] shadow-[0_0_20px_rgba(212,175,55,0.75)] scale-105'
+                                      : 'border-[#C81E3A]/85 shadow-[0_0_12px_rgba(200,30,58,0.45)]'
+                                  } ${pc.isRed ? 'text-[#C81E3A]' : 'text-[#141418]'}`}
                                 >
                                   {pc.character}
+                                </div>
+                                <span
+                                  className={`text-[10px] font-medium ${
+                                    posIdx === 0 ? 'text-[#F3D57C] font-bold' : 'text-zinc-300'
+                                  }`}
+                                >
+                                  {POSITION_LABELS[posIdx]}
                                 </span>
                               </div>
                             );
@@ -1243,17 +1238,17 @@ export const LovePage: React.FC<LovePageProps> = ({
                             return (
                               <div
                                 key={`${pc.index}_${posIdx}`}
-                                className="aspect-square rounded-2xl bg-[#FFF7E8] border-2 border-[#D4AF37] shadow-md flex flex-col items-center justify-center"
+                                className="flex flex-col items-center gap-1"
                               >
-                                <span className="text-[10px] text-[#7A5A28] font-bold">
-                                  {POSITION_LABELS[posIdx]}
-                                </span>
-                                <span
-                                  className={`font-serif-tc text-2xl font-black leading-tight ${
+                                <div
+                                  className={`w-14 h-14 rounded-full bg-[#FFF7E8] border-2 border-[#C81E3A]/85 shadow-[0_0_12px_rgba(200,30,58,0.45)] flex items-center justify-center font-serif-tc text-2xl font-black select-none ${
                                     pc.isRed ? 'text-[#C81E3A]' : 'text-[#141418]'
                                   }`}
                                 >
                                   {pc.character}
+                                </div>
+                                <span className="text-[10px] text-zinc-300 font-medium">
+                                  {POSITION_LABELS[posIdx]}
                                 </span>
                               </div>
                             );
