@@ -6,6 +6,7 @@ import {
   ChevronRight,
   Download,
   Flame,
+  Heart,
   Home,
   Sparkles,
   Star,
@@ -54,7 +55,8 @@ import { ReportLibrary } from './components/ReportLibrary';
 import { QuickChessModal } from './components/QuickChessModal';
 import { AdminReviewModal } from './components/AdminReviewModal';
 import { BaziCalendar } from './components/BaziCalendar';
-import { getLifeReportPriceInfo } from './lib/pricing';
+import { LovePage } from './components/LovePage';
+import { getLifeReportPriceInfo, LOVE_PRODUCT_PRICING } from './lib/pricing';
 import {
   fetchCalendarProfiles,
   type CalendarBirthProfile,
@@ -72,6 +74,7 @@ type ViewMode =
   | 'reader'
   | 'library'
   | 'calendar'
+  | 'love'
   | 'terms'
   | 'privacy'
   | 'pricing';
@@ -181,6 +184,9 @@ export default function App() {
   const [calendarReport, setCalendarReport] = useState<GeneratedReport | null>(null);
   const [calendarAutoOpenForm, setCalendarAutoOpenForm] = useState(false);
   const [calendarReturnView, setCalendarReturnView] = useState<'reader' | 'library' | 'home'>('library');
+  const [loveChart, setLoveChart] = useState<GeneratedReport | null>(null);
+  const [loveAutoOpenForm, setLoveAutoOpenForm] = useState(false);
+  const [loveReturnView, setLoveReturnView] = useState<'library' | 'home'>('home');
   const [quickChessOpen, setQuickChessOpen] = useState(false);
   const [viewingQuickChess, setViewingQuickChess] = useState<SavedQuickChess | null>(null);
   const [lineUser, setLineUser] = useState<LineUser | null>(null);
@@ -249,6 +255,8 @@ export default function App() {
           showAuthToast('🎉 付款成功！3 張象棋單卦券已自動入帳您的 LINE 帳號');
         } else if (paymentProduct === 'calendar_annual' || paymentProduct === 'calendar_2027') {
           showAuthToast('🎉 付款成功！行動月曆已為您解鎖／續費一整年，隨時可下載 .ics');
+        } else if (paymentProduct === 'love_report') {
+          showAuthToast('🌸 付款成功！感情正緣完整版已為您解鎖，快來抽取桃花格五隻棋');
         } else if (paymentProduct === 'life_report') {
           showAuthToast('🎉 付款成功！正在為您啟封專屬 18 頁終身命盤…');
         } else {
@@ -312,6 +320,22 @@ export default function App() {
             }
             setCalendarReturnView('home');
             setView('calendar');
+          } else if (postLoginIntent === 'open_love') {
+            sessionStorage.removeItem(POST_LOGIN_INTENT_KEY);
+            const reportIds = new Set(resolvedReports.map((r) => r.id));
+            const standaloneShells = cloudCalProfiles
+              .filter((p) => !reportIds.has(p.chartId))
+              .map(profileToCalendarShell);
+            const mergedCharts = [...resolvedReports, ...standaloneShells];
+            if (mergedCharts.length > 0) {
+              setLoveChart(mergedCharts[0]);
+              setLoveAutoOpenForm(false);
+            } else {
+              setLoveChart(demoReport);
+              setLoveAutoOpenForm(true);
+            }
+            setLoveReturnView('home');
+            setView('love');
           }
         } catch {
           // ignore
@@ -480,9 +504,38 @@ export default function App() {
     setView('calendar');
   };
 
+  const startLoveLineLogin = () => {
+    try {
+      sessionStorage.setItem(POST_LOGIN_INTENT_KEY, 'open_love');
+    } catch {
+      // ignore
+    }
+    startLineLogin();
+  };
+
+  const handleOpenStandaloneLove = (specificChart?: GeneratedReport, from: 'home' | 'library' = 'home') => {
+    if (specificChart) {
+      setLoveChart(specificChart);
+      setLoveAutoOpenForm(false);
+    } else if (!lineUser) {
+      setLoveChart(demoReport);
+      setLoveAutoOpenForm(false);
+    } else if (allCalendarCharts.length > 0) {
+      setLoveChart(allCalendarCharts[0]);
+      setLoveAutoOpenForm(false);
+    } else {
+      setLoveChart(demoReport);
+      setLoveAutoOpenForm(true);
+    }
+    setLoveReturnView(from);
+    setView('love');
+  };
+
   const handleCalendarProfileCreated = (profile: CalendarBirthProfile) => {
+    const shell = profileToCalendarShell(profile);
     setCalendarProfiles((prev) => [profile, ...prev.filter((p) => p.chartId !== profile.chartId)]);
-    setCalendarReport(profileToCalendarShell(profile));
+    setCalendarReport(shell);
+    setLoveChart(shell);
   };
 
   const handleCalendarBirthCorrected = (chartId: string, updated: CalendarBirthFormValue) => {
@@ -495,6 +548,11 @@ export default function App() {
       );
     });
     setCalendarReport((prev) => {
+      if (!prev || prev.id !== chartId) return prev;
+      const nextInput: BirthInput = { ...prev.input, ...updated };
+      return { ...prev, input: nextInput, chart: calculateBaziChart(nextInput) };
+    });
+    setLoveChart((prev) => {
       if (!prev || prev.id !== chartId) return prev;
       const nextInput: BirthInput = { ...prev.input, ...updated };
       return { ...prev, input: nextInput, chart: calculateBaziChart(nextInput) };
@@ -593,6 +651,27 @@ export default function App() {
     );
   }
 
+  if (view === 'love' && loveChart) {
+    const hasFullReport = reports.some((r) => r.id === loveChart.id);
+    return (
+      <LovePage
+        chart={loveChart}
+        isSample={loveChart.id === demoReport.id}
+        autoOpenBirthForm={loveAutoOpenForm}
+        savedCharts={allCalendarCharts}
+        hasFullLifeReport={hasFullReport}
+        lineUser={lineUser}
+        onLineLogin={startLoveLineLogin}
+        onSelectChart={(c) => setLoveChart(c)}
+        onProfileCreated={handleCalendarProfileCreated}
+        onBirthCorrected={handleCalendarBirthCorrected}
+        onOpenActionCalendar={(c) => handleOpenCalendar(c, 'home')}
+        onNavigateLegal={handleNavigateLegal}
+        onBack={() => setView(loveReturnView)}
+      />
+    );
+  }
+
   if (view === 'calendar' && calendarReport) {
     const hasFullReport = reports.some((r) => r.id === calendarReport.id);
     return (
@@ -664,6 +743,7 @@ export default function App() {
           onOpenReport={handleOpenReport}
           onBuyLifeReport={handleUpgradeFromCalendar}
           onOpenCalendar={(c) => handleOpenCalendar(c, 'library')}
+          onOpenLove={(c) => handleOpenStandaloneLove(c, 'library')}
           onDeleteReport={handleDeleteReport}
           onOpenQuickChess={handleOpenSavedQuickChess}
           onDeleteQuickChess={handleDeleteQuickChess}
@@ -890,6 +970,16 @@ export default function App() {
               <ChevronLeft className="w-5 h-5" />
             </button>
 
+            {/* Subtle right-edge swipe arrow to Slide 3 (感情正緣) */}
+            <button
+              type="button"
+              onClick={() => scrollToHeroSlide(2)}
+              aria-label="往左滑看感情正緣"
+              className="absolute right-2.5 top-[34%] -translate-y-1/2 z-30 w-9 h-9 rounded-full bg-black/65 backdrop-blur-md border border-[#D4AF37]/55 text-[#F3D57C] flex items-center justify-center hover:bg-black/85 active:scale-95 transition shadow-lg cursor-pointer"
+            >
+              <ChevronRight className="w-5 h-5" />
+            </button>
+
             {/* Calendar Hero Copy + Primary CTA */}
             <div className="absolute bottom-0 left-0 right-0 z-10 p-5 space-y-3">
               <p className="text-xs font-bold text-[#F3D57C] tracking-widest">
@@ -936,14 +1026,75 @@ export default function App() {
               </div>
             </div>
           </div>
+
+          {/* SLIDE 3: Standalone Love (感情正緣・溫柔水彩風) */}
+          <div className="relative w-full shrink-0 snap-center overflow-hidden bg-[#FFF6F2]">
+            <SafeImage
+              src="/images/love-hero.jpg"
+              alt="感情正緣｜天使仙仙與惡魔姑姑"
+              fallbackTitle="感情正緣｜天使仙仙 × 惡魔姑姑"
+              className="w-full aspect-[3/4]"
+              imgClassName="w-full h-full object-cover object-top"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#FFF4F1] via-[#FFF4F1]/70 to-transparent pointer-events-none" />
+
+            {/* Top badges */}
+            <div className="absolute top-3.5 left-3.5 right-3.5 z-20 flex items-center justify-between pointer-events-none">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/85 backdrop-blur-md border border-[#EBBBC8] text-[11px] text-[#A82C4A] font-bold shadow-sm">
+                <Heart className="w-3.5 h-3.5 fill-[#C84B66] text-[#C84B66]" /> 感情正緣・溫柔陪伴版
+              </span>
+              <span className="px-2.5 py-1 rounded-full bg-[#C84B66]/90 text-[10px] font-black text-white shadow-sm">
+                雙聲音解盤
+              </span>
+            </div>
+
+            {/* Subtle left-edge swipe arrow back to Slide 2 */}
+            <button
+              type="button"
+              onClick={() => scrollToHeroSlide(1)}
+              aria-label="往右滑回行動月曆"
+              className="absolute left-2.5 top-[34%] -translate-y-1/2 z-30 w-9 h-9 rounded-full bg-white/85 backdrop-blur-md border border-[#E5A7B8] text-[#A82C4A] flex items-center justify-center hover:bg-white active:scale-95 transition shadow-lg cursor-pointer"
+            >
+              <ChevronLeft className="w-5 h-5" />
+            </button>
+
+            {/* Warm Watercolor Love Hero Copy + CTA */}
+            <div className="absolute bottom-0 left-0 right-0 z-10 p-5 space-y-3">
+              <p className="text-xs font-bold text-[#9E4A5E] tracking-wider">
+                🌸 天使仙仙 👼 × 惡魔姑姑 😈｜八字＋桃花格五隻棋
+              </p>
+              <h2 className="font-serif-tc text-2xl font-black text-[#3B1F27] leading-snug">
+                他一定是喜歡我？醒醒吧。
+                <span className="block text-[13px] font-medium text-[#6B444E] mt-1.5 leading-relaxed">
+                  你的正緣，什麼時候出現？先免費看感情特質雙聲音預覽，付費抽桃花格五隻棋展開完整解盤
+                </span>
+              </h2>
+
+              <div className="pt-1 space-y-2">
+                <button
+                  type="button"
+                  onClick={() => handleOpenStandaloneLove(undefined, 'home')}
+                  className="w-full py-3.5 rounded-xl bg-gradient-to-r from-[#C84B66] to-[#A82C4A] text-white font-black text-sm shadow-xl hover:brightness-105 active:scale-[0.99] transition flex items-center justify-center gap-2"
+                >
+                  <Heart className="w-4 h-4 fill-white" /> 進入感情正緣（免費預覽）
+                </button>
+
+                <div className="flex items-center justify-center text-center text-[11px] bg-white/80 rounded-lg py-1.5 px-3 border border-[#EBBBC8]">
+                  <span className="text-[#8B3A4D] font-bold leading-snug">
+                    獨立戀愛解盤・完整版 NT${LOVE_PRODUCT_PRICING.CURRENT_PRICE}（一次付款解鎖單一命盤）
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
 
         {/* Carousel Switcher Pills & Dots */}
-        <div className="flex items-center justify-center gap-2">
+        <div className="flex items-center justify-center gap-1.5 flex-wrap">
           <button
             type="button"
             onClick={() => scrollToHeroSlide(0)}
-            className={`px-3 py-1 rounded-full text-[11px] font-bold transition flex items-center gap-1.5 border ${
+            className={`px-2.5 py-1 rounded-full text-[11px] font-bold transition flex items-center gap-1.5 border ${
               heroSlide === 0
                 ? 'bg-[#C81E3A]/25 border-[#C81E3A] text-white'
                 : 'bg-white/[0.04] border-white/12 text-zinc-400 hover:text-zinc-200'
@@ -957,7 +1108,7 @@ export default function App() {
           <button
             type="button"
             onClick={() => scrollToHeroSlide(1)}
-            className={`px-3 py-1 rounded-full text-[11px] font-bold transition flex items-center gap-1.5 border ${
+            className={`px-2.5 py-1 rounded-full text-[11px] font-bold transition flex items-center gap-1.5 border ${
               heroSlide === 1
                 ? 'bg-[#D4AF37]/25 border-[#D4AF37] text-[#FFE184]'
                 : 'bg-white/[0.04] border-white/12 text-zinc-400 hover:text-zinc-200'
@@ -967,6 +1118,20 @@ export default function App() {
               className={`w-1.5 h-1.5 rounded-full ${heroSlide === 1 ? 'bg-[#F3D57C]' : 'bg-zinc-500'}`}
             />
             行動月曆 NT$49/年
+          </button>
+          <button
+            type="button"
+            onClick={() => scrollToHeroSlide(2)}
+            className={`px-2.5 py-1 rounded-full text-[11px] font-bold transition flex items-center gap-1.5 border ${
+              heroSlide === 2
+                ? 'bg-[#FCE4EA] border-[#E5A7B8] text-[#A82C4A]'
+                : 'bg-white/[0.04] border-white/12 text-zinc-400 hover:text-zinc-200'
+            }`}
+          >
+            <span
+              className={`w-1.5 h-1.5 rounded-full ${heroSlide === 2 ? 'bg-[#C84B66]' : 'bg-zinc-500'}`}
+            />
+            🌸 感情正緣
           </button>
         </div>
       </section>

@@ -1,6 +1,7 @@
 import {
   ANNUAL_FORTUNE_PRICING,
   getLifeReportPriceInfo,
+  LOVE_PRODUCT_PRICING,
 } from '../src/lib/pricing';
 
 export interface Env {
@@ -447,6 +448,19 @@ async function fulfillPaidEcpayOrder(
           `ecpay:${merchantTradeNo}`,
           now
         )
+      );
+    }
+  } else if (order.product_type === 'love_report') {
+    if (order.chart_id && order.chart_id !== SAMPLE_CHART_ID) {
+      stmts.push(
+        env.DB.prepare(
+          `INSERT INTO love_chart_unlocks (line_user_id, chart_id, chart_label, source, merchant_trade_no, unlocked_at, updated_at)
+           VALUES (?1, ?2, ?3, 'ecpay', ?4, ?5, ?5)
+           ON CONFLICT(line_user_id, chart_id) DO UPDATE SET
+             chart_label = CASE WHEN excluded.chart_label != '' THEN excluded.chart_label ELSE love_chart_unlocks.chart_label END,
+             merchant_trade_no = excluded.merchant_trade_no,
+             updated_at = excluded.updated_at`
+        ).bind(order.user_id, order.chart_id, order.chart_label || '', merchantTradeNo, now)
       );
     }
   } else if (order.product_type === 'life_report' && order.coupon_code) {
@@ -1279,6 +1293,34 @@ ${body.chessStagesSummary}
           return jsonResponse({ ok: false, error: '無權覆寫其他帳號的命盤資料' }, 403);
         }
 
+        // Auto-lock the 5 Peach Blossom pieces (情感格 stage 2: [p32[10], p32[9], p32[11], p32[8], p32[12]]) for this chart_id
+        try {
+          const fullRep = report as {
+            chessLifeChart?: {
+              pieces32?: unknown[];
+              stages?: { analysis?: { pieces?: unknown[] } }[];
+            };
+          };
+          const stage2Pieces = fullRep?.chessLifeChart?.stages?.[2]?.analysis?.pieces;
+          const p32 = fullRep?.chessLifeChart?.pieces32;
+          const peach5 =
+            Array.isArray(stage2Pieces) && stage2Pieces.length === 5
+              ? stage2Pieces
+              : Array.isArray(p32) && p32.length === 32
+              ? [p32[10], p32[9], p32[11], p32[8], p32[12]]
+              : null;
+          if (peach5) {
+            await env.DB.prepare(
+              `INSERT OR IGNORE INTO chart_peach_pieces (line_user_id, chart_id, pieces5_json, source, created_at)
+               VALUES (?1, ?2, ?3, 'lifetime', ?4)`
+            )
+              .bind(user.id, report.id, JSON.stringify(peach5), new Date().toISOString())
+              .run();
+          }
+        } catch {
+          // chart_peach_pieces table may not exist before migration 0011
+        }
+
         console.log(JSON.stringify({ event: 'report_saved', id: report.id, userId: user.id }));
         return jsonResponse({ ok: true, id: report.id }, 201);
       }
@@ -1314,7 +1356,7 @@ ${body.chessStagesSummary}
           ).bind(chartId, user.id),
         ]);
 
-        // Standalone calendar profile + birth edit logs (safe if table not migrated)
+        // Standalone calendar profile + birth edit logs + love unlock + peach pieces (safe if table not migrated)
         try {
           await env.DB.batch([
             env.DB.prepare(
@@ -1326,6 +1368,18 @@ ${body.chessStagesSummary}
           ]);
         } catch {
           // ignore if optional calendar_profiles table not present
+        }
+        try {
+          await env.DB.batch([
+            env.DB.prepare(
+              'DELETE FROM love_chart_unlocks WHERE chart_id = ?1 AND line_user_id = ?2'
+            ).bind(chartId, user.id),
+            env.DB.prepare(
+              'DELETE FROM chart_peach_pieces WHERE chart_id = ?1 AND line_user_id = ?2'
+            ).bind(chartId, user.id),
+          ]);
+        } catch {
+          // ignore if optional love tables not present
         }
 
         console.log(JSON.stringify({ event: 'chart_cascade_deleted', chartId, userId: user.id }));
@@ -1430,6 +1484,55 @@ ${body.chessStagesSummary}
           )
             .bind(user.id)
             .run();
+        } else if (productType === 'love_report') {
+          const cid = (body.chartId || '').trim().slice(0, 100);
+          if (!cid || cid === SAMPLE_CHART_ID) {
+            return jsonResponse(
+              { ok: false, error: '請先切換或建立您自己的命盤，再解鎖該命盤的感情正緣' },
+              400
+            );
+          }
+          const ownership = await verifyChartOwnership(env, user.id, cid);
+          if (ownership === 'foreign') {
+            return jsonResponse({ ok: false, error: '無權操作其他帳號的命盤' }, 403);
+          }
+          if (ownership === 'not_found') {
+            return jsonResponse({ ok: false, error: '找不到屬於您帳號的命盤，請先建立命盤再結帳' }, 404);
+          }
+          let alreadyLoveUnlocked = false;
+          try {
+            const existingLove = await env.DB.prepare(
+              `SELECT chart_id FROM love_chart_unlocks WHERE line_user_id = ?1 AND chart_id = ?2 LIMIT 1`
+            )
+              .bind(user.id, cid)
+              .first<{ chart_id: string }>();
+            if (existingLove) alreadyLoveUnlocked = true;
+          } catch {
+            // table may not exist before migration 0011
+          }
+          if (!alreadyLoveUnlocked) {
+            const paidLoveOrder = await env.DB.prepare(
+              `SELECT merchant_trade_no FROM orders WHERE user_id = ?1 AND chart_id = ?2 AND product_type = 'love_report' AND status = 'paid' LIMIT 1`
+            )
+              .bind(user.id, cid)
+              .first<{ merchant_trade_no: string }>();
+            if (paidLoveOrder) alreadyLoveUnlocked = true;
+          }
+          if (alreadyLoveUnlocked) {
+            return jsonResponse(
+              {
+                ok: false,
+                code: 'already_purchased',
+                existingChartId: cid,
+                error: '這份命盤的感情正緣已經解鎖過囉，無需重複付費！',
+              },
+              409
+            );
+          }
+          orderChartId = cid;
+          orderChartLabel = (body.chartLabel || '').trim().slice(0, 60);
+          amount = LOVE_PRODUCT_PRICING.CURRENT_PRICE;
+          itemName = '天心仙姑感情正緣解盤';
         } else {
           return jsonResponse({ error: 'Invalid mode' }, 400);
         }
@@ -1541,7 +1644,12 @@ ${body.chessStagesSummary}
         }
 
         const body = (await request.json()) as {
-          productType?: 'life_report' | 'calendar_annual' | 'calendar_2027' | 'quick_chess_3pack';
+          productType?:
+            | 'life_report'
+            | 'calendar_annual'
+            | 'calendar_2027'
+            | 'quick_chess_3pack'
+            | 'love_report';
           couponCode?: string;
           chartId?: string;
           chartLabel?: string;
@@ -1558,7 +1666,8 @@ ${body.chessStagesSummary}
           productType !== 'life_report' &&
           productType !== 'calendar_annual' &&
           productType !== 'calendar_2027' &&
-          productType !== 'quick_chess_3pack'
+          productType !== 'quick_chess_3pack' &&
+          productType !== 'love_report'
         ) {
           return jsonResponse({ ok: false, error: '無效的商品項目' }, 400);
         }
@@ -1771,6 +1880,55 @@ ${body.chessStagesSummary}
           orderChartLabel = (body.chartLabel || '').trim().slice(0, 60);
           amount = 49;
           itemName = '天心仙姑行動月曆一年期解鎖';
+        } else if (productType === 'love_report') {
+          const cid = (body.chartId || '').trim().slice(0, 100);
+          if (!cid || cid === SAMPLE_CHART_ID) {
+            return jsonResponse(
+              { ok: false, error: '請先切換或建立您自己的命盤，再解鎖該命盤的感情正緣' },
+              400
+            );
+          }
+          const ownership = await verifyChartOwnership(env, user.id, cid);
+          if (ownership === 'foreign') {
+            return jsonResponse({ ok: false, error: '無權操作其他帳號的命盤' }, 403);
+          }
+          if (ownership === 'not_found') {
+            return jsonResponse({ ok: false, error: '找不到屬於您帳號的命盤，請先建立命盤再結帳' }, 404);
+          }
+          let alreadyLoveUnlocked = false;
+          try {
+            const existingLove = await env.DB.prepare(
+              `SELECT chart_id FROM love_chart_unlocks WHERE line_user_id = ?1 AND chart_id = ?2 LIMIT 1`
+            )
+              .bind(user.id, cid)
+              .first<{ chart_id: string }>();
+            if (existingLove) alreadyLoveUnlocked = true;
+          } catch {
+            // table may not exist before migration 0011
+          }
+          if (!alreadyLoveUnlocked) {
+            const paidLoveOrder = await env.DB.prepare(
+              `SELECT merchant_trade_no FROM orders WHERE user_id = ?1 AND chart_id = ?2 AND product_type = 'love_report' AND status = 'paid' LIMIT 1`
+            )
+              .bind(user.id, cid)
+              .first<{ merchant_trade_no: string }>();
+            if (paidLoveOrder) alreadyLoveUnlocked = true;
+          }
+          if (alreadyLoveUnlocked) {
+            return jsonResponse(
+              {
+                ok: false,
+                code: 'already_purchased',
+                existingChartId: cid,
+                error: '這份命盤的感情正緣已經解鎖過囉，無需重複付費！',
+              },
+              409
+            );
+          }
+          orderChartId = cid;
+          orderChartLabel = (body.chartLabel || '').trim().slice(0, 60);
+          amount = LOVE_PRODUCT_PRICING.CURRENT_PRICE;
+          itemName = '天心仙姑感情正緣解盤';
         } else {
           amount = 49;
           itemName = '天心仙姑象棋單卦券3張組';
@@ -1938,7 +2096,56 @@ ${body.chessStagesSummary}
             if (!paidLifeMap.has(o.chart_id)) paidLifeMap.set(o.chart_id, paidAt);
           } else if (o.product_type === 'love_report') {
             if (!paidLoveMap.has(o.chart_id)) paidLoveMap.set(o.chart_id, paidAt);
-          } else {
+          } else if (productType === 'love_report') {
+          const cid = (body.chartId || '').trim().slice(0, 100);
+          if (!cid || cid === SAMPLE_CHART_ID) {
+            return jsonResponse(
+              { ok: false, error: '請先切換或建立您自己的命盤，再解鎖該命盤的感情正緣' },
+              400
+            );
+          }
+          const ownership = await verifyChartOwnership(env, user.id, cid);
+          if (ownership === 'foreign') {
+            return jsonResponse({ ok: false, error: '無權操作其他帳號的命盤' }, 403);
+          }
+          if (ownership === 'not_found') {
+            return jsonResponse({ ok: false, error: '找不到屬於您帳號的命盤，請先建立命盤再結帳' }, 404);
+          }
+          let alreadyLoveUnlocked = false;
+          try {
+            const existingLove = await env.DB.prepare(
+              `SELECT chart_id FROM love_chart_unlocks WHERE line_user_id = ?1 AND chart_id = ?2 LIMIT 1`
+            )
+              .bind(user.id, cid)
+              .first<{ chart_id: string }>();
+            if (existingLove) alreadyLoveUnlocked = true;
+          } catch {
+            // table may not exist before migration 0011
+          }
+          if (!alreadyLoveUnlocked) {
+            const paidLoveOrder = await env.DB.prepare(
+              `SELECT merchant_trade_no FROM orders WHERE user_id = ?1 AND chart_id = ?2 AND product_type = 'love_report' AND status = 'paid' LIMIT 1`
+            )
+              .bind(user.id, cid)
+              .first<{ merchant_trade_no: string }>();
+            if (paidLoveOrder) alreadyLoveUnlocked = true;
+          }
+          if (alreadyLoveUnlocked) {
+            return jsonResponse(
+              {
+                ok: false,
+                code: 'already_purchased',
+                existingChartId: cid,
+                error: '這份命盤的感情正緣已經解鎖過囉，無需重複付費！',
+              },
+              409
+            );
+          }
+          orderChartId = cid;
+          orderChartLabel = (body.chartLabel || '').trim().slice(0, 60);
+          amount = LOVE_PRODUCT_PRICING.CURRENT_PRICE;
+          itemName = '天心仙姑感情正緣解盤';
+        } else {
             const match = /^annual_(\d{4})$/.exec(o.product_type);
             if (match) {
               const yr = Number(match[1]);
@@ -1963,9 +2170,20 @@ ${body.chessStagesSummary}
           );
           const hasExpiredSub = Boolean(sub?.unlock_end && sub.unlock_end < todayYmd);
 
-          const paidLoveAt = paidLoveMap.get(cid) || null;
-          const loveIncluded = lifeUnlocked;
-          const loveUnlocked = lifeUnlocked || Boolean(paidLoveAt);
+          let loveUnlockedRow: { unlocked_at: string } | null = null;
+          try {
+            loveUnlockedRow = await env.DB.prepare(
+              `SELECT unlocked_at FROM love_chart_unlocks WHERE line_user_id = ?1 AND chart_id = ?2 LIMIT 1`
+            )
+              .bind(user.id, cid)
+              .first<{ unlocked_at: string }>();
+          } catch {
+            loveUnlockedRow = null;
+          }
+          const paidLoveAt = loveUnlockedRow?.unlocked_at || paidLoveMap.get(cid) || null;
+          // 2026-12-22 規格：感情正緣與終身命盤分開販售，已買終身命盤不自動包含感情正緣
+          const loveIncluded = false;
+          const loveUnlocked = Boolean(paidLoveAt);
 
           const yrMap = paidAnnualMap.get(cid);
           const years = yrMap
@@ -2014,6 +2232,239 @@ ${body.chessStagesSummary}
           currentAnnualYear,
           byChartId,
         });
+      }
+
+      // === LOVE (感情正緣) STATUS & LOCKED 5-PIECE PEACH BLOSSOM APIS ===
+      if (pathname === '/api/love/status' && request.method === 'GET') {
+        const chartId = (url.searchParams.get('chartId') || '').trim().slice(0, 100);
+        if (!chartId || chartId === SAMPLE_CHART_ID) {
+          return jsonResponse({
+            ok: true,
+            chartId,
+            unlocked: false,
+            unlockedAt: null,
+            peachPieces: null,
+            peachSource: null,
+            birthEditCount: 0,
+            canEditBirth: false,
+          });
+        }
+
+        const ownership = await verifyChartOwnership(env, user.id, chartId);
+        if (ownership === 'foreign') {
+          return jsonResponse({ ok: false, error: '無權查看其他帳號的命盤狀態' }, 403);
+        }
+
+        let unlockedAt: string | null = null;
+        try {
+          const unlockRow = await env.DB.prepare(
+            `SELECT unlocked_at FROM love_chart_unlocks WHERE line_user_id = ?1 AND chart_id = ?2 LIMIT 1`
+          )
+            .bind(user.id, chartId)
+            .first<{ unlocked_at: string }>();
+          unlockedAt = unlockRow?.unlocked_at || null;
+        } catch {
+          unlockedAt = null;
+        }
+        if (!unlockedAt) {
+          const paidOrd = await env.DB.prepare(
+            `SELECT paid_at, created_at FROM orders
+             WHERE user_id = ?1 AND chart_id = ?2 AND product_type = 'love_report' AND status = 'paid'
+             LIMIT 1`
+          )
+            .bind(user.id, chartId)
+            .first<{ paid_at: string; created_at: string }>();
+          if (paidOrd) unlockedAt = paidOrd.paid_at || paidOrd.created_at || new Date().toISOString();
+        }
+        const unlocked = Boolean(unlockedAt);
+
+        // Resolve locked 5-piece Peach Blossom (桃花格):
+        // 1) Check chart_peach_pieces table first
+        let peachPieces: unknown[] | null = null;
+        let peachSource: 'love' | 'lifetime' | null = null;
+        try {
+          const peachRow = await env.DB.prepare(
+            `SELECT pieces5_json, source FROM chart_peach_pieces WHERE line_user_id = ?1 AND chart_id = ?2 LIMIT 1`
+          )
+            .bind(user.id, chartId)
+            .first<{ pieces5_json: string; source: string }>();
+          if (peachRow?.pieces5_json) {
+            const parsed = JSON.parse(peachRow.pieces5_json);
+            if (Array.isArray(parsed) && parsed.length === 5) {
+              peachPieces = parsed;
+              peachSource = peachRow.source === 'lifetime' ? 'lifetime' : 'love';
+            }
+          }
+        } catch {
+          // table may not exist before migration 0011
+        }
+
+        // 2) If not yet in chart_peach_pieces, extract from existing 終身命盤 (reports or sealed_chess_charts)
+        if (!peachPieces) {
+          const repRow = await env.DB.prepare(
+            `SELECT payload_json FROM reports WHERE id = ?1 AND user_id = ?2 LIMIT 1`
+          )
+            .bind(chartId, user.id)
+            .first<{ payload_json: string }>();
+          if (repRow?.payload_json) {
+            try {
+              const rep = JSON.parse(repRow.payload_json) as {
+                chessLifeChart?: {
+                  pieces32?: unknown[];
+                  stages?: { analysis?: { pieces?: unknown[] } }[];
+                };
+              };
+              const st2 = rep?.chessLifeChart?.stages?.[2]?.analysis?.pieces;
+              const p32 = rep?.chessLifeChart?.pieces32;
+              const extracted =
+                Array.isArray(st2) && st2.length === 5
+                  ? st2
+                  : Array.isArray(p32) && p32.length === 32
+                  ? [p32[10], p32[9], p32[11], p32[8], p32[12]]
+                  : null;
+              if (extracted) {
+                peachPieces = extracted;
+                peachSource = 'lifetime';
+                try {
+                  await env.DB.prepare(
+                    `INSERT OR IGNORE INTO chart_peach_pieces (line_user_id, chart_id, pieces5_json, source, created_at)
+                     VALUES (?1, ?2, ?3, 'lifetime', ?4)`
+                  )
+                    .bind(user.id, chartId, JSON.stringify(extracted), new Date().toISOString())
+                    .run();
+                } catch {
+                  // ignore if migration 0011 not yet applied
+                }
+              }
+            } catch {
+              // skip malformed payload_json
+            }
+          }
+        }
+
+        const birthEditCount = await getBirthEditCountSafe(env, user.id, chartId);
+        return jsonResponse({
+          ok: true,
+          chartId,
+          unlocked,
+          unlockedAt,
+          peachPieces,
+          peachSource,
+          birthEditCount,
+          canEditBirth: unlocked && birthEditCount < 1,
+        });
+      }
+
+      if (pathname === '/api/love/peach-pieces' && request.method === 'POST') {
+        const body = (await request.json()) as {
+          chartId?: string;
+          pieces5?: { index?: number; character?: string; isRed?: boolean; type?: string; value?: number }[];
+          source?: 'love' | 'lifetime';
+        };
+        const chartId = (body.chartId || '').trim().slice(0, 100);
+        if (!chartId || chartId === SAMPLE_CHART_ID) {
+          return jsonResponse({ ok: false, error: '無效的命盤編號' }, 400);
+        }
+        const ownership = await verifyChartOwnership(env, user.id, chartId);
+        if (ownership === 'foreign') {
+          return jsonResponse({ ok: false, error: '無權操作其他帳號的命盤' }, 403);
+        }
+        if (ownership === 'not_found') {
+          return jsonResponse({ ok: false, error: '找不到屬於您帳號的命盤' }, 404);
+        }
+
+        const source: 'love' | 'lifetime' = body.source === 'lifetime' ? 'lifetime' : 'love';
+
+        // If locking from Love flow, ensure this chart is paid/unlocked first (防免費預覽偷抽)
+        if (source === 'love') {
+          let isUnlocked = false;
+          try {
+            const uRow = await env.DB.prepare(
+              `SELECT chart_id FROM love_chart_unlocks WHERE line_user_id = ?1 AND chart_id = ?2 LIMIT 1`
+            )
+              .bind(user.id, chartId)
+              .first<{ chart_id: string }>();
+            if (uRow) isUnlocked = true;
+          } catch {
+            // ignore
+          }
+          if (!isUnlocked) {
+            const ordRow = await env.DB.prepare(
+              `SELECT merchant_trade_no FROM orders WHERE user_id = ?1 AND chart_id = ?2 AND product_type = 'love_report' AND status = 'paid' LIMIT 1`
+            )
+              .bind(user.id, chartId)
+              .first<{ merchant_trade_no: string }>();
+            if (ordRow) isUnlocked = true;
+          }
+          if (!isUnlocked) {
+            return jsonResponse({ ok: false, error: '請先完成付費解鎖，再抽取桃花格五隻棋' }, 402);
+          }
+        }
+
+        // Check if already locked (NEVER allow re-drawing once locked!)
+        try {
+          const existing = await env.DB.prepare(
+            `SELECT pieces5_json, source FROM chart_peach_pieces WHERE line_user_id = ?1 AND chart_id = ?2 LIMIT 1`
+          )
+            .bind(user.id, chartId)
+            .first<{ pieces5_json: string; source: string }>();
+          if (existing?.pieces5_json) {
+            return jsonResponse({
+              ok: true,
+              alreadyLocked: true,
+              chartId,
+              peachPieces: JSON.parse(existing.pieces5_json),
+              peachSource: existing.source === 'lifetime' ? 'lifetime' : 'love',
+            });
+          }
+        } catch {
+          return jsonResponse({ ok: false, error: '尚未套用 0011 資料庫結構' }, 500);
+        }
+
+        // Validate 5 unique physical chess pieces (index 0..31)
+        const pieces5 = body.pieces5;
+        if (!Array.isArray(pieces5) || pieces5.length !== 5) {
+          return jsonResponse({ ok: false, error: '桃花格必須剛好為 5 隻棋' }, 400);
+        }
+        const seenIdx = new Set<number>();
+        for (const pc of pieces5) {
+          if (
+            typeof pc?.index !== 'number' ||
+            !Number.isInteger(pc.index) ||
+            pc.index < 0 ||
+            pc.index > 31 ||
+            seenIdx.has(pc.index)
+          ) {
+            return jsonResponse({ ok: false, error: '桃花格棋子資料無效或重複' }, 400);
+          }
+          seenIdx.add(pc.index);
+        }
+
+        const now = new Date().toISOString();
+        await env.DB.prepare(
+          `INSERT OR IGNORE INTO chart_peach_pieces (line_user_id, chart_id, pieces5_json, source, created_at)
+           VALUES (?1, ?2, ?3, ?4, ?5)`
+        )
+          .bind(user.id, chartId, JSON.stringify(pieces5), source, now)
+          .run();
+
+        const locked = await env.DB.prepare(
+          `SELECT pieces5_json, source FROM chart_peach_pieces WHERE line_user_id = ?1 AND chart_id = ?2 LIMIT 1`
+        )
+          .bind(user.id, chartId)
+          .first<{ pieces5_json: string; source: string }>();
+
+        console.log(JSON.stringify({ event: 'peach_pieces_locked', chartId, source, userId: user.id }));
+        return jsonResponse(
+          {
+            ok: true,
+            alreadyLocked: false,
+            chartId,
+            peachPieces: locked ? JSON.parse(locked.pieces5_json) : pieces5,
+            peachSource: locked?.source === 'lifetime' ? 'lifetime' : source,
+          },
+          201
+        );
       }
 
       // === ROLLING 1-YEAR ACTION CALENDAR: PER-CHART STATUS & ONE-TIME UNLOCK CODE ===
@@ -2267,7 +2718,20 @@ ${body.chessStagesSummary}
           .bind(user.id, chartId)
           .first<{ unlock_start: string; unlock_end: string }>();
 
+        let loveUnlockedRow: { chart_id: string } | null = null;
         if (!subRow) {
+          try {
+            loveUnlockedRow = await env.DB.prepare(
+              `SELECT chart_id FROM love_chart_unlocks WHERE line_user_id = ?1 AND chart_id = ?2 LIMIT 1`
+            )
+              .bind(user.id, chartId)
+              .first<{ chart_id: string }>();
+          } catch {
+            loveUnlockedRow = null;
+          }
+        }
+
+        if (!subRow && !loveUnlockedRow) {
           return jsonResponse(
             { ok: false, error: '此命盤尚未解鎖，未解鎖前可直接新增正確生辰命盤' },
             400
@@ -2756,13 +3220,111 @@ ${body.chessStagesSummary}
               ).bind(existing.user_id),
             ]);
             ticketsAwarded = 3;
-          } else {
+          } else if (productType === 'love_report') {
+          const cid = (body.chartId || '').trim().slice(0, 100);
+          if (!cid || cid === SAMPLE_CHART_ID) {
+            return jsonResponse(
+              { ok: false, error: '請先切換或建立您自己的命盤，再解鎖該命盤的感情正緣' },
+              400
+            );
+          }
+          const ownership = await verifyChartOwnership(env, user.id, cid);
+          if (ownership === 'foreign') {
+            return jsonResponse({ ok: false, error: '無權操作其他帳號的命盤' }, 403);
+          }
+          if (ownership === 'not_found') {
+            return jsonResponse({ ok: false, error: '找不到屬於您帳號的命盤，請先建立命盤再結帳' }, 404);
+          }
+          let alreadyLoveUnlocked = false;
+          try {
+            const existingLove = await env.DB.prepare(
+              `SELECT chart_id FROM love_chart_unlocks WHERE line_user_id = ?1 AND chart_id = ?2 LIMIT 1`
+            )
+              .bind(user.id, cid)
+              .first<{ chart_id: string }>();
+            if (existingLove) alreadyLoveUnlocked = true;
+          } catch {
+            // table may not exist before migration 0011
+          }
+          if (!alreadyLoveUnlocked) {
+            const paidLoveOrder = await env.DB.prepare(
+              `SELECT merchant_trade_no FROM orders WHERE user_id = ?1 AND chart_id = ?2 AND product_type = 'love_report' AND status = 'paid' LIMIT 1`
+            )
+              .bind(user.id, cid)
+              .first<{ merchant_trade_no: string }>();
+            if (paidLoveOrder) alreadyLoveUnlocked = true;
+          }
+          if (alreadyLoveUnlocked) {
+            return jsonResponse(
+              {
+                ok: false,
+                code: 'already_purchased',
+                existingChartId: cid,
+                error: '這份命盤的感情正緣已經解鎖過囉，無需重複付費！',
+              },
+              409
+            );
+          }
+          orderChartId = cid;
+          orderChartLabel = (body.chartLabel || '').trim().slice(0, 60);
+          amount = LOVE_PRODUCT_PRICING.CURRENT_PRICE;
+          itemName = '天心仙姑感情正緣解盤';
+        } else {
             await env.DB.prepare(
               `UPDATE reviews SET status = 'approved', reviewed_at = ?1 WHERE id = ?2`
             )
               .bind(now, id)
               .run();
           }
+        } else if (productType === 'love_report') {
+          const cid = (body.chartId || '').trim().slice(0, 100);
+          if (!cid || cid === SAMPLE_CHART_ID) {
+            return jsonResponse(
+              { ok: false, error: '請先切換或建立您自己的命盤，再解鎖該命盤的感情正緣' },
+              400
+            );
+          }
+          const ownership = await verifyChartOwnership(env, user.id, cid);
+          if (ownership === 'foreign') {
+            return jsonResponse({ ok: false, error: '無權操作其他帳號的命盤' }, 403);
+          }
+          if (ownership === 'not_found') {
+            return jsonResponse({ ok: false, error: '找不到屬於您帳號的命盤，請先建立命盤再結帳' }, 404);
+          }
+          let alreadyLoveUnlocked = false;
+          try {
+            const existingLove = await env.DB.prepare(
+              `SELECT chart_id FROM love_chart_unlocks WHERE line_user_id = ?1 AND chart_id = ?2 LIMIT 1`
+            )
+              .bind(user.id, cid)
+              .first<{ chart_id: string }>();
+            if (existingLove) alreadyLoveUnlocked = true;
+          } catch {
+            // table may not exist before migration 0011
+          }
+          if (!alreadyLoveUnlocked) {
+            const paidLoveOrder = await env.DB.prepare(
+              `SELECT merchant_trade_no FROM orders WHERE user_id = ?1 AND chart_id = ?2 AND product_type = 'love_report' AND status = 'paid' LIMIT 1`
+            )
+              .bind(user.id, cid)
+              .first<{ merchant_trade_no: string }>();
+            if (paidLoveOrder) alreadyLoveUnlocked = true;
+          }
+          if (alreadyLoveUnlocked) {
+            return jsonResponse(
+              {
+                ok: false,
+                code: 'already_purchased',
+                existingChartId: cid,
+                error: '這份命盤的感情正緣已經解鎖過囉，無需重複付費！',
+              },
+              409
+            );
+          }
+          orderChartId = cid;
+          orderChartLabel = (body.chartLabel || '').trim().slice(0, 60);
+          amount = LOVE_PRODUCT_PRICING.CURRENT_PRICE;
+          itemName = '天心仙姑感情正緣解盤';
         } else {
           await env.DB.prepare(
             `UPDATE reviews SET status = 'rejected', reviewed_at = ?1 WHERE id = ?2`

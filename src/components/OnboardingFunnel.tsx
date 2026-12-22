@@ -13,9 +13,11 @@ import { CITY_LONGITUDES } from '../lib/baziEngine';
 import {
   buildChessLifeChart,
   draw32LifePieces,
+  draw32WithLockedPeach,
   type ChessLifeChart,
   type ChessPiece,
 } from '../lib/chessEngine';
+import { fetchLoveStatus } from '../lib/loveApi';
 import {
   loadAllSealedChessCharts,
   pushSealedChartToCloud,
@@ -149,6 +151,23 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
   const [draftPieces32, setDraftPieces32] = useState<ChessPiece[]>(
     savedDraft?.draftPieces32 ?? []
   );
+  // If this chart_id already locked 5 Peach Blossom pieces in 感情正緣, preserve them verbatim in stage 2 (情感格)!
+  const [lockedPeach5, setLockedPeach5] = useState<ChessPiece[] | null>(null);
+
+  useEffect(() => {
+    if (!lineUser?.id || !selectedChartId) {
+      setLockedPeach5(null);
+      return;
+    }
+    let active = true;
+    fetchLoveStatus(selectedChartId).then((res) => {
+      if (!active) return;
+      setLockedPeach5(res.peachPieces && res.peachPieces.length === 5 ? res.peachPieces : null);
+    });
+    return () => {
+      active = false;
+    };
+  }, [lineUser?.id, selectedChartId]);
   // Strictly indexed by exact chartId so we can detect if a saved chart already completed 32-piece chess sealing
   const [sealedCharts, setSealedCharts] = useState<ChessLifeChart[]>(() =>
     loadAllSealedChessCharts()
@@ -314,7 +333,28 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
       overrideChartId ||
       selectedChartId ||
       `order_tianxin_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-    const piecesToUse = draftPieces32.length === 32 ? draftPieces32 : draw32LifePieces();
+    let piecesToUse: ChessPiece[];
+    if (lockedPeach5 && lockedPeach5.length === 5) {
+      if (draftPieces32.length === 32) {
+        const lockedIds = new Set(lockedPeach5.map((p) => p.index));
+        const rest = draftPieces32.filter((p) => !lockedIds.has(p.index));
+        const merged: ChessPiece[] = new Array(32);
+        merged[10] = lockedPeach5[0];
+        merged[9] = lockedPeach5[1];
+        merged[11] = lockedPeach5[2];
+        merged[8] = lockedPeach5[3];
+        merged[12] = lockedPeach5[4];
+        let cursor = 0;
+        for (let i = 0; i < 32; i++) {
+          if (!merged[i]) merged[i] = rest[cursor++];
+        }
+        piecesToUse = merged;
+      } else {
+        piecesToUse = draw32WithLockedPeach(lockedPeach5);
+      }
+    } else {
+      piecesToUse = draftPieces32.length === 32 ? draftPieces32 : draw32LifePieces();
+    }
     const finalChess: ChessLifeChart = {
       ...buildChessLifeChart(piecesToUse, ownerName, chessMode),
       id: chartId,
@@ -1003,6 +1043,15 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
             </div>
 
             <div className="space-y-4">
+              {lockedPeach5 && lockedPeach5.length === 5 && (
+                <div className="rounded-xl bg-[#2A1520] border border-[#E5A7B8]/50 px-3.5 py-2.5 text-[11px] text-[#FFD6E2] leading-relaxed">
+                  🌸 此命盤已於「感情正緣」鎖定桃花格五隻棋（
+                  <strong className="text-white">
+                    {lockedPeach5.map((p) => p.character).join('・')}
+                  </strong>
+                  ），補齊 32 顆整盤時會原樣放回情感格，不重抽、不換棋。
+                </div>
+              )}
               {/* Mode toggle: 新排(洗牌蓋牌) vs 已有照片匯入 */}
               <div className="grid grid-cols-2 gap-2">
                 <button

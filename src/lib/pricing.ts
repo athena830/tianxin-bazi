@@ -61,11 +61,12 @@ export const CALENDAR_PRODUCT_PRICING = {
 } as const;
 
 export const LOVE_PRODUCT_PRICING = {
-  CURRENT_PRICE: 199,
+  /** Configurable price (pending final confirmation from 玉盈; single source of truth for frontend & Worker) */
+  CURRENT_PRICE: 399,
   ORIGINAL_PRICE: 680,
   LABEL: '感情正緣',
-  /** Flip to false once feature/love is merged */
-  IS_COMING_SOON: true,
+  SUBTITLE: '八字 × 桃花格五隻棋・天使仙仙與惡魔姑姑雙聲音解盤',
+  IS_COMING_SOON: false,
 } as const;
 
 export const ANNUAL_FORTUNE_PRICING = {

@@ -4,6 +4,7 @@ import {
   BookOpen,
   Calendar,
   Clock,
+  Heart,
   LogOut,
   Plus,
   RefreshCw,
@@ -19,6 +20,7 @@ import type { LineUser } from '../lib/auth';
 import {
   CALENDAR_PRODUCT_PRICING,
   getLifeReportPriceInfo,
+  LOVE_PRODUCT_PRICING,
 } from '../lib/pricing';
 import {
   fetchCollectionStatus,
@@ -42,6 +44,7 @@ interface ReportLibraryProps {
   onOpenReport: (report: GeneratedReport) => void;
   onBuyLifeReport: (chart: GeneratedReport) => void;
   onOpenCalendar?: (chart: GeneratedReport) => void;
+  onOpenLove?: (chart: GeneratedReport) => void;
   onDeleteReport: (id: string) => void;
   onOpenQuickChess: (item: SavedQuickChess) => void;
   onDeleteQuickChess: (id: string) => void;
@@ -101,6 +104,7 @@ export const ReportLibrary: React.FC<ReportLibraryProps> = ({
   onOpenReport,
   onBuyLifeReport,
   onOpenCalendar,
+  onOpenLove,
   onDeleteReport,
   onOpenQuickChess,
   onDeleteQuickChess,
@@ -406,6 +410,7 @@ export const ReportLibrary: React.FC<ReportLibraryProps> = ({
                 const calExpiringSoon = Boolean(ent?.calendar.isExpiringSoon);
                 const calExpired =
                   calStatus === 'grace' || Boolean(ent?.calendar.hasExpiredSub && calStatus !== 'active');
+                const loveUnlocked = Boolean(ent?.love.unlocked);
 
                 return (
                   <section
@@ -606,6 +611,57 @@ export const ReportLibrary: React.FC<ReportLibraryProps> = ({
                           )}
                         </span>
                       </button>
+
+                      {/* 3. 感情正緣（獨立產品，與終身命盤分開販售，不自動包含） */}
+                      {onOpenLove && (
+                        <button
+                          type="button"
+                          onClick={() => onOpenLove(chart)}
+                          className={`col-span-2 text-left rounded-xl p-3 border transition flex items-center justify-between gap-3 ${
+                            loveUnlocked
+                              ? 'bg-gradient-to-r from-[#261420] to-[#1A131E] border-rose-400/55 hover:border-rose-300'
+                              : 'bg-white/[0.03] border-white/10 hover:border-white/25 text-zinc-400'
+                          }`}
+                        >
+                          <div className="space-y-1 min-w-0">
+                            <div className="flex items-center gap-1.5">
+                              <span
+                                className={`inline-flex items-center gap-1 text-xs font-bold ${
+                                  loveUnlocked ? 'text-white' : 'text-zinc-300'
+                                }`}
+                              >
+                                <Heart
+                                  className={`w-3.5 h-3.5 ${
+                                    loveUnlocked ? 'text-rose-300' : 'text-zinc-500'
+                                  }`}
+                                />
+                                {LOVE_PRODUCT_PRICING.LABEL}（天使仙仙 × 惡魔姑姑）
+                              </span>
+                              {loveUnlocked ? (
+                                <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold shrink-0">
+                                  已解鎖
+                                </span>
+                              ) : (
+                                <span className="text-[10px] px-1.5 py-0.5 rounded bg-white/8 text-zinc-400 font-medium shrink-0">
+                                  未購買
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-[10px] text-zinc-400 leading-snug">
+                              {loveUnlocked
+                                ? '已解鎖雙聲音感情正緣完整版與桃花格五隻棋'
+                                : `八字 × 桃花格五隻棋・免費預覽｜完整版 NT$${LOVE_PRODUCT_PRICING.CURRENT_PRICE}`}
+                            </p>
+                          </div>
+                          <span
+                            className={`text-[11px] font-bold shrink-0 ${
+                              loveUnlocked ? 'text-rose-200' : 'text-zinc-300'
+                            }`}
+                          >
+                            {loveUnlocked ? '前往查看 ›' : '查看預覽 ›'}
+                          </span>
+                        </button>
+                      )}
                     </div>
                   </section>
                 );
