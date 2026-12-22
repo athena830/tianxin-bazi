@@ -8,6 +8,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Heart,
+  KeyRound,
   Lock,
   Pencil,
   Plus,
@@ -26,7 +27,7 @@ import {
   generateLovePreview,
   type LoveSectionBlock,
 } from '../lib/loveEngine';
-import { fetchLoveStatus, lockPeachPieces } from '../lib/loveApi';
+import { fetchLoveStatus, lockPeachPieces, redeemLoveUnlockCode } from '../lib/loveApi';
 import {
   CALENDAR_PRODUCT_PRICING,
   LOVE_PRODUCT_PRICING,
@@ -204,9 +205,12 @@ export const LovePage: React.FC<LovePageProps> = ({
   const [canEditBirth, setCanEditBirth] = useState(false);
   const [loadingStatus, setLoadingStatus] = useState(false);
 
-  // Payment state
+  // Payment & single-use unlock code state
   const [paying, setPaying] = useState(false);
   const [payError, setPayError] = useState<string | null>(null);
+  const [unlockCode, setUnlockCode] = useState('');
+  const [redeemingCode, setRedeemingCode] = useState(false);
+  const [redeemMsg, setRedeemMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   // 5-piece Peach Blossom draw ritual (only AFTER paid unlock if no locked peach pieces exist yet)
   const [draftDeck5, setDraftDeck5] = useState<ChessPiece[]>(() => draw5QuickPieces());
@@ -336,6 +340,49 @@ export const LovePage: React.FC<LovePageProps> = ({
     setReadingPage(clamped);
     setTocOpen(false);
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleRedeemLoveCode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setRedeemMsg(null);
+    if (!effectiveLineUser) {
+      setRedeemMsg({ type: 'err', text: '請先登入 LINE 帳號再輸入解鎖碼' });
+      return;
+    }
+    if (effectiveSample) {
+      setRedeemMsg({ type: 'err', text: '範例命盤不可套用解鎖碼，請先建立您自己的生辰' });
+      return;
+    }
+    const cleaned = unlockCode.trim().toUpperCase();
+    if (!cleaned) {
+      setRedeemMsg({ type: 'err', text: '請輸入天心仙姑提供的解鎖碼' });
+      return;
+    }
+    if (isDevSim) {
+      setUnlockCode('');
+      setRevealedCount(0);
+      setDraftDeck5(draw5QuickPieces());
+      setDevStep('draw_peach');
+      showToast('✓（本機預覽）解鎖碼驗證成功！請抽出你的桃花格');
+      return;
+    }
+    setRedeemingCode(true);
+    const chartLabel = `${cleanName}（${activeChart.input.year}/${activeChart.input.month}/${activeChart.input.day}）`;
+    const res = await redeemLoveUnlockCode(cleaned, activeChart.id, chartLabel);
+    setRedeemingCode(false);
+    if (!res.ok) {
+      setRedeemMsg({ type: 'err', text: res.error || '解鎖碼無效或已使用' });
+      return;
+    }
+    setUnlockCode('');
+    const latest = await fetchLoveStatus(activeChart.id);
+    setUnlocked(Boolean(latest.unlocked));
+    setPeachPieces(latest.peachPieces && latest.peachPieces.length === 5 ? latest.peachPieces : null);
+    setPeachSource(latest.peachSource || null);
+    setBirthEditCount(latest.birthEditCount || 0);
+    setCanEditBirth(Boolean(latest.canEditBirth));
+    setReadingPage(0);
+    showToast('✓ 解鎖成功！感情正緣已永久綁定於這份命盤');
   };
 
   const handleCheckoutLove = async () => {
@@ -890,6 +937,41 @@ export const LovePage: React.FC<LovePageProps> = ({
                       <p className="text-[10px] text-center text-zinc-400">
                         綠界 ECPay 安全付款・一次付費永久保存・僅解鎖目前這份命盤
                       </p>
+
+                      {/* One-Time Unlock Code (Same per-chart single-use pattern as Action Calendar) */}
+                      <form
+                        onSubmit={handleRedeemLoveCode}
+                        className="pt-3 border-t border-white/10 space-y-2"
+                      >
+                        <p className="text-xs font-bold text-zinc-200 flex items-center gap-1.5">
+                          <KeyRound className="w-3.5 h-3.5 text-[#F3D57C]" /> 已有解鎖碼？輸入立即解鎖「{cleanName}」
+                        </p>
+                        <div className="flex gap-2">
+                          <input
+                            type="text"
+                            value={unlockCode}
+                            onChange={(e) => setUnlockCode(e.target.value.toUpperCase())}
+                            placeholder="輸入解鎖碼（如 LOVE-XXXXXX）"
+                            className="flex-1 min-w-0 px-3 py-2 rounded-xl bg-black/45 border border-white/15 text-xs font-mono text-white placeholder:text-zinc-500 focus:outline-none focus:border-[#D4AF37]"
+                          />
+                          <button
+                            type="submit"
+                            disabled={redeemingCode}
+                            className="px-4 py-2 rounded-xl bg-[#D4AF37]/25 border border-[#D4AF37]/55 text-[#F3D57C] text-xs font-black hover:bg-[#D4AF37]/35 disabled:opacity-50 shrink-0 transition"
+                          >
+                            {redeemingCode ? '驗證中…' : '套用'}
+                          </button>
+                        </div>
+                        {redeemMsg && (
+                          <p
+                            className={`text-xs font-bold ${
+                              redeemMsg.type === 'ok' ? 'text-emerald-300' : 'text-rose-300'
+                            }`}
+                          >
+                            {redeemMsg.text}
+                          </p>
+                        )}
+                      </form>
                     </section>
                   </div>
                 )}

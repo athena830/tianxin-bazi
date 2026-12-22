@@ -3017,6 +3017,157 @@ ${body.chessStagesSummary}
         return jsonResponse({ ok: true, code, label }, 201);
       }
 
+      // === LOVE ONE-TIME UNLOCK CODE REDEEM (Per-Chart, Single-Use) ===
+      if (pathname === '/api/love/redeem-code' && request.method === 'POST') {
+        const body = (await request.json()) as {
+          code?: string;
+          chartId?: string;
+          chartLabel?: string;
+        };
+        const code = (body.code || '').trim().toUpperCase();
+        const chartId = (body.chartId || '').trim().slice(0, 100);
+        const chartLabel = (body.chartLabel || '').trim().slice(0, 60);
+
+        if (!code) {
+          return jsonResponse({ ok: false, error: '請輸入解鎖碼' }, 400);
+        }
+        if (!chartId || chartId === SAMPLE_CHART_ID) {
+          return jsonResponse(
+            { ok: false, error: '請先切換為您自己的命盤再輸入解鎖碼（範例命盤不可解鎖）' },
+            400
+          );
+        }
+        const redeemOwner = await verifyChartOwnership(env, user.id, chartId);
+        if (redeemOwner === 'foreign') {
+          return jsonResponse({ ok: false, error: '無權為其他帳號的命盤套用解鎖碼' }, 403);
+        }
+        if (redeemOwner === 'not_found') {
+          return jsonResponse({ ok: false, error: '找不到屬於您帳號的命盤' }, 404);
+        }
+
+        // Guard: do not consume a single-use code if this chart is already unlocked
+        const existingUnlock = await env.DB.prepare(
+          `SELECT unlocked_at FROM love_chart_unlocks WHERE line_user_id = ?1 AND chart_id = ?2 LIMIT 1`
+        )
+          .bind(user.id, chartId)
+          .first<{ unlocked_at: string }>();
+        if (existingUnlock) {
+          return jsonResponse(
+            { ok: false, error: '這份命盤已經解鎖過感情正緣，無需重複使用解鎖碼' },
+            409
+          );
+        }
+
+        const codeRow = await env.DB.prepare(
+          `SELECT code, used_by_user_id FROM love_unlock_codes WHERE code = ?1`
+        )
+          .bind(code)
+          .first<{ code: string; used_by_user_id: string }>();
+
+        if (!codeRow) {
+          return jsonResponse({ ok: false, error: '解鎖碼無效，請確認大小寫與拼字' }, 404);
+        }
+        if (codeRow.used_by_user_id && codeRow.used_by_user_id !== user.id) {
+          return jsonResponse(
+            { ok: false, error: '此解鎖碼已被其他帳號使用過，一組碼僅限解鎖一份命盤' },
+            409
+          );
+        }
+        if (codeRow.used_by_user_id === user.id) {
+          return jsonResponse(
+            { ok: false, error: '此解鎖碼已使用過（每組解鎖碼僅能解鎖一份命盤一次）' },
+            409
+          );
+        }
+
+        const nowIso = new Date().toISOString();
+        const claimRes = await env.DB.prepare(
+          `UPDATE love_unlock_codes
+           SET used_by_user_id = ?1, used_at = ?2, used_chart_id = ?3, used_chart_label = ?4
+           WHERE code = ?5 AND used_by_user_id = ''`
+        )
+          .bind(user.id, nowIso, chartId, chartLabel, code)
+          .run();
+
+        if ((claimRes.meta?.changes ?? 0) === 0) {
+          return jsonResponse({ ok: false, error: '此解鎖碼剛被使用，請聯繫天心仙姑確認' }, 409);
+        }
+
+        await env.DB.prepare(
+          `INSERT OR REPLACE INTO love_chart_unlocks
+           (line_user_id, chart_id, chart_label, source, merchant_trade_no, unlocked_at, updated_at)
+           VALUES (?1, ?2, ?3, 'code', ?4, ?5, ?5)`
+        )
+          .bind(user.id, chartId, chartLabel, `code:${code}`, nowIso)
+          .run();
+
+        console.log(
+          JSON.stringify({
+            event: 'love_code_redeemed',
+            code,
+            userId: user.id,
+            chartId,
+          })
+        );
+        return jsonResponse({ ok: true, chartId, unlocked: true });
+      }
+
+      // === ADMIN LOVE UNLOCK CODES (Owner LINE ID only) ===
+      if (pathname === '/api/admin/love-codes' && request.method === 'GET') {
+        if (!isAdminUser(user.id, env)) {
+          return jsonResponse({ error: 'Forbidden' }, 403);
+        }
+        const rows = await env.DB.prepare(
+          `SELECT code, label, used_by_user_id, used_at, used_chart_id, used_chart_label, created_at
+           FROM love_unlock_codes
+           ORDER BY CASE WHEN used_by_user_id = '' THEN 0 ELSE 1 END, created_at DESC
+           LIMIT 50`
+        ).all<{
+          code: string;
+          label: string;
+          used_by_user_id: string;
+          used_at: string;
+          used_chart_id: string;
+          used_chart_label: string;
+          created_at: string;
+        }>();
+
+        return jsonResponse({
+          items: (rows.results || []).map((r) => ({
+            code: r.code,
+            label: r.label,
+            used: Boolean(r.used_by_user_id),
+            usedAt: r.used_at,
+            usedChartId: r.used_chart_id || '',
+            usedChartLabel: r.used_chart_label || '',
+            createdAt: r.created_at,
+          })),
+        });
+      }
+
+      if (pathname === '/api/admin/love-codes' && request.method === 'POST') {
+        if (!isAdminUser(user.id, env)) {
+          return jsonResponse({ error: 'Forbidden' }, 403);
+        }
+        const body = (await request.json()) as { code?: string; label?: string };
+        const randomSuffix = Math.random().toString(36).slice(2, 8).toUpperCase();
+        const code =
+          (body.code || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '') ||
+          `LOVE-${randomSuffix}`;
+        const label = (body.label || '感情正緣一次性解鎖碼').trim().slice(0, 40);
+        const now = new Date().toISOString();
+
+        await env.DB.prepare(
+          `INSERT INTO love_unlock_codes (code, label, used_by_user_id, used_at, created_at)
+           VALUES (?1, ?2, '', '', ?3)`
+        )
+          .bind(code, label, now)
+          .run();
+
+        console.log(JSON.stringify({ event: 'admin_love_code_created', code }));
+        return jsonResponse({ ok: true, code, label }, 201);
+      }
+
       // === QUICK CHESS HISTORY (Scoped strictly to user.id) ===
       if (pathname === '/api/quick-chess' && request.method === 'GET') {
         const rows = await env.DB.prepare(
