@@ -55,84 +55,84 @@ interface LovePageProps {
   onBack: () => void;
 }
 
-/** Full-bleed watercolor cloth banner held by 天使仙仙 & 惡魔姑姑 with 2-line headline centered on the white cloth */
+/** Full-bleed dark crimson-gold cloth banner held by 天使仙仙 & 惡魔姑姑 with 2-line headline centered on the ivory cloth */
 const LoveClothBanner: React.FC<{ line1: string; line2: string }> = ({ line1, line2 }) => (
-  <div className="relative w-full aspect-[16/9] rounded-2xl overflow-hidden shadow-md border border-[#E8C5CC]/60 bg-[#FFF5F0]">
+  <div className="relative w-full aspect-[16/9] rounded-2xl overflow-hidden shadow-xl border border-[#D4AF37]/40 bg-[#140C12]">
     <img
       src="/images/love-banner.jpg"
       alt="天使仙仙與惡魔姑姑拉布條"
       className="w-full h-full object-cover"
     />
-    {/* Text sits strictly inside the central white cloth zone — never overlaps either character's face */}
-    <div className="absolute left-[23%] right-[23%] top-[43%] bottom-[13%] flex flex-col items-center justify-center text-center px-2">
-      <p className="font-serif-tc text-[13px] sm:text-sm font-black text-[#4A202A] leading-tight tracking-wide">
+    {/* Text sits strictly inside the central blank ivory cloth zone — never covers either character's face */}
+    <div className="absolute left-[27%] right-[27%] top-[44%] bottom-[16%] flex flex-col items-center justify-center text-center px-1.5">
+      <p className="font-serif-tc text-xs sm:text-[13px] font-black text-[#2C141A] leading-tight">
         {line1}
       </p>
-      <p className="font-serif-tc text-[13px] sm:text-sm font-black text-[#9E243D] leading-tight tracking-wide mt-0.5">
+      <p className="font-serif-tc text-xs sm:text-[13px] font-black text-[#A81430] leading-tight mt-0.5">
         {line2}
       </p>
     </div>
   </div>
 );
 
-/** Fixed 3-layer Dual-Voice + Chart card: 天使仙仙說 -> 惡魔姑姑說 -> 命盤怎麼說 */
+/** Fixed 3-layer Dual-Voice + Chart card: 天使仙仙說 -> 惡魔姑姑說 -> 命盤怎麼說 (Crimson-Gold Mystical Theme) */
 const LoveSectionCard: React.FC<{ section: LoveSectionBlock }> = ({ section }) => (
-  <section className="rounded-3xl bg-white/88 backdrop-blur-sm border border-[#F0D3D9] p-4 sm:p-5 space-y-3.5 shadow-[0_6px_24px_rgba(180,100,120,0.08)]">
+  <section className="rounded-3xl bg-gradient-to-b from-[#1A1219] to-[#120E14] border border-[#D4AF37]/30 p-4 sm:p-5 space-y-3.5 shadow-2xl">
     <div className="flex items-center justify-between gap-2">
-      <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[#FCE4EA] text-[#A82C4A]">
+      <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[#C81E3A]/25 border border-[#C81E3A]/45 text-[#FF9BB0]">
         {section.badge}
       </span>
-      <h2 className="font-serif-tc text-lg font-black text-[#3B1F27] flex-1">
+      <h2 className="font-serif-tc text-lg font-black text-white flex-1">
         {section.title}
       </h2>
     </div>
 
     {/* Layer 1: 天使仙仙說 */}
-    <div className="flex items-start gap-2.5 rounded-2xl bg-[#FFFBF2] border border-[#EED9A8] p-3">
+    <div className="flex items-start gap-2.5 rounded-2xl bg-[#241C14]/90 border border-[#D4AF37]/45 p-3">
       <img
         src="/images/angel-xianxian.jpg"
         alt="天使仙仙"
-        className="w-11 h-11 rounded-full object-cover object-top border-2 border-[#E4C275] shrink-0 shadow-sm"
+        className="w-11 h-11 rounded-full object-cover object-top border-2 border-[#F3D57C] shrink-0 shadow-md"
       />
       <div className="min-w-0 space-y-0.5">
-        <p className="text-[11px] font-black text-[#9A6B16]">👼 天使仙仙說</p>
-        <p className="text-xs text-[#4A3520] leading-relaxed font-medium">
+        <p className="text-[11px] font-black text-[#F3D57C]">👼 天使仙仙說</p>
+        <p className="text-xs text-[#FFF3DB] leading-relaxed font-medium">
           「{section.angelSays}」
         </p>
       </div>
     </div>
 
     {/* Layer 2: 惡魔姑姑說 */}
-    <div className="flex items-start gap-2.5 rounded-2xl bg-[#FFF2F4] border border-[#F1BBC6] p-3">
+    <div className="flex items-start gap-2.5 rounded-2xl bg-[#27111A]/90 border border-[#C81E3A]/55 p-3">
       <img
         src="/images/devil-gugu.jpg"
         alt="惡魔姑姑"
-        className="w-11 h-11 rounded-full object-cover object-top border-2 border-[#C8324E] shrink-0 shadow-sm"
+        className="w-11 h-11 rounded-full object-cover object-top border-2 border-[#FF5C85] shrink-0 shadow-md"
       />
       <div className="min-w-0 space-y-0.5">
-        <p className="text-[11px] font-black text-[#A81C38]">😈 惡魔姑姑說</p>
-        <p className="text-xs text-[#4B1E28] leading-relaxed font-medium">
+        <p className="text-[11px] font-black text-[#FF8CA6]">😈 惡魔姑姑說</p>
+        <p className="text-xs text-[#FFE5EC] leading-relaxed font-medium">
           「{section.devilSays}」
         </p>
       </div>
     </div>
 
     {/* Layer 3: 命盤怎麼說 */}
-    <div className="rounded-2xl bg-[#FFF9F6] border border-[#EFDCD4] p-3.5 space-y-2.5">
-      <p className="text-[11px] font-black text-[#7C4452] tracking-wider flex items-center gap-1">
-        <Sparkles className="w-3.5 h-3.5 text-[#C84B66]" /> 命盤怎麼說
+    <div className="rounded-2xl bg-black/35 border border-white/10 p-3.5 space-y-2.5">
+      <p className="text-[11px] font-black text-[#F3D57C] tracking-wider flex items-center gap-1">
+        <Sparkles className="w-3.5 h-3.5 text-[#FF7A9C]" /> 命盤怎麼說
       </p>
-      <p className="text-xs text-[#432B31] leading-relaxed whitespace-pre-line">
+      <p className="text-xs text-zinc-200 leading-relaxed whitespace-pre-line">
         {section.chartSays}
       </p>
       {section.highlights.length > 0 && (
-        <ul className="space-y-1.5 pt-1.5 border-t border-[#F0DDD5]">
+        <ul className="space-y-1.5 pt-2 border-t border-white/10">
           {section.highlights.map((h, i) => (
             <li
               key={i}
-              className="text-[11px] text-[#5C3A42] leading-relaxed flex items-start gap-1.5"
+              className="text-[11px] text-zinc-300 leading-relaxed flex items-start gap-1.5"
             >
-              <span className="text-[#C84B66] font-bold shrink-0">✿</span>
+              <span className="text-[#F3D57C] font-bold shrink-0">✦</span>
               <span>{h}</span>
             </li>
           ))}
@@ -181,7 +181,7 @@ export const LovePage: React.FC<LovePageProps> = ({
   const [lockingPeach, setLockingPeach] = useState(false);
   const [peachError, setPeachError] = useState<string | null>(null);
 
-  // Birth input / 1-time correction modal (reuses CalendarBirthModal with strict real-date validation)
+  // Birth input / 1-time correction modal
   const [birthModalOpen, setBirthModalOpen] = useState(false);
   const [birthModalMode, setBirthModalMode] = useState<'create' | 'correct'>('create');
   const [birthModalSaving, setBirthModalSaving] = useState(false);
@@ -289,7 +289,7 @@ export const LovePage: React.FC<LovePageProps> = ({
     }
     setPeachPieces(res.peachPieces);
     setPeachSource(res.peachSource || 'love');
-    showToast('✿ 桃花格五隻棋已永久鎖定，感情正緣完整版已為你展開！');
+    showToast('🌸 桃花格五隻棋已永久鎖定，感情正緣完整版已為你展開！');
   };
 
   const handleSubmitBirthModal = async (val: CalendarBirthFormValue) => {
@@ -318,7 +318,7 @@ export const LovePage: React.FC<LovePageProps> = ({
       if (res.profile) {
         onProfileCreated(res.profile);
         setBirthModalOpen(false);
-        showToast(`✿ 已為「${res.profile.name}」建立生辰，請先查看免費感情預覽`);
+        showToast(`🌸 已為「${res.profile.name}」建立生辰，請先查看免費感情預覽`);
       }
       return;
     }
@@ -353,68 +353,68 @@ export const LovePage: React.FC<LovePageProps> = ({
   };
 
   return (
-    <div className="min-h-screen w-full max-w-[430px] mx-auto bg-gradient-to-b from-[#FFF6F2] via-[#FFF9F6] to-[#FDEEF1] text-[#3B1F27] flex flex-col border-x border-[#F2D5DC] relative">
-      {/* Top Soft Watercolor Header */}
-      <header className="sticky top-0 z-30 h-14 px-4 bg-[#FFF7F4]/92 backdrop-blur-md border-b border-[#F2D5DC] flex items-center justify-between gap-2">
+    <div className="min-h-screen w-full max-w-[430px] mx-auto shrine-bg text-white flex flex-col border-x border-white/5 relative">
+      {/* Top Crimson-Gold Mystical Header */}
+      <header className="sticky top-0 z-30 h-14 px-4 bg-[#0B0B0E]/92 backdrop-blur-md border-b border-white/10 flex items-center justify-between gap-2">
         <button
           type="button"
           onClick={onBack}
-          className="flex items-center gap-1 px-2 py-1.5 -ml-2 rounded-lg text-[#6B3A47] hover:bg-[#FCE4EA] text-xs font-bold shrink-0 transition"
+          className="flex items-center gap-1 px-2 py-1.5 -ml-2 rounded-lg text-zinc-200 hover:text-white hover:bg-white/10 text-xs font-medium shrink-0 transition"
         >
           <ArrowLeft className="w-4 h-4" /> 返回
         </button>
 
         <div className="text-center min-w-0">
-          <p className="font-serif-tc text-sm font-black text-[#4A202A] truncate">
-            感情正緣・溫柔陪伴版
+          <p className="font-serif-tc text-sm font-black text-white truncate">
+            感情正緣・雙聲音解盤
           </p>
-          <p className="text-[10px] text-[#9E4A5E] truncate">
+          <p className="text-[10px] text-[#F3D57C] truncate">
             天使仙仙 👼 × 惡魔姑姑 😈
           </p>
         </div>
 
-        <span className="text-[10px] px-2.5 py-1 rounded-full bg-[#FCE4EA] text-[#A82C4A] font-bold shrink-0">
+        <span className="text-[10px] px-2.5 py-1 rounded-full bg-[#C81E3A]/25 border border-[#C81E3A]/45 text-[#FF9BB0] font-bold shrink-0">
           {unlocked ? '已解鎖' : '免費預覽'}
         </span>
       </header>
 
       {toast && (
-        <div className="fixed top-16 left-1/2 -translate-x-1/2 z-50 w-[calc(100%-32px)] max-w-[390px] px-4 py-2.5 rounded-2xl bg-[#4A202A]/95 text-[#FFF7F4] text-xs text-center font-bold shadow-2xl">
+        <div className="fixed top-16 left-1/2 -translate-x-1/2 z-50 w-[calc(100%-32px)] max-w-[390px] px-4 py-2.5 rounded-2xl bg-[#1F1722]/95 border border-[#D4AF37]/55 text-xs text-[#F3D57C] text-center font-bold shadow-2xl">
           {toast}
         </div>
       )}
 
       <main className="flex-1 px-4 pt-4 pb-8 space-y-5">
-        {/* Full-bleed Watercolor Hero Card */}
-        <section className="relative rounded-3xl overflow-hidden shadow-lg border border-[#F0CFD7] bg-[#FFF2EE]">
+        {/* Full-bleed Crimson-Gold Peach Blossom Hero Card (天使仙仙 × 惡魔姑姑) */}
+        <section className="relative rounded-3xl overflow-hidden shadow-2xl border border-[#D4AF37]/40 bg-[#120B10]">
           <img
-            src="/images/love-hero.jpg"
-            alt="天使仙仙與惡魔姑姑水彩主視覺"
-            className="w-full aspect-[3/4] object-cover"
+            src="/images/love-hero-home.jpg"
+            alt="天使仙仙與惡魔姑姑紅金國風桃花紅線主視覺"
+            className="w-full aspect-[3/4] object-cover object-top"
           />
-          <div className="absolute inset-0 bg-gradient-to-t from-[#FFF5F2] via-[#FFF5F2]/65 to-transparent pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#0B0B0E] via-[#0B0B0E]/45 to-black/15 pointer-events-none" />
 
           <div className="absolute top-3 left-3 right-3 flex items-center justify-between pointer-events-none">
-            <span className="px-3 py-1 rounded-full bg-white/85 backdrop-blur-sm border border-[#F0CFD7] text-[11px] font-bold text-[#9E243D] shadow-sm">
+            <span className="px-3 py-1 rounded-full bg-black/65 backdrop-blur-md border border-[#FF9BB0]/45 text-[11px] font-bold text-[#FFD1DC]">
               🌸 八字 × 桃花格五隻棋
             </span>
-            <span className="px-2.5 py-1 rounded-full bg-[#C84B66]/90 text-[10px] font-bold text-white shadow-sm">
+            <span className="px-2.5 py-1 rounded-full bg-[#C81E3A]/90 text-[10px] font-bold text-white">
               獨立戀愛解盤
             </span>
           </div>
 
-          <div className="absolute bottom-0 inset-x-0 p-5 space-y-2.5 text-center">
-            <p className="text-[11px] font-bold text-[#9E4A5E] tracking-widest">
+          <div className="absolute bottom-0 inset-x-0 p-5 space-y-2 text-center">
+            <p className="text-[11px] font-bold text-[#F3D57C] tracking-widest">
               談戀愛時，腦袋裡總有兩個聲音
             </p>
-            <h1 className="font-serif-tc text-2xl font-black text-[#3B1F27] leading-snug">
+            <h1 className="font-serif-tc text-2xl font-black text-white leading-snug">
               他一定是喜歡我？醒醒吧。
-              <span className="block text-sm font-bold text-[#A82C4A] mt-1">
+              <span className="block text-sm font-bold text-[#FF9BB0] mt-1">
                 你的正緣，什麼時候出現？
               </span>
             </h1>
-            <p className="text-[11px] text-[#6B444E] leading-relaxed">
-              天使仙仙懂你的心動，惡魔姑姑幫你看清現實，再用八字＋桃花格五隻棋溫柔陪你找答案。
+            <p className="text-[11px] text-zinc-300 leading-relaxed">
+              天使仙仙懂你的心動，惡魔姑姑幫你看清現實，再用八字＋桃花格五隻棋陪你找到答案。
             </p>
           </div>
         </section>
@@ -423,17 +423,17 @@ export const LovePage: React.FC<LovePageProps> = ({
         {!lineUser && (
           <div className="space-y-4">
             {/* LINE Login Card (First: Login -> then Birth Info) */}
-            <div className="rounded-3xl bg-white/92 border border-[#06C755]/45 p-4 space-y-2.5 shadow-sm">
-              <p className="text-xs font-black text-[#2C2426] flex items-center gap-1.5">
+            <div className="rounded-3xl bg-[#16131E] border border-[#06C755]/45 p-4 space-y-2.5 shadow-lg">
+              <p className="text-xs font-black text-white flex items-center gap-1.5">
                 <ShieldCheck className="w-4 h-4 text-[#06C755]" /> 先用 LINE 登入，免費看你的感情特質預覽
               </p>
-              <p className="text-[11px] text-[#6B4E56] leading-relaxed">
+              <p className="text-[11px] text-zinc-300 leading-relaxed">
                 登入後輸入（或帶入）生辰，即可免費看你的雙聲音感情特質＋正緣年份區間；付費解鎖後才會抽取並永久綁定你的「桃花格五隻棋」。
               </p>
               <button
                 type="button"
                 onClick={onLineLogin}
-                className="w-full py-3 rounded-xl bg-[#06C755] hover:bg-[#05b34c] text-white font-black text-xs transition shadow-md"
+                className="w-full py-3 rounded-xl bg-[#06C755] hover:bg-[#05b34c] text-white font-black text-xs transition shadow-lg"
               >
                 用 LINE 登入並開始免費預覽
               </button>
@@ -441,8 +441,8 @@ export const LovePage: React.FC<LovePageProps> = ({
 
             {/* Sample Dual-Voice Demo Section (No login required) */}
             <div className="space-y-2">
-              <p className="text-xs font-bold text-[#9E4A5E] px-1">
-                ✿ 雙聲音解盤示範（範例：乙木日主）
+              <p className="text-xs font-bold text-[#F3D57C] px-1">
+                ✦ 雙聲音解盤示範（範例：乙木日主）
               </p>
               <LoveSectionCard
                 section={{
@@ -464,20 +464,20 @@ export const LovePage: React.FC<LovePageProps> = ({
             </div>
 
             {/* Transparent Pricing & Billing Info (Visible WITHOUT Login) */}
-            <section className="rounded-3xl bg-white/90 border border-[#F0CFD7] p-4 space-y-2.5 text-xs text-[#54343D] shadow-sm">
+            <section className="rounded-3xl bg-[#15121B] border border-[#D4AF37]/35 p-4 space-y-2.5 text-xs text-zinc-200 shadow-lg">
               <div className="flex items-baseline justify-between gap-2">
-                <h2 className="font-serif-tc text-base font-black text-[#3B1F27]">
+                <h2 className="font-serif-tc text-base font-black text-white">
                   感情正緣・收費說明
                 </h2>
-                <span className="font-serif-tc text-xl font-black text-[#A82C4A]">
+                <span className="font-serif-tc text-xl font-black text-[#F3D57C]">
                   NT${LOVE_PRODUCT_PRICING.CURRENT_PRICE}
                 </span>
               </div>
-              <ul className="space-y-1.5 text-[11px] leading-relaxed">
-                <li>• <strong>免費預覽</strong>：LINE 登入填寫生辰，免費看感情特質雙聲音各一句＋正緣年份區間模糊版。</li>
-                <li>• <strong>完整版解鎖（NT${LOVE_PRODUCT_PRICING.CURRENT_PRICE}）</strong>：一次付款永久解鎖單一命盤（綁 LINE 帳號＋命盤），抽並鎖定「桃花格五隻棋」展開完整五節個人化解析。</li>
-                <li>• <strong>與終身命盤分開販售</strong>：已買終身命盤者不自動包含本產品；若已有終身命盤，解鎖本產品後將直接沿用原盤的桃花格五隻棋，不重抽。</li>
-                <li>• <strong>付款與生辰修正</strong>：透過綠界科技（ECPay）安全收款；解鎖後若發現生辰填錯，可免費修正一次重算八字（不重抽桃花格）。</li>
+              <ul className="space-y-1.5 text-[11px] text-zinc-300 leading-relaxed">
+                <li>• <strong className="text-white">免費預覽</strong>：LINE 登入填寫生辰，免費看感情特質雙聲音各一句＋正緣年份區間模糊版。</li>
+                <li>• <strong className="text-white">完整版解鎖（NT${LOVE_PRODUCT_PRICING.CURRENT_PRICE}）</strong>：一次付款永久解鎖單一命盤（綁 LINE 帳號＋命盤），抽並鎖定「桃花格五隻棋」展開完整五節個人化解析。</li>
+                <li>• <strong className="text-white">與終身命盤分開販售</strong>：已買終身命盤者不自動包含本產品；若已有終身命盤，解鎖本產品後將直接沿用原盤的桃花格五隻棋，不重抽。</li>
+                <li>• <strong className="text-white">付款與生辰修正</strong>：透過綠界科技（ECPay）安全收款；解鎖後若發現生辰填錯，可免費修正一次重算八字（不重抽桃花格）。</li>
               </ul>
             </section>
           </div>
@@ -488,7 +488,7 @@ export const LovePage: React.FC<LovePageProps> = ({
           <div className="space-y-4">
             {/* Chart Switcher + Add New Birth */}
             <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
-              <span className="text-[11px] font-bold text-[#8B5A67] shrink-0">命盤：</span>
+              <span className="text-[11px] font-bold text-zinc-400 shrink-0">命盤：</span>
               {savedCharts.map((c) => {
                 const label = c.input.name.replace(/（.*?）|\(.*?\)/g, '').trim() || '善信';
                 const active = !effectiveSample && c.id === chart.id;
@@ -499,8 +499,8 @@ export const LovePage: React.FC<LovePageProps> = ({
                     onClick={() => onSelectChart(c)}
                     className={`px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap border transition shrink-0 ${
                       active
-                        ? 'bg-[#C84B66] border-[#C84B66] text-white shadow-sm'
-                        : 'bg-white/85 border-[#ECC8D1] text-[#6B3A47] hover:border-[#C84B66]'
+                        ? 'bg-[#C81E3A]/30 border-[#FF5C85] text-white'
+                        : 'bg-white/[0.05] border-white/12 text-zinc-300 hover:border-white/30'
                     }`}
                   >
                     {label}（{c.chart.dayMaster}
@@ -515,18 +515,18 @@ export const LovePage: React.FC<LovePageProps> = ({
                   setBirthModalError(null);
                   setBirthModalOpen(true);
                 }}
-                className="px-2.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap border border-dashed border-[#C84B66] text-[#A82C4A] bg-white/70 hover:bg-[#FCE4EA] transition shrink-0 flex items-center gap-1"
+                className="px-2.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap border border-dashed border-[#D4AF37]/55 text-[#F3D57C] hover:bg-[#D4AF37]/15 transition shrink-0 flex items-center gap-1"
               >
                 <Plus className="w-3 h-3" /> 新增生辰
               </button>
             </div>
 
             {effectiveSample ? (
-              <div className="rounded-3xl bg-white/92 border border-[#F0CFD7] p-5 text-center space-y-3 shadow-sm">
-                <p className="font-serif-tc text-base font-black text-[#3B1F27]">
+              <div className="rounded-3xl bg-[#16131E] border border-[#D4AF37]/35 p-5 text-center space-y-3 shadow-lg">
+                <p className="font-serif-tc text-base font-black text-white">
                   先建立你的生辰資料，開啟免費感情預覽
                 </p>
-                <p className="text-xs text-[#6B444E] leading-relaxed">
+                <p className="text-xs text-zinc-300 leading-relaxed">
                   填寫暱稱、性別、出生年月日、時間與地點後，即可免費看你的雙聲音感情特質與正緣年份區間。
                 </p>
                 <button
@@ -536,7 +536,7 @@ export const LovePage: React.FC<LovePageProps> = ({
                     setBirthModalError(null);
                     setBirthModalOpen(true);
                   }}
-                  className="w-full py-3 rounded-xl bg-gradient-to-r from-[#C84B66] to-[#A82C4A] text-white text-xs font-black shadow-md hover:brightness-105 transition"
+                  className="w-full py-3 rounded-xl bg-gradient-to-r from-[#C81E3A] to-[#9E142C] text-white text-xs font-black crimson-glow hover:brightness-110 transition"
                 >
                   填寫生辰・看我的免費感情預覽
                 </button>
@@ -544,13 +544,13 @@ export const LovePage: React.FC<LovePageProps> = ({
             ) : (
               <>
                 {/* Current Chart Summary Chip */}
-                <div className="rounded-2xl bg-white/85 border border-[#F0D3D9] px-4 py-3 flex items-center justify-between gap-2 flex-wrap">
+                <div className="rounded-2xl bg-[#16121C] border border-[#D4AF37]/30 px-4 py-3 flex items-center justify-between gap-2 flex-wrap">
                   <div className="min-w-0">
-                    <p className="text-xs font-black text-[#3B1F27] truncate">
+                    <p className="text-xs font-black text-white truncate">
                       {cleanName}（{chart.input.gender === 'male' ? '男' : '女'}）·{' '}
-                      {preview.dayMasterLabel}
+                      <span className="text-[#F3D57C]">{preview.dayMasterLabel}</span>
                     </p>
-                    <p className="text-[11px] text-[#7A505B]">
+                    <p className="text-[11px] text-zinc-400">
                       {chart.input.calendarType === 'lunar' ? '農曆' : '國曆'} {chart.input.year}/
                       {chart.input.month}/{chart.input.day} · 夫妻宮「{preview.spousePalaceZhi}」
                     </p>
@@ -563,30 +563,30 @@ export const LovePage: React.FC<LovePageProps> = ({
                         setBirthModalError(null);
                         setBirthModalOpen(true);
                       }}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#FCE4EA] text-[#A82C4A] text-[11px] font-bold hover:bg-[#F9D0DB] transition shrink-0"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#D4AF37]/20 border border-[#D4AF37]/45 text-[#F3D57C] text-[11px] font-bold hover:bg-[#D4AF37]/30 transition shrink-0"
                     >
                       <Pencil className="w-3 h-3" /> 修正生辰（剩 1 次）
                     </button>
                   )}
                   {unlocked && birthEditCount >= 1 && (
-                    <span className="text-[10px] text-[#8B5A67]">生辰已修正過 1 次</span>
+                    <span className="text-[10px] text-zinc-400">生辰已修正過 1 次</span>
                   )}
                 </div>
 
                 {/* === FREE PREVIEW (BEFORE PAYMENT — NO PEACH CHESS DRAW) === */}
                 {!unlocked && (
                   <div className="space-y-4">
-                    <section className="rounded-3xl bg-white/92 border border-[#F0CFD7] p-4 sm:p-5 space-y-3.5 shadow-sm">
+                    <section className="rounded-3xl bg-gradient-to-b from-[#1A1219] to-[#120E14] border border-[#D4AF37]/30 p-4 sm:p-5 space-y-3.5 shadow-xl">
                       <div className="flex items-center justify-between">
-                        <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[#FCE4EA] text-[#A82C4A]">
+                        <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[#C81E3A]/25 border border-[#C81E3A]/45 text-[#FF9BB0]">
                           免費預覽
                         </span>
-                        <span className="text-[11px] text-[#8B5A67]">
+                        <span className="text-[11px] text-zinc-400">
                           {loadingStatus ? '讀取狀態中…' : '依你的八字即時生成'}
                         </span>
                       </div>
 
-                      <h2 className="font-serif-tc text-lg font-black text-[#3B1F27]">
+                      <h2 className="font-serif-tc text-lg font-black text-white">
                         {cleanName} 的感情特質一句話
                       </h2>
 
@@ -595,67 +595,67 @@ export const LovePage: React.FC<LovePageProps> = ({
                         line2={preview.traitBannerLine2}
                       />
 
-                      <div className="flex items-start gap-2.5 rounded-2xl bg-[#FFFBF2] border border-[#EED9A8] p-3">
+                      <div className="flex items-start gap-2.5 rounded-2xl bg-[#241C14]/90 border border-[#D4AF37]/45 p-3">
                         <img
                           src="/images/angel-xianxian.jpg"
                           alt="天使仙仙"
-                          className="w-10 h-10 rounded-full object-cover object-top border-2 border-[#E4C275] shrink-0"
+                          className="w-10 h-10 rounded-full object-cover object-top border-2 border-[#F3D57C] shrink-0"
                         />
                         <div>
-                          <p className="text-[11px] font-black text-[#9A6B16]">👼 天使仙仙說</p>
-                          <p className="text-xs text-[#4A3520] leading-relaxed">
+                          <p className="text-[11px] font-black text-[#F3D57C]">👼 天使仙仙說</p>
+                          <p className="text-xs text-[#FFF3DB] leading-relaxed">
                             「{preview.angelSays}」
                           </p>
                         </div>
                       </div>
 
-                      <div className="flex items-start gap-2.5 rounded-2xl bg-[#FFF2F4] border border-[#F1BBC6] p-3">
+                      <div className="flex items-start gap-2.5 rounded-2xl bg-[#27111A]/90 border border-[#C81E3A]/55 p-3">
                         <img
                           src="/images/devil-gugu.jpg"
                           alt="惡魔姑姑"
-                          className="w-10 h-10 rounded-full object-cover object-top border-2 border-[#C8324E] shrink-0"
+                          className="w-10 h-10 rounded-full object-cover object-top border-2 border-[#FF5C85] shrink-0"
                         />
                         <div>
-                          <p className="text-[11px] font-black text-[#A81C38]">😈 惡魔姑姑說</p>
-                          <p className="text-xs text-[#4B1E28] leading-relaxed">
+                          <p className="text-[11px] font-black text-[#FF8CA6]">😈 惡魔姑姑說</p>
+                          <p className="text-xs text-[#FFE5EC] leading-relaxed">
                             「{preview.devilSays}」
                           </p>
                         </div>
                       </div>
 
-                      <div className="rounded-2xl bg-[#FFF8F5] border border-[#F0DDD5] p-3.5 space-y-1">
-                        <p className="text-[11px] font-black text-[#9E243D]">
+                      <div className="rounded-2xl bg-black/35 border border-[#D4AF37]/25 p-3.5 space-y-1">
+                        <p className="text-[11px] font-black text-[#FF9BB0]">
                           🌸 正緣大概年份區間（預覽）
                         </p>
-                        <p className="font-serif-tc text-base font-black text-[#3B1F27]">
+                        <p className="font-serif-tc text-base font-black text-[#F3D57C]">
                           {preview.vagueYearWindow}
                         </p>
-                        <p className="text-[11px] text-[#6B444E] leading-relaxed">
+                        <p className="text-[11px] text-zinc-300 leading-relaxed">
                           {preview.vagueTimingNote}
                         </p>
                       </div>
                     </section>
 
                     {/* Unlock Purchase Card */}
-                    <section className="rounded-3xl bg-gradient-to-b from-[#FFF1F4] to-white border-2 border-[#E5A7B8] p-5 space-y-3.5 shadow-md">
+                    <section className="rounded-3xl bg-gradient-to-b from-[#2B121D] via-[#1A121C] to-[#120E15] border border-[#D4AF37]/50 p-5 space-y-3.5 shadow-2xl">
                       <div className="flex items-start justify-between gap-2">
                         <div>
-                          <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#C84B66] text-white">
+                          <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#C81E3A] text-white">
                             <Lock className="w-3 h-3" /> 解鎖這份命盤完整版
                           </span>
-                          <h3 className="font-serif-tc text-lg font-black text-[#3B1F27] mt-1.5">
+                          <h3 className="font-serif-tc text-lg font-black text-white mt-1.5">
                             {cleanName} 的感情正緣完整解盤
                           </h3>
                         </div>
                         <div className="text-right shrink-0">
-                          <span className="font-serif-tc text-2xl font-black text-[#A82C4A]">
+                          <span className="font-serif-tc text-2xl font-black text-[#F3D57C]">
                             NT${LOVE_PRODUCT_PRICING.CURRENT_PRICE}
                           </span>
-                          <span className="block text-[10px] text-[#8B5A67]">單一命盤一次付費</span>
+                          <span className="block text-[10px] text-zinc-400">單一命盤一次付費</span>
                         </div>
                       </div>
 
-                      <ul className="text-xs text-[#54343D] space-y-1.5 leading-relaxed">
+                      <ul className="text-xs text-zinc-200 space-y-1.5 leading-relaxed">
                         <li>
                           •{' '}
                           {hasFullLifeReport || peachPieces
@@ -667,7 +667,7 @@ export const LovePage: React.FC<LovePageProps> = ({
                       </ul>
 
                       {payError && (
-                        <p className="text-xs text-[#A81C38] bg-[#FFE4EA] border border-[#F1BBC6] rounded-xl px-3 py-2 font-bold">
+                        <p className="text-xs text-rose-200 bg-rose-500/20 border border-rose-500/45 rounded-xl px-3 py-2 font-bold">
                           {payError}
                         </p>
                       )}
@@ -676,15 +676,15 @@ export const LovePage: React.FC<LovePageProps> = ({
                         type="button"
                         disabled={paying}
                         onClick={handleCheckoutLove}
-                        className="w-full py-3.5 rounded-xl bg-gradient-to-r from-[#C84B66] to-[#A82C4A] text-white font-black text-sm shadow-lg hover:brightness-105 disabled:opacity-50 transition flex items-center justify-center gap-1.5"
+                        className="w-full py-3.5 rounded-xl bg-gradient-to-r from-[#C81E3A] to-[#9E142C] text-white font-black text-sm crimson-glow hover:brightness-110 disabled:opacity-50 transition flex items-center justify-center gap-1.5"
                       >
-                        <Heart className="w-4 h-4 fill-white" />
+                        <Heart className="w-4 h-4 fill-[#F3D57C] text-[#F3D57C]" />
                         {paying
                           ? '正在前往綠界安全結帳…'
                           : `解鎖這份命盤的感情正緣（NT$${LOVE_PRODUCT_PRICING.CURRENT_PRICE}）`}
                       </button>
 
-                      <p className="text-[10px] text-center text-[#8B5A67]">
+                      <p className="text-[10px] text-center text-zinc-400">
                         綠界 ECPay 安全付款・一次付費永久保存・僅解鎖目前這份命盤
                       </p>
                     </section>
@@ -693,15 +693,15 @@ export const LovePage: React.FC<LovePageProps> = ({
 
                 {/* === UNLOCKED BUT PEACH 5 PIECES NOT YET DRAWN (5-PIECE RITUAL ONLY) === */}
                 {unlocked && !peachPieces && (
-                  <section className="rounded-3xl bg-white/95 border-2 border-[#E5A7B8] p-5 space-y-4 shadow-md text-center">
+                  <section className="rounded-3xl bg-gradient-to-b from-[#23121C] to-[#130E16] border border-[#D4AF37]/50 p-5 space-y-4 shadow-2xl text-center">
                     <div className="space-y-1">
-                      <span className="inline-flex items-center gap-1 text-[11px] font-bold px-3 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
+                      <span className="inline-flex items-center gap-1 text-[11px] font-bold px-3 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300">
                         <CheckCircle2 className="w-3.5 h-3.5" /> 已解鎖・最後一步
                       </span>
-                      <h2 className="font-serif-tc text-xl font-black text-[#3B1F27]">
+                      <h2 className="font-serif-tc text-xl font-black text-white">
                         親手抽出你的「桃花格五隻棋」
                       </h2>
-                      <p className="text-xs text-[#6B444E] leading-relaxed">
+                      <p className="text-xs text-zinc-300 leading-relaxed">
                         請靜下心想著自己的感情，依序點擊翻開 5 顆象棋（中 → 左 → 右 → 上 → 下）。鎖定後將永久屬於這份命盤，不重抽、不換棋。
                       </p>
                     </div>
@@ -720,13 +720,17 @@ export const LovePage: React.FC<LovePageProps> = ({
                             onClick={() => handleRevealPeachSlot(posIdx)}
                             className={`aspect-square rounded-2xl border-2 flex flex-col items-center justify-center transition ${
                               revealed
-                                ? 'bg-[#FFF8EB] border-[#D4AF37] shadow-md'
+                                ? 'bg-[#FFF7E8] border-[#D4AF37] shadow-lg'
                                 : isNext
-                                ? 'bg-[#FCE4EA] border-[#C84B66] animate-pulse cursor-pointer'
-                                : 'bg-[#F8EFF2] border-[#E8CED5] opacity-60'
+                                ? 'bg-[#C81E3A]/30 border-[#FF5C85] animate-pulse cursor-pointer'
+                                : 'bg-white/[0.04] border-white/15 opacity-60'
                             }`}
                           >
-                            <span className="text-[10px] text-[#8B5A67] font-bold">
+                            <span
+                              className={`text-[10px] font-bold ${
+                                revealed ? 'text-[#7A5A28]' : 'text-zinc-400'
+                              }`}
+                            >
                               {POSITION_LABELS[posIdx]}
                             </span>
                             <span
@@ -734,8 +738,8 @@ export const LovePage: React.FC<LovePageProps> = ({
                                 revealed
                                   ? pc.isRed
                                     ? 'text-[#C81E3A]'
-                                    : 'text-[#1F1B22]'
-                                  : 'text-[#C84B66]'
+                                    : 'text-[#141418]'
+                                  : 'text-[#F3D57C]'
                               }`}
                             >
                               {revealed ? pc.character : '✿'}
@@ -756,13 +760,17 @@ export const LovePage: React.FC<LovePageProps> = ({
                             onClick={() => handleRevealPeachSlot(posIdx)}
                             className={`aspect-square rounded-2xl border-2 flex flex-col items-center justify-center transition ${
                               revealed
-                                ? 'bg-[#FFF8EB] border-[#D4AF37] shadow-md'
+                                ? 'bg-[#FFF7E8] border-[#D4AF37] shadow-lg'
                                 : isNext
-                                ? 'bg-[#FCE4EA] border-[#C84B66] animate-pulse cursor-pointer'
-                                : 'bg-[#F8EFF2] border-[#E8CED5] opacity-60'
+                                ? 'bg-[#C81E3A]/30 border-[#FF5C85] animate-pulse cursor-pointer'
+                                : 'bg-white/[0.04] border-white/15 opacity-60'
                             }`}
                           >
-                            <span className="text-[10px] text-[#8B5A67] font-bold">
+                            <span
+                              className={`text-[10px] font-bold ${
+                                revealed ? 'text-[#7A5A28]' : 'text-zinc-400'
+                              }`}
+                            >
                               {POSITION_LABELS[posIdx]}
                             </span>
                             <span
@@ -770,8 +778,8 @@ export const LovePage: React.FC<LovePageProps> = ({
                                 revealed
                                   ? pc.isRed
                                     ? 'text-[#C81E3A]'
-                                    : 'text-[#1F1B22]'
-                                  : 'text-[#C84B66]'
+                                    : 'text-[#141418]'
+                                  : 'text-[#F3D57C]'
                               }`}
                             >
                               {revealed ? pc.character : '✿'}
@@ -792,13 +800,17 @@ export const LovePage: React.FC<LovePageProps> = ({
                             onClick={() => handleRevealPeachSlot(posIdx)}
                             className={`aspect-square rounded-2xl border-2 flex flex-col items-center justify-center transition ${
                               revealed
-                                ? 'bg-[#FFF8EB] border-[#D4AF37] shadow-md'
+                                ? 'bg-[#FFF7E8] border-[#D4AF37] shadow-lg'
                                 : isNext
-                                ? 'bg-[#FCE4EA] border-[#C84B66] animate-pulse cursor-pointer'
-                                : 'bg-[#F8EFF2] border-[#E8CED5] opacity-60'
+                                ? 'bg-[#C81E3A]/30 border-[#FF5C85] animate-pulse cursor-pointer'
+                                : 'bg-white/[0.04] border-white/15 opacity-60'
                             }`}
                           >
-                            <span className="text-[10px] text-[#8B5A67] font-bold">
+                            <span
+                              className={`text-[10px] font-bold ${
+                                revealed ? 'text-[#7A5A28]' : 'text-zinc-400'
+                              }`}
+                            >
                               {POSITION_LABELS[posIdx]}
                             </span>
                             <span
@@ -806,8 +818,8 @@ export const LovePage: React.FC<LovePageProps> = ({
                                 revealed
                                   ? pc.isRed
                                     ? 'text-[#C81E3A]'
-                                    : 'text-[#1F1B22]'
-                                  : 'text-[#C84B66]'
+                                    : 'text-[#141418]'
+                                  : 'text-[#F3D57C]'
                               }`}
                             >
                               {revealed ? pc.character : '✿'}
@@ -819,14 +831,14 @@ export const LovePage: React.FC<LovePageProps> = ({
                     </div>
 
                     {peachError && (
-                      <p className="text-xs text-[#A81C38] font-bold">{peachError}</p>
+                      <p className="text-xs text-rose-300 font-bold">{peachError}</p>
                     )}
 
                     <button
                       type="button"
                       disabled={revealedCount < 5 || lockingPeach}
                       onClick={handleConfirmLockPeach}
-                      className="w-full py-3.5 rounded-xl bg-gradient-to-r from-[#C84B66] to-[#A82C4A] text-white font-black text-sm shadow-lg disabled:opacity-40 transition"
+                      className="w-full py-3.5 rounded-xl bg-gradient-to-r from-[#C81E3A] to-[#9E142C] text-white font-black text-sm crimson-glow disabled:opacity-40 transition"
                     >
                       {lockingPeach
                         ? '正在鎖定桃花格並展開解盤…'
@@ -841,12 +853,12 @@ export const LovePage: React.FC<LovePageProps> = ({
                 {unlocked && fullReading && peachPieces && (
                   <div className="space-y-4">
                     {/* Locked 5-Piece Peach Blossom Cross Summary */}
-                    <section className="rounded-3xl bg-white/92 border border-[#F0CFD7] p-4 space-y-3 shadow-sm">
+                    <section className="rounded-3xl bg-[#18121B] border border-[#D4AF37]/40 p-4 space-y-3 shadow-xl">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-black text-[#A82C4A]">
+                        <span className="text-xs font-black text-[#F3D57C]">
                           🌸 專屬桃花格五隻棋（已鎖定）
                         </span>
-                        <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#FCE4EA] text-[#8B3A4D] font-bold">
+                        <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#C81E3A]/25 border border-[#C81E3A]/45 text-[#FF9BB0] font-bold">
                           {peachSource === 'lifetime' ? '沿用終身命盤桃花格' : '感情正緣鎖定'}
                         </span>
                       </div>
@@ -855,14 +867,14 @@ export const LovePage: React.FC<LovePageProps> = ({
                         {peachPieces.map((pc, idx) => (
                           <div
                             key={`${pc.index}_${idx}`}
-                            className="rounded-xl bg-[#FFF8EB] border border-[#E6C785] py-2 px-1"
+                            className="rounded-xl bg-[#FFF7E8] border border-[#D4AF37] py-2 px-1"
                           >
-                            <span className="block text-[10px] text-[#8B6A36] font-bold">
+                            <span className="block text-[10px] text-[#7A5A28] font-bold">
                               {POSITION_LABELS[idx]}
                             </span>
                             <span
                               className={`font-serif-tc text-xl font-black ${
-                                pc.isRed ? 'text-[#C81E3A]' : 'text-[#1F1B22]'
+                                pc.isRed ? 'text-[#C81E3A]' : 'text-[#141418]'
                               }`}
                             >
                               {pc.character}
@@ -871,7 +883,7 @@ export const LovePage: React.FC<LovePageProps> = ({
                         ))}
                       </div>
 
-                      <p className="text-[11px] text-[#5C3A42] leading-relaxed">
+                      <p className="text-[11px] text-zinc-200 leading-relaxed">
                         {fullReading.peachFormationSummary}
                       </p>
                     </section>
@@ -882,20 +894,20 @@ export const LovePage: React.FC<LovePageProps> = ({
                     ))}
 
                     {/* 桃花日：連現有行動月曆本月＋下月免費版（不另做桃花月曆） */}
-                    <section className="rounded-3xl bg-gradient-to-b from-[#FFF3F6] to-white border border-[#EBBBC8] p-5 space-y-3 shadow-sm">
+                    <section className="rounded-3xl bg-gradient-to-b from-[#23141E] to-[#141019] border border-[#D4AF37]/45 p-5 space-y-3 shadow-xl">
                       <div className="flex items-center gap-2">
-                        <Calendar className="w-5 h-5 text-[#C84B66]" />
-                        <h3 className="font-serif-tc text-base font-black text-[#3B1F27]">
+                        <Calendar className="w-5 h-5 text-[#F3D57C]" />
+                        <h3 className="font-serif-tc text-base font-black text-white">
                           想知道這個月哪幾天「桃花日」最旺？
                         </h3>
                       </div>
-                      <p className="text-xs text-[#5C3A42] leading-relaxed">
+                      <p className="text-xs text-zinc-300 leading-relaxed">
                         你的個人行動月曆已免費開放「本節氣月＋下節氣月」的桃花日、貴人日與進財日，並可一鍵下載固定編號的 .ics 匯入 Google／Apple 行事曆；若想看一整年好日子，可再選購行動月曆 NT${CALENDAR_PRODUCT_PRICING.PROMO_PRICE}／年（每年續費一次・不自動扣款）。
                       </p>
                       <button
                         type="button"
                         onClick={() => onOpenActionCalendar(chart)}
-                        className="w-full py-3 rounded-xl bg-gradient-to-r from-[#D49B4B] to-[#C84B66] text-white font-black text-xs shadow-md hover:brightness-105 transition flex items-center justify-center gap-1.5"
+                        className="w-full py-3 rounded-xl bg-gradient-to-r from-[#D4AF37] to-[#B68E25] text-[#170C10] font-black text-xs shadow-lg hover:brightness-110 transition flex items-center justify-center gap-1.5"
                       >
                         <Calendar className="w-4 h-4" /> 前往行動月曆・免費看本月＋下月桃花日 ›
                       </button>
