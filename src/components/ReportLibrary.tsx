@@ -649,7 +649,7 @@ export const ReportLibrary: React.FC<ReportLibraryProps> = ({
                             </div>
                             <p className="text-[10px] text-zinc-400 leading-snug">
                               {loveUnlocked
-                                ? '已解鎖雙聲音感情正緣完整版與桃花格'
+                                ? '已解鎖感情正緣完整版與桃花格'
                                 : `八字 × 桃花格・免費預覽｜完整版 NT$${LOVE_PRODUCT_PRICING.CURRENT_PRICE}`}
                             </p>
                           </div>

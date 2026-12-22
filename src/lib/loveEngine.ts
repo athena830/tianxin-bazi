@@ -33,6 +33,8 @@ export interface LoveFullReadingResult {
   preview: LovePreviewResult;
   peachAnalysis: CrossAnalysis;
   peachFormationSummary: string;
+  overviewNarrative: string;
+  peachSlotNotes: Array<{ slot: string; piece: string; meaning: string }>;
   sections: LoveSectionBlock[];
 }
 
@@ -319,8 +321,11 @@ export function generateLovePreview(input: BirthInput, chart: BaziChart): LovePr
 
 function describePeachOverlay(analysis: CrossAnalysis): {
   summary: string;
+  overviewNarrative: string;
+  slotNotes: Array<{ slot: string; piece: string; meaning: string }>;
   styleAddOn: string;
   soulmateAddOn: string;
+  timingAddOn: string;
   pitfallAddOn: string;
   actionAddOn: string;
 } {
@@ -330,32 +335,83 @@ function describePeachOverlay(analysis: CrossAnalysis): {
   const hasFriend = names.some((n) => n.includes('好朋友') || n.includes('好人緣'));
   const hasSep = names.some((n) => n.includes('分離'));
   const gainsHigher = analysis.gains >= analysis.losses;
-  const centerChar = analysis.pieces[0]?.character || '棋';
+  const pCenter = analysis.pieces[0];
+  const pLeft = analysis.pieces[1];
+  const pRight = analysis.pieces[2];
+  const pTop = analysis.pieces[3];
+  const pBottom = analysis.pieces[4];
+  const centerChar = pCenter?.character || '棋';
   const formationLabel = names.length > 0 ? names.slice(0, 3).join('、') : '平穩蓄勢格';
 
   const summary = `桃花格以「${centerChar}」坐鎮中宮，呈現【${formationLabel}】（收穫 ${analysis.gains} ／ 付出 ${analysis.losses}）。`;
 
+  const slotNotes: Array<{ slot: string; piece: string; meaning: string }> = [
+    {
+      slot: '中宮（本心）',
+      piece: pCenter?.character || '—',
+      meaning: `代表你在愛裡最核心的渴望與底色；「${pCenter?.character || '棋'}」坐鎮中宮，決定了你動心時最在意的安全感來源。`,
+    },
+    {
+      slot: '左宮（外緣）',
+      piece: pLeft?.character || '—',
+      meaning: `顯示外界對你的第一印象與吸引來的對象類型；「${pLeft?.character || '棋'}」反映別人靠近你時最先感受到的氣場。`,
+    },
+    {
+      slot: '右宮（互動）',
+      piece: pRight?.character || '—',
+      meaning: `看兩人真正相處後的磨合與互補方式；「${pRight?.character || '棋'}」提醒你關係要走長遠靠的是日常節奏。`,
+    },
+    {
+      slot: '上宮（機遇）',
+      piece: pTop?.character || '—',
+      meaning: `象徵外部環境與人際牽線帶來的相遇契機；「${pTop?.character || '棋'}」顯示緣分較容易透過自然互動浮現。`,
+    },
+    {
+      slot: '下宮（收成）',
+      piece: pBottom?.character || '—',
+      meaning: `代表這段情感能量沉澱後的結果與底氣；「${pBottom?.character || '棋'}」提醒你把重心收穩，好緣分才留得住。`,
+    },
+  ];
+
+  const overviewNarrative =
+    `這份感情正緣合參了你的先天八字與專屬桃花格。八字看的是你天生的戀愛體質、夫妻宮氣場與流年節奏；而你親手定下的桃花格，則把當下這段人生階段最真實的情感互動顯影出來。\n\n` +
+    `你的桃花格以「${centerChar}」居中，四方由「${pLeft?.character || '—'}、${pRight?.character || '—'}、${pTop?.character || '—'}、${pBottom?.character || '—'}」環繞成【${formationLabel}】，整體呈現「收穫 ${analysis.gains}、付出 ${analysis.losses}」的能量配置。` +
+    (gainsHigher
+      ? `這代表你在感情裡自帶被看見、被珍惜的磁場，只要別急著委屈自己去遷就錯的人，真正同頻的對象自然會被你的真誠吸引過來。`
+      : `這代表你在感情裡往往給得比對方快、想得比對方深；接下來幾頁會陪你把「真心付出」和「過度內耗」分開，讓你的好只留給懂得接住的人。`);
+
   const styleAddOn = gainsHigher
-    ? `桃花格收穫高於付出（${analysis.gains} vs ${analysis.losses}），代表你在感情裡只要保持真實自我，就容易吸引願意雙向奔赴的人，不必刻意討好。`
-    : `桃花格目前付出略高於收穫（${analysis.losses} vs ${analysis.gains}），提醒你在愛裡別太快把全部重心壓在對方身上，留三成心力愛自己，關係反而更穩。`;
+    ? `對照你的桃花格（收穫 ${analysis.gains} ／ 付出 ${analysis.losses}，中宮「${centerChar}」），你在感情裡其實不需要用力討好就能產生吸引力。很多時候讓你焦慮的，不是你不夠好，而是你在還沒確認對方心意前，就先把自己放在低位。只要保持原本的步調與真誠，反而最容易吸引願意雙向奔赴的人。`
+    : `對照你的桃花格（付出 ${analysis.losses} ／ 收穫 ${analysis.gains}，中宮「${centerChar}」），你屬於「一旦動心就容易把全部心思押上去」的類型。你願意體諒、願意等、也願意為對方調整生活節奏，但桃花格也溫柔提醒你：感情要長久，一定要留三成心力愛自己，讓對方有機會為你付出，關係才會真正平衡。`;
 
   const soulmateAddOn = hasZheng
-    ? '桃花格顯現「正桃花」氣息，代表正緣偏向真誠、有穩定交往意願的對象，相處起來踏實不消耗。'
+    ? `桃花格顯現【正桃花】訊號，表示你吸引的正緣偏向真誠、願意給出明確承諾、生活步調踏實的對象。這類對象一開始未必最會講甜言蜜語，但相處起來會讓你明顯感覺「心裡安靜下來、不用一直猜」。`
     : hasFriend
-    ? '桃花格帶有「好朋友／好人緣」特質，正緣很可能是先從像朋友一樣自然聊天、互助默契開始，日久生情。'
-    : '桃花格呈現自然蓄勢的節奏，正緣不見得是一見鍾情的浮誇型，而是相處越久越讓你感到安心的人。';
+    ? `桃花格帶有【好朋友／好人緣】特質，你的正緣非常容易從「像朋友一樣無話不談」的關係裡萌芽。先有輕鬆的默契與互相幫忙，再自然跨越到戀人，比一開始就轟轟烈烈的戲劇化相遇更適合你。`
+    : `桃花格呈現自然蓄勢的節奏（【${formationLabel}】），代表適合你的正緣不是那種只靠第一眼荷爾蒙衝昏頭的類型，而是經得起日常聊天、一起處理小事後，越相處越讓你覺得「有他在真好」的伴侶。`;
+
+  const timingAddOn = `從桃花格上宮「${pTop?.character || '棋'}」與下宮「${pBottom?.character || '棋'}」的呼應來看，你的好緣分特別容易出現在「你把生活過得有光、主動走出固定舒適圈」的時段。與其被動等待奇蹟敲門，不如在桃花較旺的月份與日子裡，多答應幾場輕鬆的邀約或讓自己出現在同好場合。`;
 
   const pitfallAddOn = hasPian
-    ? '桃花格帶有「偏桃花」提醒：特別留意曖昧不明、有伴侶或邊界不清的互動，不介入他人關係，保持清醒就能把好運留給真正適合的人。'
+    ? `桃花格出現【偏桃花】提醒：在感情空窗或心情低落時，特別容易遇到曖昧不明、界線模糊、甚至本身已有伴侶的試探。請牢記原則——不介入他人關係、不替對方的含糊找藉口，果斷把門關上，正緣才有位子走進來。`
     : hasSep
-    ? '桃花格帶有「分離格」提醒：面對價值觀差異時容易各自憋著不說，越在乎越要溫柔溝通，別讓誤會變成距離。'
-    : '桃花格提醒你留意「過度猜測與內耗」：有疑問直接溫柔確認，比自己演完十集內心戲更保護感情。';
+    ? `桃花格帶有【分離格】提醒：你其實很重視這段關係，但遇到價值觀落差或委屈時，容易習慣「先自己吞下去、或是冷下來拉開距離」。越在乎的人越需要溫柔說出真實想法，別讓沒說出口的小失落累積成一道牆。`
+    : `桃花格（【${formationLabel}】）提醒你最常踩的雷是「過度腦補與提前焦慮」：對方回訊息慢了一點、語氣平了一點，你心裡就已經演完十集分手戲。把猜測換成一句坦白又溫和的確認，能幫你避開八成以上的感情內耗。`;
 
   const actionAddOn = hasZheng
-    ? '善用你的正桃花磁場，對誠懇待你的人多給一點正向回饋，別因害羞把對方推遠。'
-    : '在認識新對象時先觀察「情緒穩定度」與「言行一致」，把時間留給真正回應你的人。';
+    ? `你的桃花格自帶正桃花磁場，今年最重要的練習是「允許自己被好好對待」——遇到誠懇待你、主動靠近的人時，別因為害羞或防備心太重把對方推遠，給彼此多一點真實相處的空間。`
+    : `結合你的桃花格氣場，今年最適合把篩選標準落回「日常行動」：觀察對方是否情緒穩定、說到做到、尊重你的時間與感受，把溫柔留給願意雙向回應的人。`;
 
-  return { summary, styleAddOn, soulmateAddOn, pitfallAddOn, actionAddOn };
+  return {
+    summary,
+    overviewNarrative,
+    slotNotes,
+    styleAddOn,
+    soulmateAddOn,
+    timingAddOn,
+    pitfallAddOn,
+    actionAddOn,
+  };
 }
 
 export function generateLoveFullReading(
@@ -369,6 +425,13 @@ export function generateLoveFullReading(
   const peachAnalysis = analyzeFivePieceCross(peachPieces5);
   const peach = describePeachOverlay(peachAnalysis);
 
+  const strengthLoveNote = chart.strength.includes('強')
+    ? `你的八字格局偏向「${chart.strength}」，在感情裡其實內心很有主見與扛事能力，遇到喜歡的人會想主導節奏或保護對方；但真正能走長遠的關係，需要你偶爾卸下盔甲，讓對方也有機會照顧你。`
+    : `你的八字格局偏向「${chart.strength}」，在感情裡感受力細膩、很重視安全感與情緒共鳴；你容易因為太在意對方的反應而委屈自己，因此找到一位情緒穩定、能給你篤定支持的伴侶格外重要。`;
+
+  const favText = chart.favorableElements.join('、') || '平衡五行';
+  const unfavText = chart.unfavorableElements.join('、') || '過旺之氣';
+
   const sections: LoveSectionBlock[] = [
     {
       id: 'style',
@@ -378,11 +441,16 @@ export function generateLoveFullReading(
       bannerLine2: profile.banner2,
       angelSays: profile.angelStyle,
       devilSays: profile.devilStyle,
-      chartSays: `${profile.loveStyle}\n\n${profile.attractedTo}\n\n結合你的桃花格：${peach.styleAddOn}`,
+      chartSays:
+        `【日主情感底色】\n${profile.loveStyle}\n\n` +
+        `【身強身弱與相處節奏】\n${strengthLoveNote}\n\n` +
+        `【你容易被什麼樣的人吸引】\n${profile.attractedTo}同時你的夫妻宮落在「${chart.pillars.day.zhi}」，代表你內心真正渴望的不是短暫刺激，而是能在日常裡互相理解、彼此托底的安穩感。\n\n` +
+        `【專屬桃花格合參】\n${peach.styleAddOn}`,
       highlights: [
         `八字日主：${chart.dayMaster}${chart.dayMasterWuxing}（${chart.strength}）`,
-        `夫妻宮地支：${chart.pillars.day.zhi}｜喜用五行：${chart.favorableElements.join('、')}`,
+        `夫妻宮地支：「${chart.pillars.day.zhi}」｜感情喜用五行：${favText}`,
         peach.summary,
+        `互動關鍵：先把界線站穩，你的溫柔與真誠才會變成最迷人的底氣`,
       ],
     },
     {
@@ -391,12 +459,17 @@ export function generateLoveFullReading(
       title: '正緣檔案',
       bannerLine1: '對的人不必讓你踮腳',
       bannerLine2: '他會剛剛好接住你',
-      angelSays: '不用為了迎合誰而縮小自己，適合你的人會喜歡你原本的樣子。',
-      devilSays: '但前提是你得先搞清楚自己要什麼樣的人，別只看對方長得順眼就暈船。',
-      chartSays: `【對方性格傾向】${profile.soulmatePersonality}\n\n【常見領域與特質】${profile.soulmateCareers}\n\n【較容易相遇的場景】${profile.meetingScenes}\n\n【桃花格補充】${peach.soulmateAddOn}`,
+      angelSays: '不用為了迎合誰而縮小自己，適合你的人會喜歡你原本最自然的樣子。',
+      devilSays: '但前提是你得先搞清楚自己要什麼樣的人，別只看對方一時順眼就自動幫他開滿濾鏡。',
+      chartSays:
+        `【對方的性格與氣質傾向】\n${profile.soulmatePersonality}從八字喜用神（${favText}）來看，真正滋養你的對象，相處起來不會讓你長期處於焦慮或自卑，而是會讓你覺得「跟他在一起時，我變得更喜歡自己了」。\n\n` +
+        `【常見領域與生活特質】\n${profile.soulmateCareers}這類對象通常在自己的專業裡有穩定的節奏，做事有條理、重視信用，比起花言巧語，更習慣用實際行動表達在乎。\n\n` +
+        `【較容易相遇的生活場景】\n${profile.meetingScenes}\n\n` +
+        `【專屬桃花格補充】\n${peach.soulmateAddOn}`,
       highlights: [
-        `合拍關鍵：情緒穩定、尊重界線、能補你喜用五行（${chart.favorableElements.join('、')}）之氣場`,
-        `相處基調：先舒服做自己，再一起走長遠`,
+        `合拍關鍵：情緒穩定、言行一致、氣場補益你喜用五行（${favText}）`,
+        `相處體感：不用一直猜心、不必刻意討好，聊得來也能安靜待在一起`,
+        `相遇提示：多半出現在讓你自在、能展現真實一面的日常或同好場合`,
       ],
     },
     {
@@ -407,10 +480,15 @@ export function generateLoveFullReading(
       bannerLine2: '你只需要在對的時候出現',
       angelSays: '好的緣分不怕晚一點，只要你把狀態養好，相遇時就能一眼認出彼此。',
       devilSays: '話是這樣說，但如果你整天宅在家只滑手機，月老也找不到你的定位喔。',
-      chartSays: `${timing.timingDetail}\n\n【較適合主動與交流的月份】${profile.bestMonths}。這些時段人際互動比較容易自然展開，適合約見面、聊深入話題，或把曖昧推進到更明朗的狀態。（文化與自我反思參考，不保證特定時間必然遇見。）`,
+      chartSays:
+        `【流年桃花與推進節奏】\n${timing.timingDetail}\n\n` +
+        `【較適合主動與交流的月份】\n${profile.bestMonths}。在這些節氣月份前後，你的個人氣場與人際流動相對順暢，很適合主動約見面、開啟深入話題、參加聚會認識新朋友，或把原本停在曖昧階段的關係往前推一步。\n\n` +
+        `【專屬桃花格時機提醒】\n${peach.timingAddOn}\n\n` +
+        `（溫馨提醒：命理時間僅供節奏與自我反思參考，不保證特定日期必然遇見，真正讓緣分落地的永遠是你當下的選擇與行動。）`,
       highlights: [
         `桃花較旺區間：${timing.peakYears}`,
         `適合主動月份：${profile.bestMonths}`,
+        `節奏建議：旺月多見面交流，平緩期專注充實自己與觀察對方人品`,
       ],
     },
     {
@@ -421,10 +499,14 @@ export function generateLoveFullReading(
       bannerLine2: '看清才不會受傷',
       angelSays: profile.pitfallAngel,
       devilSays: profile.pitfallDevil,
-      chartSays: `【你容易踩的感情地雷】${profile.pitfallDetail}\n\n【建議避開的對象類型】${profile.avoidType}\n\n【桃花格提醒】${peach.pitfallAddOn}`,
+      chartSays:
+        `【你最容易踩的感情地雷】\n${profile.pitfallDetail}當你處在情緒疲憊或「${unfavText}」氣場較重的時候，特別容易一時心軟而降低標準，事後又在關係裡獨自消耗。\n\n` +
+        `【建議直接避開的對象類型】\n${profile.avoidType}遇到這類訊號時，不需要急著檢討自己是不是不夠好，也不必試圖用愛去感化對方——及早止損，就是對未來正緣最大的善意。\n\n` +
+        `【專屬桃花格避雷提醒】\n${peach.pitfallAddOn}`,
       highlights: [
-        `遠離消耗型互動：不猜心、不介入他人關係、不替敷衍找藉口`,
-        `界線口訣：聽他說什麼，更看他長期做什麼`,
+        `三大停損紅旗：忽冷忽熱、承諾只說不做、讓你長期懷疑自己的價值`,
+        `守護底線：不猜心、不介入他人關係、不替對方的敷衍找藉口`,
+        `清醒口訣：聽他說了什麼，更要看他在平凡日子裡長期做了什麼`,
       ],
     },
     {
@@ -433,9 +515,12 @@ export function generateLoveFullReading(
       title: '今年可以做的三件事',
       bannerLine1: '先把日子過成喜歡的樣子',
       bannerLine2: '愛就會順著光走進來',
-      angelSays: '每一小步溫柔的改變，都在讓你離更舒服的感情更近一點。',
-      devilSays: '看完了要真的去做，不要收藏起來就當作自己努力過了喔！',
-      chartSays: `依你的八字喜用神（${chart.favorableElements.join('、')}）與桃花格，今年最適合從三個具體小行動開始，把感情磁場調回輕鬆又清醒的頻率：\n\n${peach.actionAddOn}`,
+      angelSays: '每一小步溫柔的改變，都在讓你離更舒服、更雙向的感情更近一點。',
+      devilSays: '看完了要真的挑一件去做，不要截圖收藏起來就當作自己努力過了喔！',
+      chartSays:
+        `依你的八字喜用五行（${favText}）與專屬桃花格，今年不需要大張旗鼓改變自己，只要從以下三個具體的小行動開始，就能把感情磁場調回輕鬆、清醒又吸引正緣的頻率。\n\n` +
+        `【桃花格專屬行動叮嚀】\n${peach.actionAddOn}\n\n` +
+        `挑一個這週就能開始的小動作，配合下方幫你算好的「本月桃花日」去約會、赴約或好好打扮出門，你會明顯感受到互動氛圍不一樣。`,
       highlights: profile.actions,
     },
   ];
@@ -444,6 +529,8 @@ export function generateLoveFullReading(
     preview,
     peachAnalysis,
     peachFormationSummary: peach.summary,
+    overviewNarrative: peach.overviewNarrative,
+    peachSlotNotes: peach.slotNotes,
     sections,
   };
 }
