@@ -461,29 +461,29 @@ export const ReportLibrary: React.FC<ReportLibraryProps> = ({
                       </button>
                     </div>
 
-                    {/* 4 Product Cards in exact order: 終身命盤、行動月曆、感情正緣、年運勢 */}
-                    <div className="grid grid-cols-2 gap-2.5">
+                    {/* Product List Bars (Full-width horizontal rows: 終身命盤 → 感情正緣 → 行動月曆, extensible for future services) */}
+                    <div className="space-y-2">
                       {/* 1. 終身命盤 */}
                       <button
                         type="button"
                         onClick={() =>
                           lifeUnlocked ? onOpenReport(chart) : onBuyLifeReport(chart)
                         }
-                        className={`text-left rounded-xl p-3 border transition flex flex-col justify-between gap-2 min-h-[112px] ${
+                        className={`w-full text-left rounded-xl px-3.5 py-3 border transition flex items-center justify-between gap-3 ${
                           lifeUnlocked
-                            ? 'bg-gradient-to-b from-[#23131C] to-[#17121A] border-[#C81E3A]/55 hover:border-[#C81E3A]'
+                            ? 'bg-gradient-to-r from-[#26141E] to-[#17121A] border-[#C81E3A]/55 hover:border-[#C81E3A]'
                             : 'bg-white/[0.03] border-white/10 hover:border-white/25 text-zinc-400'
                         }`}
                       >
-                        <div className="space-y-1.5">
-                          <div className="flex items-center justify-between gap-1">
+                        <div className="space-y-1 min-w-0">
+                          <div className="flex items-center gap-1.5 flex-wrap">
                             <span
-                              className={`inline-flex items-center gap-1 text-xs font-bold ${
-                                lifeUnlocked ? 'text-white' : 'text-zinc-300'
+                              className={`inline-flex items-center gap-1.5 text-sm font-bold ${
+                                lifeUnlocked ? 'text-white' : 'text-zinc-200'
                               }`}
                             >
                               <BookOpen
-                                className={`w-3.5 h-3.5 ${
+                                className={`w-4 h-4 shrink-0 ${
                                   lifeUnlocked ? 'text-[#FF7A9C]' : 'text-zinc-500'
                                 }`}
                               />
@@ -499,50 +499,99 @@ export const ReportLibrary: React.FC<ReportLibraryProps> = ({
                               </span>
                             )}
                           </div>
-
                           {lifeUnlocked ? (
-                            <p className="text-[11px] text-zinc-300 leading-snug">
+                            <p className="text-xs text-zinc-300 leading-snug">
                               排盤日期：{lifeCreatedDate || '已保存'}
                             </p>
                           ) : (
-                            <p className="text-[10px] text-zinc-400 leading-snug">
+                            <p className="text-xs text-zinc-400 leading-snug">
                               {lifePrice.isPromo
                                 ? `${lifePrice.shortLabel.replace('終身命盤・', '')}（到 1/31，2/1 恢復 NT$${lifePrice.regularPrice}）`
                                 : `NT$${lifePrice.currentPrice}`}
                             </p>
                           )}
                         </div>
-
                         <span
-                          className={`text-[11px] font-bold ${
+                          className={`text-xs font-bold shrink-0 ${
                             lifeUnlocked ? 'text-[#F3D57C]' : 'text-zinc-300'
                           }`}
                         >
-                          {lifeUnlocked ? '點此查看命盤 ›' : `了解並解鎖 NT$${lifePrice.currentPrice} ›`}
+                          {lifeUnlocked ? '查看命盤 ›' : `NT$${lifePrice.currentPrice} ›`}
                         </span>
                       </button>
 
-                      {/* 2. 行動月曆 */}
+                      {/* 2. 感情正緣（獨立產品，與終身命盤分開販售，不自動包含） */}
+                      {onOpenLove && (
+                        <button
+                          type="button"
+                          onClick={() => onOpenLove(chart)}
+                          className={`w-full text-left rounded-xl px-3.5 py-3 border transition flex items-center justify-between gap-3 ${
+                            loveUnlocked
+                              ? 'bg-gradient-to-r from-[#261420] to-[#1A131E] border-rose-400/55 hover:border-rose-300'
+                              : 'bg-white/[0.03] border-white/10 hover:border-white/25 text-zinc-400'
+                          }`}
+                        >
+                          <div className="space-y-1 min-w-0">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span
+                                className={`inline-flex items-center gap-1.5 text-sm font-bold ${
+                                  loveUnlocked ? 'text-white' : 'text-zinc-200'
+                                }`}
+                              >
+                                <Heart
+                                  className={`w-4 h-4 shrink-0 ${
+                                    loveUnlocked ? 'text-rose-300' : 'text-zinc-500'
+                                  }`}
+                                />
+                                {LOVE_PRODUCT_PRICING.LABEL}
+                              </span>
+                              {loveUnlocked ? (
+                                <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold shrink-0">
+                                  已解鎖
+                                </span>
+                              ) : (
+                                <span className="text-[10px] px-1.5 py-0.5 rounded bg-white/8 text-zinc-400 font-medium shrink-0">
+                                  未購買
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-xs text-zinc-400 leading-snug">
+                              {loveUnlocked
+                                ? '已解鎖感情正緣完整版與桃花格'
+                                : `天使仙仙 × 惡魔姑姑・免費預覽｜NT$${LOVE_PRODUCT_PRICING.CURRENT_PRICE}`}
+                            </p>
+                          </div>
+                          <span
+                            className={`text-xs font-bold shrink-0 ${
+                              loveUnlocked ? 'text-rose-200' : 'text-zinc-300'
+                            }`}
+                          >
+                            {loveUnlocked ? '前往查看 ›' : '免費預覽 ›'}
+                          </span>
+                        </button>
+                      )}
+
+                      {/* 3. 行動月曆 */}
                       <button
                         type="button"
                         onClick={() => onOpenCalendar?.(chart)}
-                        className={`text-left rounded-xl p-3 border transition flex flex-col justify-between gap-2 min-h-[112px] ${
+                        className={`w-full text-left rounded-xl px-3.5 py-3 border transition flex items-center justify-between gap-3 ${
                           calStatus === 'active'
-                            ? 'bg-gradient-to-b from-[#1F1A12] to-[#16141A] border-[#D4AF37]/55 hover:border-[#D4AF37]'
+                            ? 'bg-gradient-to-r from-[#221C12] to-[#16141A] border-[#D4AF37]/55 hover:border-[#D4AF37]'
                             : calExpired
                             ? 'bg-[#1D1615] border-amber-500/40 hover:border-amber-400/70'
                             : 'bg-white/[0.03] border-white/10 hover:border-white/25 text-zinc-400'
                         }`}
                       >
-                        <div className="space-y-1.5">
-                          <div className="flex items-center justify-between gap-1">
+                        <div className="space-y-1 min-w-0">
+                          <div className="flex items-center gap-1.5 flex-wrap">
                             <span
-                              className={`inline-flex items-center gap-1 text-xs font-bold ${
-                                calStatus === 'active' || calExpired ? 'text-white' : 'text-zinc-300'
+                              className={`inline-flex items-center gap-1.5 text-sm font-bold ${
+                                calStatus === 'active' || calExpired ? 'text-white' : 'text-zinc-200'
                               }`}
                             >
                               <Calendar
-                                className={`w-3.5 h-3.5 ${
+                                className={`w-4 h-4 shrink-0 ${
                                   calStatus === 'active'
                                     ? 'text-[#F3D57C]'
                                     : calExpired
@@ -568,31 +617,31 @@ export const ReportLibrary: React.FC<ReportLibraryProps> = ({
                           </div>
 
                           {calStatus === 'active' ? (
-                            <div className="space-y-1">
-                              <p className="text-[11px] text-zinc-300 leading-snug">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <p className="text-xs text-zinc-300 leading-snug">
                                 到期日：{calUnlockEnd || '一年期效內'}
                               </p>
                               {calExpiringSoon && (
                                 <span className="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-200 font-bold">
-                                  <Clock className="w-2.5 h-2.5" /> 30 天內到期・可續費
+                                  <Clock className="w-2.5 h-2.5" /> 30 天內到期
                                 </span>
                               )}
                             </div>
                           ) : calExpired ? (
-                            <p className="text-[10px] text-zinc-300 leading-snug">
+                            <p className="text-xs text-zinc-300 leading-snug">
                               {CALENDAR_PRODUCT_PRICING.FREE_SCOPE_LABEL}仍可看 · 續費 NT$
                               {CALENDAR_PRODUCT_PRICING.PROMO_PRICE}／{CALENDAR_PRODUCT_PRICING.BILLING_UNIT}
                             </p>
                           ) : (
-                            <p className="text-[10px] text-zinc-400 leading-snug">
-                              {CALENDAR_PRODUCT_PRICING.FREE_SCOPE_LABEL} · 一年期 NT$
+                            <p className="text-xs text-zinc-400 leading-snug">
+                              {CALENDAR_PRODUCT_PRICING.FREE_SCOPE_LABEL} · NT$
                               {CALENDAR_PRODUCT_PRICING.PROMO_PRICE}／{CALENDAR_PRODUCT_PRICING.BILLING_UNIT}
                             </p>
                           )}
                         </div>
 
                         <span
-                          className={`text-[11px] font-bold inline-flex items-center gap-1 ${
+                          className={`text-xs font-bold shrink-0 inline-flex items-center gap-1 ${
                             calStatus === 'active'
                               ? 'text-[#F3D57C]'
                               : calExpired
@@ -601,67 +650,16 @@ export const ReportLibrary: React.FC<ReportLibraryProps> = ({
                           }`}
                         >
                           {calStatus === 'active' ? (
-                            '進入行動月曆 ›'
+                            '進入月曆 ›'
                           ) : calExpired ? (
                             <>
-                              <RefreshCw className="w-3 h-3" /> 前往續費／查看免費月 ›
+                              <RefreshCw className="w-3 h-3" /> 續費 ›
                             </>
                           ) : (
-                            `查看與解鎖 NT$${CALENDAR_PRODUCT_PRICING.PROMO_PRICE} ›`
+                            `NT$${CALENDAR_PRODUCT_PRICING.PROMO_PRICE} ›`
                           )}
                         </span>
                       </button>
-
-                      {/* 3. 感情正緣（獨立產品，與終身命盤分開販售，不自動包含） */}
-                      {onOpenLove && (
-                        <button
-                          type="button"
-                          onClick={() => onOpenLove(chart)}
-                          className={`col-span-2 text-left rounded-xl p-3 border transition flex items-center justify-between gap-3 ${
-                            loveUnlocked
-                              ? 'bg-gradient-to-r from-[#261420] to-[#1A131E] border-rose-400/55 hover:border-rose-300'
-                              : 'bg-white/[0.03] border-white/10 hover:border-white/25 text-zinc-400'
-                          }`}
-                        >
-                          <div className="space-y-1 min-w-0">
-                            <div className="flex items-center gap-1.5">
-                              <span
-                                className={`inline-flex items-center gap-1 text-xs font-bold ${
-                                  loveUnlocked ? 'text-white' : 'text-zinc-300'
-                                }`}
-                              >
-                                <Heart
-                                  className={`w-3.5 h-3.5 ${
-                                    loveUnlocked ? 'text-rose-300' : 'text-zinc-500'
-                                  }`}
-                                />
-                                {LOVE_PRODUCT_PRICING.LABEL}（天使仙仙 × 惡魔姑姑）
-                              </span>
-                              {loveUnlocked ? (
-                                <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold shrink-0">
-                                  已解鎖
-                                </span>
-                              ) : (
-                                <span className="text-[10px] px-1.5 py-0.5 rounded bg-white/8 text-zinc-400 font-medium shrink-0">
-                                  未購買
-                                </span>
-                              )}
-                            </div>
-                            <p className="text-[10px] text-zinc-400 leading-snug">
-                              {loveUnlocked
-                                ? '已解鎖感情正緣完整版與桃花格'
-                                : `八字 × 桃花格・免費預覽｜完整版 NT$${LOVE_PRODUCT_PRICING.CURRENT_PRICE}`}
-                            </p>
-                          </div>
-                          <span
-                            className={`text-[11px] font-bold shrink-0 ${
-                              loveUnlocked ? 'text-rose-200' : 'text-zinc-300'
-                            }`}
-                          >
-                            {loveUnlocked ? '前往查看 ›' : '查看預覽 ›'}
-                          </span>
-                        </button>
-                      )}
                     </div>
                   </section>
                 );
