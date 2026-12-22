@@ -1,10 +1,15 @@
 import React, { useEffect, useState } from 'react';
-import { Calendar, Check, Copy, Plus, RefreshCw, Shield, Star, Tag, Ticket, X } from 'lucide-react';
+import { Calendar, Check, Copy, Heart, Plus, RefreshCw, Shield, Star, Tag, Ticket, X } from 'lucide-react';
 import {
   createAdminCalendarCode,
   fetchAdminCalendarCodes,
   type AdminCalendarCode,
 } from '../lib/calendarApi';
+import {
+  createAdminLoveCode,
+  fetchAdminLoveCodes,
+  type AdminLoveCode,
+} from '../lib/loveApi';
 import { getLifeReportPriceInfo } from '../lib/pricing';
 import {
   adminAdjustSelfTickets,
@@ -25,7 +30,7 @@ interface AdminReviewModalProps {
   onApprovedChanged?: () => void;
 }
 
-type MainSection = 'reviews' | 'coupons' | 'calendar';
+type MainSection = 'reviews' | 'coupons' | 'calendar' | 'love';
 type AdminTab = 'pending' | 'approved' | 'rejected';
 
 function formatShortDate(iso: string): string {
@@ -51,6 +56,9 @@ export const AdminReviewModal: React.FC<AdminReviewModalProps> = ({
   const [calendarCodes, setCalendarCodes] = useState<AdminCalendarCode[]>([]);
   const [newCalLabel, setNewCalLabel] = useState('');
   const [creatingCalCode, setCreatingCalCode] = useState(false);
+  const [loveCodes, setLoveCodes] = useState<AdminLoveCode[]>([]);
+  const [newLoveLabel, setNewLoveLabel] = useState('');
+  const [creatingLoveCode, setCreatingLoveCode] = useState(false);
   const [loading, setLoading] = useState(false);
   const [tab, setTab] = useState<AdminTab>('pending');
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -72,15 +80,38 @@ export const AdminReviewModal: React.FC<AdminReviewModalProps> = ({
 
   const loadAll = async () => {
     setLoading(true);
-    const [revList, couponList, calList] = await Promise.all([
+    const [revList, couponList, calList, loveList] = await Promise.all([
       fetchAdminReviews(),
       fetchAdminCoupons(),
       fetchAdminCalendarCodes(),
+      fetchAdminLoveCodes(),
     ]);
     setItems(revList);
     setCoupons(couponList);
     setCalendarCodes(calList);
+    setLoveCodes(loveList);
     setLoading(false);
+  };
+
+  const handleGenerateLoveCode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setCreatingLoveCode(true);
+    const res = await createAdminLoveCode({
+      label: newLoveLabel.trim() || '感情正緣一次性解鎖碼',
+    });
+    setCreatingLoveCode(false);
+    if (!res.ok || !res.code) {
+      showMsg(res.error || '產生解鎖碼失敗');
+      return;
+    }
+    setNewLoveLabel('');
+    try {
+      await navigator.clipboard.writeText(res.code);
+      showMsg(`✓ 已產生並複製感情正緣解鎖碼：${res.code}`);
+    } catch {
+      showMsg(`✓ 已產生感情正緣解鎖碼：${res.code}`);
+    }
+    await loadAll();
   };
 
   const handleGenerateCalendarCode = async (e: React.FormEvent) => {
@@ -250,7 +281,7 @@ export const AdminReviewModal: React.FC<AdminReviewModalProps> = ({
           </div>
 
           {/* Main Section Switcher */}
-          <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-white/[0.05] border border-white/10">
+          <div className="grid grid-cols-4 gap-1 p-1 rounded-xl bg-white/[0.05] border border-white/10">
             <button
               type="button"
               onClick={() => setSection('reviews')}
@@ -267,7 +298,7 @@ export const AdminReviewModal: React.FC<AdminReviewModalProps> = ({
                 section === 'coupons' ? 'bg-[#D4AF37] text-[#170C10]' : 'text-zinc-300 hover:text-white'
               }`}
             >
-              <Tag className="w-3 h-3" /> 優惠碼 ({coupons.length})
+              <Tag className="w-3 h-3" /> 優惠碼
             </button>
             <button
               type="button"
@@ -276,7 +307,16 @@ export const AdminReviewModal: React.FC<AdminReviewModalProps> = ({
                 section === 'calendar' ? 'bg-emerald-600 text-white' : 'text-zinc-300 hover:text-white'
               }`}
             >
-              <Calendar className="w-3 h-3" /> 月曆碼 ({calendarCodes.filter((c) => !c.used).length})
+              <Calendar className="w-3 h-3" /> 月曆 ({calendarCodes.filter((c) => !c.used).length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setSection('love')}
+              className={`py-2 rounded-lg text-[11px] font-bold transition flex items-center justify-center gap-1 ${
+                section === 'love' ? 'bg-[#C81E3A] text-white' : 'text-zinc-300 hover:text-white'
+              }`}
+            >
+              <Heart className="w-3 h-3" /> 感情 ({loveCodes.filter((c) => !c.used).length})
             </button>
           </div>
         </div>
@@ -509,7 +549,7 @@ export const AdminReviewModal: React.FC<AdminReviewModalProps> = ({
                 ))}
               </div>
             </div>
-          ) : (
+          ) : section === 'calendar' ? (
             /* CALENDAR ONE-TIME UNLOCK CODE TAB */
             <div className="space-y-4">
               <form
@@ -575,6 +615,82 @@ export const AdminReviewModal: React.FC<AdminReviewModalProps> = ({
                         <button
                           type="button"
                           onClick={() => handleCopyCode(cc.code)}
+                          className="px-2.5 py-1.5 rounded-lg bg-white/10 text-zinc-100 text-[11px] font-bold flex items-center gap-1 hover:bg-white/20 shrink-0"
+                        >
+                          <Copy className="w-3 h-3" /> 複製
+                        </button>
+                      )}
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          ) : (
+            /* LOVE ONE-TIME UNLOCK CODE TAB */
+            <div className="space-y-4">
+              <form
+                onSubmit={handleGenerateLoveCode}
+                className="rounded-2xl p-3.5 bg-[#24131D] border border-[#FF5C85]/40 space-y-2.5"
+              >
+                <p className="text-xs font-bold text-[#FF9BB0] flex items-center gap-1">
+                  <Heart className="w-3.5 h-3.5" /> 產生感情正緣一次性解鎖碼
+                </p>
+                <p className="text-[11px] text-zinc-300">
+                  每組碼僅能永久解鎖單一命盤的感情正緣一次，用過即失效（綁定當下所選命盤，無法解鎖第二份命盤）。
+                </p>
+                <input
+                  type="text"
+                  value={newLoveLabel}
+                  onChange={(e) => setNewLoveLabel(e.target.value)}
+                  placeholder="備註（選填，例如：IG 客人小美／測試用）"
+                  className="w-full px-3 py-2 rounded-xl bg-black/40 border border-white/15 text-xs text-white placeholder:text-zinc-400 focus:outline-none focus:border-[#FF5C85]"
+                />
+                <button
+                  type="submit"
+                  disabled={creatingLoveCode}
+                  className="w-full py-2.5 rounded-xl bg-[#C81E3A] hover:bg-[#b01831] text-white text-xs font-black disabled:opacity-50"
+                >
+                  {creatingLoveCode ? '產生中…' : '一鍵產生並複製解鎖碼'}
+                </button>
+              </form>
+
+              <div className="space-y-2">
+                {loveCodes.length === 0 ? (
+                  <p className="text-center text-xs text-zinc-300 py-6">尚未產生過感情正緣解鎖碼</p>
+                ) : (
+                  loveCodes.map((lc) => (
+                    <div
+                      key={lc.code}
+                      className={`rounded-xl p-3 border flex items-center justify-between gap-2 ${
+                        lc.used
+                          ? 'bg-white/[0.02] border-white/10 opacity-60'
+                          : 'bg-[#1D131B] border-[#FF5C85]/35'
+                      }`}
+                    >
+                      <div className="min-w-0 space-y-0.5">
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono text-xs font-black text-[#F3D57C]">
+                            {lc.code}
+                          </span>
+                          <span
+                            className={`text-[10px] px-1.5 py-0.5 rounded font-bold ${
+                              lc.used
+                                ? 'bg-white/10 text-zinc-300'
+                                : 'bg-[#C81E3A]/25 text-[#FF9BB0]'
+                            }`}
+                          >
+                            {lc.used ? '已使用' : '可用'}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-zinc-300 truncate">
+                          {lc.label}
+                          {lc.used && lc.usedChartLabel ? ` · 命盤：${lc.usedChartLabel}` : ''}
+                        </p>
+                      </div>
+                      {!lc.used && (
+                        <button
+                          type="button"
+                          onClick={() => handleCopyCode(lc.code)}
                           className="px-2.5 py-1.5 rounded-lg bg-white/10 text-zinc-100 text-[11px] font-bold flex items-center gap-1 hover:bg-white/20 shrink-0"
                         >
                           <Copy className="w-3 h-3" /> 複製
