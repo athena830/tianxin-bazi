@@ -1,9 +1,10 @@
 import React, { useEffect } from 'react';
-import { ArrowLeft, Calendar, Flame, Mail, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, Calendar, Flame, Heart, Mail, ShieldCheck } from 'lucide-react';
 import {
   CALENDAR_PRODUCT_PRICING,
   getLifeReportPriceInfo,
   LIFE_REPORT_PRICING,
+  LOVE_PRODUCT_PRICING,
 } from '../lib/pricing';
 import { SiteFooter, type LegalRoute } from './SiteFooter';
 
@@ -12,6 +13,7 @@ interface LegalPageProps {
   onBackHome: () => void;
   onNavigateLegal: (route: LegalRoute) => void;
   onStartLifeReport: () => void;
+  onOpenLove: () => void;
   onOpenCalendar: () => void;
 }
 
@@ -23,6 +25,7 @@ export const LegalPages: React.FC<LegalPageProps> = ({
   onBackHome,
   onNavigateLegal,
   onStartLifeReport,
+  onOpenLove,
   onOpenCalendar,
 }) => {
   const lifePrice = getLifeReportPriceInfo();
@@ -72,7 +75,7 @@ export const LegalPages: React.FC<LegalPageProps> = ({
                 },
                 {
                   title: '三、收費方式',
-                  body: `終身命盤年末感謝祭 NT$${LIFE_REPORT_PRICING.PROMO_PRICE}（原價 NT$${LIFE_REPORT_PRICING.ORIGINAL_PRICE.toLocaleString('en-US')}）至 2027-01-31 止，2027-02-01 起恢復為 NT$${LIFE_REPORT_PRICING.REGULAR_PRICE}。行動月曆提供本節氣月＋下節氣月免費使用，付費方案為 NT$${CALENDAR_PRODUCT_PRICING.PROMO_PRICE}／年（定價 NT$${CALENDAR_PRODUCT_PRICING.ORIGINAL_PRICE}），自購買日起解鎖一年，逐年手動續約、不自動扣款。每筆付款僅解鎖單一命盤之對應內容。`,
+                  body: `終身命盤年末感謝祭 NT$${LIFE_REPORT_PRICING.PROMO_PRICE}（原價 NT$${LIFE_REPORT_PRICING.ORIGINAL_PRICE.toLocaleString('en-US')}）至 2027-01-31 止，2027-02-01 起恢復為 NT$${LIFE_REPORT_PRICING.REGULAR_PRICE}。感情正緣為獨立戀愛解盤產品（與終身命盤分開販售），完整版 NT$${LOVE_PRODUCT_PRICING.CURRENT_PRICE}，一次付費永久解鎖。行動月曆提供本節氣月＋下節氣月免費使用，付費方案為 NT$${CALENDAR_PRODUCT_PRICING.PROMO_PRICE}／年（定價 NT$${CALENDAR_PRODUCT_PRICING.ORIGINAL_PRICE}），自購買日起解鎖一年，逐年手動續約、不自動扣款。每筆付款僅解鎖單一命盤之對應內容。`,
                 },
                 {
                   title: '四、付款與開通',
@@ -257,7 +260,44 @@ export const LegalPages: React.FC<LegalPageProps> = ({
               </button>
             </section>
 
-            {/* 2. 行動月曆 */}
+            {/* 2. 感情正緣 */}
+            <section className="rounded-2xl bg-gradient-to-b from-[#281320] to-[#15121B] border border-rose-400/50 p-4 space-y-3">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#C81E3A]/25 text-[#FF9BB0] font-bold">
+                    獨立戀愛解盤・一次付費永久保存
+                  </span>
+                  <h2 className="font-serif-tc text-lg font-black text-white mt-1.5">
+                    感情正緣
+                  </h2>
+                  <p className="text-[11px] text-zinc-300 mt-0.5">
+                    八字＋桃花格｜天使仙仙 × 惡魔姑姑，免費預覽感情特質與正緣區間
+                  </p>
+                </div>
+                <div className="text-right shrink-0">
+                  <p className="text-[10px] text-zinc-400">單一命盤</p>
+                  <p className="font-serif-tc text-2xl font-black text-[#F3D57C]">
+                    NT${LOVE_PRODUCT_PRICING.CURRENT_PRICE}
+                  </p>
+                </div>
+              </div>
+
+              <ul className="text-xs text-zinc-200 space-y-1.5 leading-relaxed">
+                <li>• 免費預覽：LINE 登入輸入生辰即可免費看感情特質一句話與正緣年份區間</li>
+                <li>• 完整版解鎖：親手抽取並永久鎖定專屬「桃花格」，展開 7 頁完整戀愛解析與本月桃花日</li>
+                <li>• 與終身命盤分開販售，每筆付款僅解鎖該份指定命盤，解鎖後可免費修正生辰一次</li>
+              </ul>
+
+              <button
+                type="button"
+                onClick={onOpenLove}
+                className="w-full py-2.5 rounded-xl bg-gradient-to-r from-[#C81E3A] to-[#9E142C] text-white text-xs font-bold flex items-center justify-center gap-1.5 hover:brightness-110 transition"
+              >
+                <Heart className="w-3.5 h-3.5 fill-[#F3D57C] text-[#F3D57C]" /> 前往進入感情正緣（免費預覽）
+              </button>
+            </section>
+
+            {/* 3. 行動月曆 */}
             <section className="rounded-2xl bg-gradient-to-b from-[#1F1A12] to-[#15121B] border border-[#D4AF37]/50 p-4 space-y-3">
               <div className="flex items-start justify-between gap-2">
                 <div>
