@@ -35,6 +35,7 @@ interface QuickChessModalProps {
   ticketBalance?: number;
   onTicketBalanceChange?: (next: number) => void;
   onLineLogin?: () => void;
+  onAutoArchive?: (item: SavedQuickChess, keepCurrentVisibility?: boolean) => void;
   onSaved?: (item: SavedQuickChess) => Promise<boolean> | void;
   onUnsaved?: (id: string) => void;
   onClose: () => void;
@@ -49,6 +50,7 @@ export const QuickChessModal: React.FC<QuickChessModalProps> = ({
   ticketBalance = 0,
   onTicketBalanceChange,
   onLineLogin,
+  onAutoArchive,
   onSaved,
   onUnsaved,
   onClose,
@@ -177,9 +179,26 @@ export const QuickChessModal: React.FC<QuickChessModalProps> = ({
   const finalizeReading = async (drawn: ChessPiece[]) => {
     const labelTopic = topic.trim() || '即時象棋單卦';
     const result = analyzeFivePieceCross(drawn);
+    const recordId =
+      currentId || `quick_chess_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    const recordCreatedAt = createdAt || new Date().toISOString();
+    if (!currentId) setCurrentId(recordId);
+    if (!createdAt) setCreatedAt(recordCreatedAt);
+
     setAnalysis(result);
     setPhase('result');
     setAiLoading(true);
+
+    // 抽完即自動封存至「已隱藏項目」（未點收藏也不遺失；點「收藏」即移至主清單）
+    const baseItem: SavedQuickChess = {
+      id: recordId,
+      createdAt: recordCreatedAt,
+      topic: labelTopic,
+      pieces: drawn,
+      analysis: result,
+      aiPowered: false,
+    };
+    onAutoArchive?.(baseItem, false);
 
     try {
       const res = await fetch('/api/ai/quick-chess', {
@@ -199,6 +218,14 @@ export const QuickChessModal: React.FC<QuickChessModalProps> = ({
         if (data.ok && data.reading?.situationParagraphs?.length) {
           setAiReading(data.reading);
           setAiPowered(true);
+          onAutoArchive?.(
+            {
+              ...baseItem,
+              aiReading: data.reading,
+              aiPowered: true,
+            },
+            true
+          );
         }
       }
     } catch {
@@ -527,7 +554,7 @@ export const QuickChessModal: React.FC<QuickChessModalProps> = ({
               </div>
 
               <div className="rounded-xl bg-white/[0.04] border border-white/10 px-3.5 py-2.5 text-[11px] text-zinc-300 leading-relaxed">
-                🔒 保存說明：抽卦後由你自行決定是否點擊「收藏此卦」。若選擇收藏，問題文字與卦象結果會保存於收藏庫（登入 LINE 可雲端同步），隨時可在收藏庫隱藏或恢復顯示。
+                🔒 保存說明：抽卦完成後系統會自動為你保留紀錄（登入 LINE 可雲端同步）。點選「收藏」會顯示在收藏庫主清單；未點收藏也會自動收進收藏庫下方的「已隱藏項目」中，隨時可找回不怕遺失。
               </div>
 
               {ticketError && (

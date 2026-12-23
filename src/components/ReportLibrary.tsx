@@ -873,7 +873,7 @@ export const ReportLibrary: React.FC<ReportLibraryProps> = ({
               {showHiddenDrawer && (
                 <div className="mt-2.5 space-y-2 rounded-2xl bg-[#121119] border border-white/10 p-3">
                   <p className="text-[11px] text-zinc-400 leading-relaxed">
-                    以下項目僅從主畫面隱藏，所有命盤、桃花格與已付費權益皆完整保留。點擊「恢復顯示」即可重新出現在收藏庫。
+                    以下項目包含您手動隱藏的紀錄，以及抽完未點收藏的象棋單卦；所有資料與已付費權益皆完整保留，點擊單卦可直接回看，或點「恢復顯示」放回收藏庫主清單。
                   </p>
                   {hiddenCharts.map((c) => {
                     const cleanName =
@@ -908,17 +908,19 @@ export const ReportLibrary: React.FC<ReportLibraryProps> = ({
                   {hiddenQuick.map((q) => (
                     <div
                       key={q.id}
-                      className="flex items-center justify-between gap-2 rounded-xl bg-white/[0.03] border border-white/8 px-3 py-2.5"
+                      onClick={() => onOpenQuickChess(q)}
+                      className="flex items-center justify-between gap-2 rounded-xl bg-white/[0.03] border border-white/8 hover:border-[#D4AF37]/40 px-3 py-2.5 cursor-pointer transition"
                     >
                       <div className="min-w-0">
                         <p className="text-xs font-bold text-zinc-200 truncate">♟️ {q.topic}</p>
                         <p className="text-[10px] text-zinc-400 truncate">
-                          {formatDateTime(q.createdAt)} · 象棋單卦
+                          {formatDateTime(q.createdAt)} · 象棋單卦（點擊查看）
                         </p>
                       </div>
                       <button
                         type="button"
-                        onClick={() => {
+                        onClick={(e) => {
+                          e.stopPropagation();
                           onUnhideQuickChess(q.id);
                           showActionToast('✓ 已恢復顯示象棋單卦紀錄');
                         }}

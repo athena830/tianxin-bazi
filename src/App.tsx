@@ -425,6 +425,22 @@ export default function App() {
     }
   };
 
+  const handleAutoArchiveQuickChess = (
+    item: SavedQuickChess,
+    keepCurrentVisibility = false
+  ) => {
+    saveQuickChess(item);
+    setQuickChessList((prev) => [item, ...prev.filter((q) => q.id !== item.id)]);
+    void pushQuickChessToCloud(item);
+    if (!keepCurrentVisibility) {
+      const next = setHiddenItemLocal('quick_chess', item.id, true);
+      setHiddenItems(next);
+      if (lineUser) {
+        void pushHiddenItemToCloud('quick_chess', item.id, true);
+      }
+    }
+  };
+
   const handleSaveQuickChess = async (item: SavedQuickChess): Promise<boolean> => {
     saveQuickChess(item);
     setQuickChessList((prev) => [item, ...prev.filter((q) => q.id !== item.id)]);
@@ -794,6 +810,7 @@ export default function App() {
           ticketBalance={ticketBalance}
           onTicketBalanceChange={setTicketBalance}
           onLineLogin={startLineLogin}
+          onAutoArchive={handleAutoArchiveQuickChess}
           onSaved={handleSaveQuickChess}
           onUnsaved={(id) => handleSetQuickChessHidden(id, true)}
           onClose={() => {
@@ -1382,6 +1399,7 @@ export default function App() {
         ticketBalance={ticketBalance}
         onTicketBalanceChange={setTicketBalance}
         onLineLogin={startLineLogin}
+        onAutoArchive={handleAutoArchiveQuickChess}
         onSaved={handleSaveQuickChess}
         onUnsaved={(id) => handleSetQuickChessHidden(id, true)}
         onClose={() => {
