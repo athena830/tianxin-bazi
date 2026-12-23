@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { AlertTriangle, Trash2 } from 'lucide-react';
+import { AlertTriangle, EyeOff, Trash2 } from 'lucide-react';
 
 export interface ConfirmDeleteModalProps {
   open: boolean;
@@ -9,6 +9,7 @@ export interface ConfirmDeleteModalProps {
   consequence: string;
   paidWarning?: string;
   confirmLabel?: string;
+  variant?: 'danger' | 'neutral';
   onCancel: () => void;
   onConfirm: () => void;
 }
@@ -21,10 +22,12 @@ export const ConfirmDeleteModal: React.FC<ConfirmDeleteModalProps> = ({
   consequence,
   paidWarning,
   confirmLabel = '確定刪除',
+  variant = 'danger',
   onCancel,
   onConfirm,
 }) => {
   const cancelBtnRef = useRef<HTMLButtonElement>(null);
+  const isNeutral = variant === 'neutral';
 
   useEffect(() => {
     if (!open) return;
@@ -52,12 +55,24 @@ export const ConfirmDeleteModal: React.FC<ConfirmDeleteModalProps> = ({
       onClick={onCancel}
     >
       <div
-        className="w-full max-w-[360px] rounded-2xl bg-[#16131D] border border-rose-500/40 p-5 space-y-4 shadow-2xl"
+        className={`w-full max-w-[360px] rounded-2xl bg-[#16131D] border p-5 space-y-4 shadow-2xl ${
+          isNeutral ? 'border-[#D4AF37]/45' : 'border-rose-500/40'
+        }`}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start gap-3">
-          <div className="w-10 h-10 rounded-full bg-rose-500/15 border border-rose-500/40 flex items-center justify-center shrink-0">
-            <Trash2 className="w-5 h-5 text-rose-400" />
+          <div
+            className={`w-10 h-10 rounded-full border flex items-center justify-center shrink-0 ${
+              isNeutral
+                ? 'bg-[#D4AF37]/15 border-[#D4AF37]/40'
+                : 'bg-rose-500/15 border-rose-500/40'
+            }`}
+          >
+            {isNeutral ? (
+              <EyeOff className="w-5 h-5 text-[#F3D57C]" />
+            ) : (
+              <Trash2 className="w-5 h-5 text-rose-400" />
+            )}
           </div>
           <div className="min-w-0 space-y-1">
             <h3
@@ -80,7 +95,7 @@ export const ConfirmDeleteModal: React.FC<ConfirmDeleteModalProps> = ({
           )}
         </div>
 
-        {/* Paid content warning (non-recoverable & non-refundable) */}
+        {/* Info / Warning banner */}
         {paidWarning && (
           <div className="rounded-xl bg-amber-500/12 border border-amber-400/45 px-3 py-2.5 flex items-start gap-2 text-[11px] text-amber-100 leading-relaxed">
             <AlertTriangle className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" />
@@ -88,7 +103,7 @@ export const ConfirmDeleteModal: React.FC<ConfirmDeleteModalProps> = ({
           </div>
         )}
 
-        {/* Action buttons: default focus on 取消, red warning on 確定刪除 */}
+        {/* Action buttons: default focus on 取消 */}
         <div className="grid grid-cols-2 gap-2.5 pt-1">
           <button
             ref={cancelBtnRef}
@@ -101,7 +116,11 @@ export const ConfirmDeleteModal: React.FC<ConfirmDeleteModalProps> = ({
           <button
             type="button"
             onClick={onConfirm}
-            className="py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-xs font-black text-white shadow-lg shadow-rose-900/40 transition focus:outline-none focus:ring-2 focus:ring-rose-300"
+            className={`py-2.5 rounded-xl text-xs font-black transition ${
+              isNeutral
+                ? 'bg-[#D4AF37] hover:bg-[#E5C158] text-[#1A1308] shadow-lg shadow-amber-900/30 focus:outline-none focus:ring-2 focus:ring-amber-200'
+                : 'bg-rose-600 hover:bg-rose-500 text-white shadow-lg shadow-rose-900/40 focus:outline-none focus:ring-2 focus:ring-rose-300'
+            }`}
           >
             {confirmLabel}
           </button>

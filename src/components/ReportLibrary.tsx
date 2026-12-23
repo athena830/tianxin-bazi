@@ -3,7 +3,11 @@ import {
   ArrowLeft,
   BookOpen,
   Calendar,
+  ChevronDown,
+  ChevronUp,
   Clock,
+  Eye,
+  EyeOff,
   Heart,
   LogOut,
   Plus,
@@ -12,7 +16,6 @@ import {
   Shield,
   ShieldCheck,
   Ticket,
-  Trash2,
 } from 'lucide-react';
 import type { GeneratedReport } from '../types/bazi';
 import type { SavedQuickChess } from '../lib/storage';
@@ -35,6 +38,8 @@ interface ReportLibraryProps {
   /** Chart IDs that already have a full 終身命盤 locally/in cloud reports */
   reportIds: Set<string>;
   quickChessList: SavedQuickChess[];
+  hiddenChartIds: Set<string>;
+  hiddenQuickIds: Set<string>;
   lineUser: LineUser | null;
   authLoading?: boolean;
   ticketBalance?: number;
@@ -47,9 +52,11 @@ interface ReportLibraryProps {
   onBuyLifeReport: (chart: GeneratedReport) => void;
   onOpenCalendar?: (chart: GeneratedReport) => void;
   onOpenLove?: (chart: GeneratedReport) => void;
-  onDeleteReport: (id: string) => void;
+  onHideReport: (id: string) => void;
+  onUnhideReport: (id: string) => void;
   onOpenQuickChess: (item: SavedQuickChess) => void;
-  onDeleteQuickChess: (id: string) => void;
+  onHideQuickChess: (id: string) => void;
+  onUnhideQuickChess: (id: string) => void;
   onStartNew: () => void;
   onStartQuickChess: () => void;
 }
@@ -96,6 +103,8 @@ export const ReportLibrary: React.FC<ReportLibraryProps> = ({
   charts,
   reportIds,
   quickChessList,
+  hiddenChartIds,
+  hiddenQuickIds,
   lineUser,
   authLoading = false,
   ticketBalance = 0,
@@ -108,46 +117,48 @@ export const ReportLibrary: React.FC<ReportLibraryProps> = ({
   onBuyLifeReport,
   onOpenCalendar,
   onOpenLove,
-  onDeleteReport,
+  onHideReport,
+  onUnhideReport,
   onOpenQuickChess,
-  onDeleteQuickChess,
+  onHideQuickChess,
+  onUnhideQuickChess,
   onStartNew,
   onStartQuickChess,
 }) => {
   const [tab, setTab] = useState<LibraryTab>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [appliedFilter, setAppliedFilter] = useState('');
+  const [showHiddenDrawer, setShowHiddenDrawer] = useState(false);
   const [entitlementsByChartId, setEntitlementsByChartId] = useState<
     Record<string, ChartCollectionEntitlement>
   >({});
   const [loadingEntitlements, setLoadingEntitlements] = useState(Boolean(lineUser?.id));
   const [entitlementsLoaded, setEntitlementsLoaded] = useState(!lineUser?.id);
-  const [pendingDelete, setPendingDelete] = useState<{
+  const [pendingHide, setPendingHide] = useState<{
     kind: 'report' | 'quick';
     id: string;
     title: string;
     targetSummary: string;
     targetSubtext: string;
     consequence: string;
-    paidWarning?: string;
     successMsg: string;
   } | null>(null);
-  const [deleteToast, setDeleteToast] = useState<string | null>(null);
+  const [actionToast, setActionToast] = useState<string | null>(null);
 
-  const showDeleteToast = (msg: string) => {
-    setDeleteToast(msg);
-    setTimeout(() => setDeleteToast(null), 3200);
+  const showActionToast = (msg: string) => {
+    setActionToast(msg);
+    setTimeout(() => setActionToast(null), 3200);
   };
 
-  const handleConfirmDelete = () => {
-    if (!pendingDelete) return;
-    if (pendingDelete.kind === 'report') {
-      onDeleteReport(pendingDelete.id);
+  const handleConfirmHide = () => {
+    if (!pendingHide) return;
+    if (pendingHide.kind === 'report') {
+      onHideReport(pendingHide.id);
     } else {
-      onDeleteQuickChess(pendingDelete.id);
+      onHideQuickChess(pendingHide.id);
     }
-    showDeleteToast(pendingDelete.successMsg);
-    setPendingDelete(null);
+    showActionToast(pendingHide.successMsg);
+    setPendingHide(null);
   };
 
   const lifePrice = getLifeReportPriceInfo();
@@ -176,28 +187,46 @@ export const ReportLibrary: React.FC<ReportLibraryProps> = ({
     };
   }, [lineUser?.id, charts.length]);
 
+  const activeCharts = useMemo(
+    () => charts.filter((c) => !hiddenChartIds.has(c.id)),
+    [charts, hiddenChartIds]
+  );
+  const hiddenCharts = useMemo(
+    () => charts.filter((c) => hiddenChartIds.has(c.id)),
+    [charts, hiddenChartIds]
+  );
+  const activeQuick = useMemo(
+    () => quickChessList.filter((q) => !hiddenQuickIds.has(q.id)),
+    [quickChessList, hiddenQuickIds]
+  );
+  const hiddenQuick = useMemo(
+    () => quickChessList.filter((q) => hiddenQuickIds.has(q.id)),
+    [quickChessList, hiddenQuickIds]
+  );
+  const totalHiddenCount = hiddenCharts.length + hiddenQuick.length;
+
   const visibleCharts = useMemo(() => {
     if (tab === 'quick') return [];
     const q = appliedFilter.trim().toLowerCase();
-    if (!q) return charts;
-    return charts.filter(
+    if (!q) return activeCharts;
+    return activeCharts.filter(
       (c) =>
         c.input.name.toLowerCase().includes(q) ||
         c.input.birthCity.toLowerCase().includes(q) ||
         `${c.input.year}/${c.input.month}/${c.input.day}`.includes(q)
     );
-  }, [charts, appliedFilter, tab]);
+  }, [activeCharts, appliedFilter, tab]);
 
   const visibleQuick = useMemo(() => {
     if (tab === 'charts') return [];
     const q = appliedFilter.trim().toLowerCase();
-    if (!q) return quickChessList;
-    return quickChessList.filter(
+    if (!q) return activeQuick;
+    return activeQuick.filter(
       (item) =>
         item.topic.toLowerCase().includes(q) ||
         item.analysis.formations.some((f) => f.name.toLowerCase().includes(q))
     );
-  }, [quickChessList, appliedFilter, tab]);
+  }, [activeQuick, appliedFilter, tab]);
 
   const totalShown = visibleCharts.length + visibleQuick.length;
 
@@ -314,9 +343,9 @@ export const ReportLibrary: React.FC<ReportLibraryProps> = ({
         {/* Filter Tabs */}
         <div className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-white/[0.04] border border-white/10">
           {[
-            { id: 'all' as LibraryTab, label: `全部 (${charts.length + quickChessList.length})` },
-            { id: 'charts' as LibraryTab, label: `命盤 (${charts.length})` },
-            { id: 'quick' as LibraryTab, label: `象棋單卦 (${quickChessList.length})` },
+            { id: 'all' as LibraryTab, label: `全部 (${activeCharts.length + activeQuick.length})` },
+            { id: 'charts' as LibraryTab, label: `命盤 (${activeCharts.length})` },
+            { id: 'quick' as LibraryTab, label: `象棋單卦 (${activeQuick.length})` },
           ].map((t) => (
             <button
               key={t.id}
@@ -453,31 +482,21 @@ export const ReportLibrary: React.FC<ReportLibraryProps> = ({
                       <button
                         type="button"
                         onClick={() => {
-                          const unlockedList: string[] = [];
-                          if (!isDemo && lifeUnlocked) unlockedList.push('終身命盤');
-                          if (!isDemo && loveUnlocked) unlockedList.push('感情正緣');
-                          if (!isDemo && calStatus === 'active') unlockedList.push('行動月曆');
-                          const hasPaidContent = unlockedList.length > 0;
-                          const unlockedNamesText = unlockedList.join('、');
-                          setPendingDelete({
+                          setPendingHide({
                             kind: 'report',
                             id: chart.id,
-                            title: '確認刪除此命盤',
+                            title: '確認隱藏此命盤',
                             targetSummary: `${cleanName}（${genderLabel}）· ${chart.chart.dayMaster}${chart.chart.dayMasterWuxing}日主`,
                             targetSubtext: formatBirthSummary(chart),
-                            consequence: hasPaidContent
-                              ? `刪除後無法復原，這份命盤已解鎖的「${unlockedNamesText}」及所有生辰／桃花格資料將一併從收藏庫永久移除。`
-                              : '刪除後無法復原，這份命盤與已填寫的生辰、感情正緣預覽與月曆資料將從收藏庫永久移除。',
-                            paidWarning: hasPaidContent
-                              ? `提醒：此命盤包含已付費解鎖的「${unlockedNamesText}」權益，刪除後無法復原且不予退款，請再次確認。`
-                              : undefined,
-                            successMsg: `✓ 已刪除「${cleanName}」的命盤資料`,
+                            consequence:
+                              '隱藏後只會從收藏庫清單收起，不會刪除任何資料或已付費解鎖的命盤、感情正緣與行動月曆權益；隨時可於下方「已隱藏項目」一鍵恢復顯示。',
+                            successMsg: `✓ 已隱藏「${cleanName}」（可於下方隨時恢復）`,
                           });
                         }}
-                        className="flex items-center gap-1 px-2 py-1 rounded-lg bg-white/[0.05] text-[10px] text-zinc-400 hover:text-rose-300 hover:bg-rose-500/15 transition shrink-0"
-                        title="刪除此命盤資料"
+                        className="flex items-center gap-1 px-2 py-1 rounded-lg bg-white/[0.05] text-[10px] text-zinc-400 hover:text-[#F3D57C] hover:bg-white/10 transition shrink-0"
+                        title="從畫面隱藏此命盤（保留所有資料與權益）"
                       >
-                        <Trash2 className="w-3 h-3" /> 刪除
+                        <EyeOff className="w-3 h-3" /> 隱藏
                       </button>
                     </div>
 
@@ -807,20 +826,21 @@ export const ReportLibrary: React.FC<ReportLibraryProps> = ({
                             type="button"
                             onClick={(e) => {
                               e.stopPropagation();
-                              setPendingDelete({
+                              setPendingHide({
                                 kind: 'quick',
                                 id: q.id,
-                                title: '確認刪除象棋單卦紀錄',
+                                title: '確認隱藏此筆象棋單卦',
                                 targetSummary: `♟️ ${q.topic}`,
                                 targetSubtext: `${formatDateTime(q.createdAt)} · ${formTags}`,
                                 consequence:
-                                  '刪除後無法復原，此筆卜卦問題與五顆象棋解析紀錄將永久消失。',
-                                successMsg: '✓ 已刪除象棋單卦紀錄',
+                                  '隱藏後只會從清單收起，不會刪除您的卜卦與解析紀錄；隨時可於下方「已隱藏項目」恢復顯示。',
+                                successMsg: '✓ 已隱藏此筆象棋單卦（可於下方隨時恢復）',
                               });
                             }}
-                            className="flex items-center gap-1 px-2 py-1 rounded-lg bg-white/[0.05] text-[11px] text-zinc-300 hover:text-rose-300 hover:bg-rose-500/15 transition"
+                            className="flex items-center gap-1 px-2 py-1 rounded-lg bg-white/[0.05] text-[11px] text-zinc-300 hover:text-[#F3D57C] hover:bg-white/10 transition"
+                            title="從畫面隱藏此筆單卦（保留資料）"
                           >
-                            <Trash2 className="w-3 h-3" /> 刪除
+                            <EyeOff className="w-3 h-3" /> 隱藏
                           </button>
                         </div>
                       </div>
@@ -830,24 +850,107 @@ export const ReportLibrary: React.FC<ReportLibraryProps> = ({
               )}
             </>
           )}
+
+          {/* Collapsible Hidden Items Drawer (Restore anytime — paid records are NEVER deleted) */}
+          {totalHiddenCount > 0 && (
+            <div className="pt-2">
+              <button
+                type="button"
+                onClick={() => setShowHiddenDrawer((v) => !v)}
+                className="w-full py-2.5 px-3.5 rounded-xl bg-white/[0.03] border border-white/10 hover:border-[#D4AF37]/40 text-xs text-zinc-400 hover:text-zinc-200 flex items-center justify-between transition"
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  <EyeOff className="w-3.5 h-3.5 text-zinc-400" />
+                  已隱藏的收藏項目（{totalHiddenCount}）
+                </span>
+                {showHiddenDrawer ? (
+                  <ChevronUp className="w-4 h-4" />
+                ) : (
+                  <ChevronDown className="w-4 h-4" />
+                )}
+              </button>
+
+              {showHiddenDrawer && (
+                <div className="mt-2.5 space-y-2 rounded-2xl bg-[#121119] border border-white/10 p-3">
+                  <p className="text-[11px] text-zinc-400 leading-relaxed">
+                    以下項目僅從主畫面隱藏，所有命盤、桃花格與已付費權益皆完整保留。點擊「恢復顯示」即可重新出現在收藏庫。
+                  </p>
+                  {hiddenCharts.map((c) => {
+                    const cleanName =
+                      c.input.name.replace(/（[^）]*範例）|\([^)]*範例\)/g, '').trim() || '善信';
+                    return (
+                      <div
+                        key={c.id}
+                        className="flex items-center justify-between gap-2 rounded-xl bg-white/[0.03] border border-white/8 px-3 py-2.5"
+                      >
+                        <div className="min-w-0">
+                          <p className="text-xs font-bold text-zinc-200 truncate">
+                            {cleanName} · {c.chart.dayMaster}
+                            {c.chart.dayMasterWuxing}日主
+                          </p>
+                          <p className="text-[10px] text-zinc-400 truncate">
+                            {formatBirthSummary(c)}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onUnhideReport(c.id);
+                            showActionToast(`✓ 已恢復顯示「${cleanName}」`);
+                          }}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#D4AF37]/15 border border-[#D4AF37]/45 text-[11px] font-bold text-[#F3D57C] hover:bg-[#D4AF37]/25 transition shrink-0"
+                        >
+                          <Eye className="w-3 h-3" /> 恢復顯示
+                        </button>
+                      </div>
+                    );
+                  })}
+                  {hiddenQuick.map((q) => (
+                    <div
+                      key={q.id}
+                      className="flex items-center justify-between gap-2 rounded-xl bg-white/[0.03] border border-white/8 px-3 py-2.5"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold text-zinc-200 truncate">♟️ {q.topic}</p>
+                        <p className="text-[10px] text-zinc-400 truncate">
+                          {formatDateTime(q.createdAt)} · 象棋單卦
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onUnhideQuickChess(q.id);
+                          showActionToast('✓ 已恢復顯示象棋單卦紀錄');
+                        }}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#D4AF37]/15 border border-[#D4AF37]/45 text-[11px] font-bold text-[#F3D57C] hover:bg-[#D4AF37]/25 transition shrink-0"
+                      >
+                        <Eye className="w-3 h-3" /> 恢復顯示
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </div>
 
-      {deleteToast && (
+      {actionToast && (
         <div className="fixed top-16 left-1/2 -translate-x-1/2 z-50 w-[calc(100%-32px)] max-w-[390px] px-4 py-2.5 rounded-2xl bg-[#1A1522]/95 border border-emerald-500/55 text-xs text-emerald-200 text-center font-bold shadow-2xl">
-          {deleteToast}
+          {actionToast}
         </div>
       )}
 
       <ConfirmDeleteModal
-        open={Boolean(pendingDelete)}
-        title={pendingDelete?.title || '確認刪除'}
-        targetSummary={pendingDelete?.targetSummary || ''}
-        targetSubtext={pendingDelete?.targetSubtext}
-        consequence={pendingDelete?.consequence || ''}
-        paidWarning={pendingDelete?.paidWarning}
-        onCancel={() => setPendingDelete(null)}
-        onConfirm={handleConfirmDelete}
+        open={Boolean(pendingHide)}
+        variant="neutral"
+        title={pendingHide?.title || '確認隱藏'}
+        confirmLabel="確定隱藏"
+        targetSummary={pendingHide?.targetSummary || ''}
+        targetSubtext={pendingHide?.targetSubtext}
+        consequence={pendingHide?.consequence || ''}
+        onCancel={() => setPendingHide(null)}
+        onConfirm={handleConfirmHide}
       />
     </div>
   );

@@ -339,3 +339,87 @@ export async function deleteQuickChessFromCloud(id: string): Promise<void> {
     // ignore
   }
 }
+
+// === HIDDEN COLLECTION ITEMS (Hide / Unhide without deleting paid records) ===
+const HIDDEN_ITEMS_STORAGE_KEY = 'tianxin_bazi_hidden_items_v1';
+
+export interface HiddenItemsState {
+  charts: string[];
+  quickChess: string[];
+}
+
+export function loadHiddenItems(): HiddenItemsState {
+  try {
+    const raw = localStorage.getItem(HIDDEN_ITEMS_STORAGE_KEY);
+    if (!raw) return { charts: [], quickChess: [] };
+    const parsed = JSON.parse(raw) as Partial<HiddenItemsState>;
+    return {
+      charts: Array.isArray(parsed.charts) ? parsed.charts.filter((x) => typeof x === 'string') : [],
+      quickChess: Array.isArray(parsed.quickChess)
+        ? parsed.quickChess.filter((x) => typeof x === 'string')
+        : [],
+    };
+  } catch {
+    return { charts: [], quickChess: [] };
+  }
+}
+
+export function saveHiddenItemsLocal(state: HiddenItemsState): void {
+  try {
+    localStorage.setItem(HIDDEN_ITEMS_STORAGE_KEY, JSON.stringify(state));
+  } catch {
+    // ignore quota errors
+  }
+}
+
+export function setHiddenItemLocal(
+  itemType: 'chart' | 'quick_chess',
+  itemId: string,
+  hidden: boolean
+): HiddenItemsState {
+  const cur = loadHiddenItems();
+  const key = itemType === 'chart' ? 'charts' : 'quickChess';
+  const set = new Set(cur[key]);
+  if (hidden) set.add(itemId);
+  else set.delete(itemId);
+  const next: HiddenItemsState = {
+    ...cur,
+    [key]: Array.from(set),
+  };
+  saveHiddenItemsLocal(next);
+  return next;
+}
+
+export async function syncHiddenItemsFromCloud(): Promise<HiddenItemsState | null> {
+  try {
+    const res = await fetch('/api/hidden-items', { credentials: 'include' });
+    if (!res.ok) return null;
+    const data = (await res.json()) as { ok?: boolean; charts?: string[]; quickChess?: string[] };
+    if (!data.ok) return null;
+    const next: HiddenItemsState = {
+      charts: Array.isArray(data.charts) ? data.charts : [],
+      quickChess: Array.isArray(data.quickChess) ? data.quickChess : [],
+    };
+    saveHiddenItemsLocal(next);
+    return next;
+  } catch {
+    return null;
+  }
+}
+
+export async function pushHiddenItemToCloud(
+  itemType: 'chart' | 'quick_chess',
+  itemId: string,
+  hidden: boolean
+): Promise<void> {
+  try {
+    await fetch('/api/hidden-items', {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ itemType, itemId, hidden }),
+    });
+  } catch {
+    // ignore offline / local dev
+  }
+}
