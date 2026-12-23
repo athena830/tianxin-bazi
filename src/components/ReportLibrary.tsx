@@ -27,6 +27,7 @@ import {
   type ChartCollectionEntitlement,
 } from '../lib/collectionApi';
 import { ConfirmDeleteModal } from './ConfirmDeleteModal';
+import { normalizeFormationName } from '../lib/xiangqiGuide';
 
 interface ReportLibraryProps {
   /** Unified list of all charts owned by the user (終身命盤 + standalone Action Calendar profiles) */
@@ -35,6 +36,7 @@ interface ReportLibraryProps {
   reportIds: Set<string>;
   quickChessList: SavedQuickChess[];
   lineUser: LineUser | null;
+  authLoading?: boolean;
   ticketBalance?: number;
   isAdmin?: boolean;
   onOpenAdmin?: () => void;
@@ -95,6 +97,7 @@ export const ReportLibrary: React.FC<ReportLibraryProps> = ({
   reportIds,
   quickChessList,
   lineUser,
+  authLoading = false,
   ticketBalance = 0,
   isAdmin = false,
   onOpenAdmin,
@@ -236,7 +239,12 @@ export const ReportLibrary: React.FC<ReportLibraryProps> = ({
         </div>
 
         {/* LINE Account Isolation Banner */}
-        {lineUser ? (
+        {authLoading ? (
+          <div className="rounded-2xl bg-white/[0.04] border border-white/10 p-4 flex items-center gap-2.5 animate-pulse">
+            <ShieldCheck className="w-4 h-4 text-zinc-400 shrink-0" />
+            <p className="text-xs text-zinc-300">正在讀取 LINE 登入與收藏庫權益狀態…</p>
+          </div>
+        ) : lineUser ? (
           <div className="rounded-2xl bg-[#06C755]/10 border border-[#06C755]/35 p-3.5 space-y-2.5">
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5 min-w-0">
@@ -408,7 +416,7 @@ export const ReportLibrary: React.FC<ReportLibraryProps> = ({
                 const ent = entitlementsByChartId[chart.id];
                 const hasLocalFullReport = reportIds.has(chart.id);
                 const isEntitlementLoading =
-                  Boolean(lineUser?.id) && (loadingEntitlements || !entitlementsLoaded);
+                  authLoading || (Boolean(lineUser?.id) && (loadingEntitlements || !entitlementsLoaded));
                 const lifeUnlocked = ent ? ent.lifeReport.unlocked : hasLocalFullReport;
                 const lifeCreatedDate = formatYmd(ent?.lifeReport.createdAt || chart.createdAt);
 
@@ -478,11 +486,14 @@ export const ReportLibrary: React.FC<ReportLibraryProps> = ({
                       {/* 1. 終身命盤 */}
                       <button
                         type="button"
+                        disabled={isEntitlementLoading}
                         onClick={() =>
                           lifeUnlocked ? onOpenReport(chart) : onBuyLifeReport(chart)
                         }
                         className={`w-full text-left rounded-xl px-3.5 py-3 border transition flex items-center justify-between gap-3 ${
-                          lifeUnlocked
+                          isEntitlementLoading
+                            ? 'bg-white/[0.03] border-white/10 opacity-80 cursor-wait'
+                            : lifeUnlocked
                             ? 'bg-gradient-to-r from-[#26141E] to-[#17121A] border-[#C81E3A]/55 hover:border-[#C81E3A]'
                             : 'bg-white/[0.03] border-white/10 hover:border-white/25 text-zinc-400'
                         }`}
@@ -491,12 +502,14 @@ export const ReportLibrary: React.FC<ReportLibraryProps> = ({
                           <div className="flex items-center gap-1.5 flex-wrap">
                             <span
                               className={`inline-flex items-center gap-1.5 text-sm font-bold ${
-                                lifeUnlocked ? 'text-white' : 'text-zinc-200'
+                                !isEntitlementLoading && lifeUnlocked ? 'text-white' : 'text-zinc-200'
                               }`}
                             >
                               <BookOpen
                                 className={`w-4 h-4 shrink-0 ${
-                                  lifeUnlocked ? 'text-[#FF7A9C]' : 'text-zinc-500'
+                                  !isEntitlementLoading && lifeUnlocked
+                                    ? 'text-[#FF7A9C]'
+                                    : 'text-zinc-500'
                                 }`}
                               />
                               終身命盤
@@ -515,7 +528,11 @@ export const ReportLibrary: React.FC<ReportLibraryProps> = ({
                               </span>
                             )}
                           </div>
-                          {lifeUnlocked ? (
+                          {isEntitlementLoading ? (
+                            <p className="text-xs text-zinc-400 leading-snug animate-pulse">
+                              正在讀取您的權益狀態…
+                            </p>
+                          ) : lifeUnlocked ? (
                             <p className="text-xs text-zinc-300 leading-snug">
                               排盤日期：{lifeCreatedDate || '已保存'}
                             </p>
@@ -529,10 +546,18 @@ export const ReportLibrary: React.FC<ReportLibraryProps> = ({
                         </div>
                         <span
                           className={`text-xs font-bold shrink-0 ${
-                            lifeUnlocked ? 'text-[#F3D57C]' : 'text-zinc-300'
+                            isEntitlementLoading
+                              ? 'text-zinc-400 animate-pulse'
+                              : lifeUnlocked
+                              ? 'text-[#F3D57C]'
+                              : 'text-zinc-300'
                           }`}
                         >
-                          {lifeUnlocked ? '查看命盤 ›' : `NT$${lifePrice.currentPrice} ›`}
+                          {isEntitlementLoading
+                            ? '讀取中…'
+                            : lifeUnlocked
+                            ? '查看命盤 ›'
+                            : `NT$${lifePrice.currentPrice} ›`}
                         </span>
                       </button>
 
@@ -540,9 +565,12 @@ export const ReportLibrary: React.FC<ReportLibraryProps> = ({
                       {onOpenLove && (
                         <button
                           type="button"
+                          disabled={isEntitlementLoading}
                           onClick={() => onOpenLove(chart)}
                           className={`w-full text-left rounded-xl px-3.5 py-3 border transition flex items-center justify-between gap-3 ${
-                            loveUnlocked
+                            isEntitlementLoading
+                              ? 'bg-white/[0.03] border-white/10 opacity-80 cursor-wait'
+                              : loveUnlocked
                               ? 'bg-gradient-to-r from-[#261420] to-[#1A131E] border-rose-400/55 hover:border-rose-300'
                               : 'bg-white/[0.03] border-white/10 hover:border-white/25 text-zinc-400'
                           }`}
@@ -551,12 +579,16 @@ export const ReportLibrary: React.FC<ReportLibraryProps> = ({
                             <div className="flex items-center gap-1.5 flex-wrap">
                               <span
                                 className={`inline-flex items-center gap-1.5 text-sm font-bold ${
-                                  loveUnlocked ? 'text-white' : 'text-zinc-200'
+                                  !isEntitlementLoading && loveUnlocked
+                                    ? 'text-white'
+                                    : 'text-zinc-200'
                                 }`}
                               >
                                 <Heart
                                   className={`w-4 h-4 shrink-0 ${
-                                    loveUnlocked ? 'text-rose-300' : 'text-zinc-500'
+                                    !isEntitlementLoading && loveUnlocked
+                                      ? 'text-rose-300'
+                                      : 'text-zinc-500'
                                   }`}
                                 />
                                 {LOVE_PRODUCT_PRICING.LABEL}
@@ -575,18 +607,32 @@ export const ReportLibrary: React.FC<ReportLibraryProps> = ({
                                 </span>
                               )}
                             </div>
-                            <p className="text-xs text-zinc-400 leading-snug">
-                              {loveUnlocked
+                            <p
+                              className={`text-xs text-zinc-400 leading-snug ${
+                                isEntitlementLoading ? 'animate-pulse' : ''
+                              }`}
+                            >
+                              {isEntitlementLoading
+                                ? '正在讀取您的權益狀態…'
+                                : loveUnlocked
                                 ? '已解鎖感情正緣完整版與桃花格'
                                 : `天使仙仙 × 惡魔姑姑・免費預覽｜NT$${LOVE_PRODUCT_PRICING.CURRENT_PRICE}`}
                             </p>
                           </div>
                           <span
                             className={`text-xs font-bold shrink-0 ${
-                              loveUnlocked ? 'text-rose-200' : 'text-zinc-300'
+                              isEntitlementLoading
+                                ? 'text-zinc-400 animate-pulse'
+                                : loveUnlocked
+                                ? 'text-rose-200'
+                                : 'text-zinc-300'
                             }`}
                           >
-                            {loveUnlocked ? '前往查看 ›' : '免費預覽 ›'}
+                            {isEntitlementLoading
+                              ? '讀取中…'
+                              : loveUnlocked
+                              ? '前往查看 ›'
+                              : '免費預覽 ›'}
                           </span>
                         </button>
                       )}
@@ -594,9 +640,12 @@ export const ReportLibrary: React.FC<ReportLibraryProps> = ({
                       {/* 3. 行動月曆 */}
                       <button
                         type="button"
+                        disabled={isEntitlementLoading}
                         onClick={() => onOpenCalendar?.(chart)}
                         className={`w-full text-left rounded-xl px-3.5 py-3 border transition flex items-center justify-between gap-3 ${
-                          calStatus === 'active'
+                          isEntitlementLoading
+                            ? 'bg-white/[0.03] border-white/10 opacity-80 cursor-wait'
+                            : calStatus === 'active'
                             ? 'bg-gradient-to-r from-[#221C12] to-[#16141A] border-[#D4AF37]/55 hover:border-[#D4AF37]'
                             : calExpired
                             ? 'bg-[#1D1615] border-amber-500/40 hover:border-amber-400/70'
@@ -607,14 +656,16 @@ export const ReportLibrary: React.FC<ReportLibraryProps> = ({
                           <div className="flex items-center gap-1.5 flex-wrap">
                             <span
                               className={`inline-flex items-center gap-1.5 text-sm font-bold ${
-                                calStatus === 'active' || calExpired ? 'text-white' : 'text-zinc-200'
+                                !isEntitlementLoading && (calStatus === 'active' || calExpired)
+                                  ? 'text-white'
+                                  : 'text-zinc-200'
                               }`}
                             >
                               <Calendar
                                 className={`w-4 h-4 shrink-0 ${
-                                  calStatus === 'active'
+                                  !isEntitlementLoading && calStatus === 'active'
                                     ? 'text-[#F3D57C]'
-                                    : calExpired
+                                    : !isEntitlementLoading && calExpired
                                     ? 'text-amber-300'
                                     : 'text-zinc-500'
                                 }`}
@@ -640,7 +691,11 @@ export const ReportLibrary: React.FC<ReportLibraryProps> = ({
                             )}
                           </div>
 
-                          {calStatus === 'active' ? (
+                          {isEntitlementLoading ? (
+                            <p className="text-xs text-zinc-400 leading-snug animate-pulse">
+                              正在讀取您的權益狀態…
+                            </p>
+                          ) : calStatus === 'active' ? (
                             <div className="flex items-center gap-2 flex-wrap">
                               <p className="text-xs text-zinc-300 leading-snug">
                                 到期日：{calUnlockEnd || '一年期效內'}
@@ -666,14 +721,18 @@ export const ReportLibrary: React.FC<ReportLibraryProps> = ({
 
                         <span
                           className={`text-xs font-bold shrink-0 inline-flex items-center gap-1 ${
-                            calStatus === 'active'
+                            isEntitlementLoading
+                              ? 'text-zinc-400 animate-pulse'
+                              : calStatus === 'active'
                               ? 'text-[#F3D57C]'
                               : calExpired
                               ? 'text-amber-200'
                               : 'text-zinc-300'
                           }`}
                         >
-                          {calStatus === 'active' ? (
+                          {isEntitlementLoading ? (
+                            '讀取中…'
+                          ) : calStatus === 'active' ? (
                             '進入月曆 ›'
                           ) : calExpired ? (
                             <>
@@ -705,8 +764,10 @@ export const ReportLibrary: React.FC<ReportLibraryProps> = ({
                         ? '提醒留力'
                         : '務實平衡';
                     const formTags =
-                      q.analysis.formations.map((f) => f.name).slice(0, 2).join('、') ||
-                      '穩健平局';
+                      q.analysis.formations
+                        .map((f) => normalizeFormationName(f.name))
+                        .slice(0, 2)
+                        .join('、') || '穩健平局';
 
                     return (
                       <div

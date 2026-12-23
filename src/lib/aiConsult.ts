@@ -1,5 +1,5 @@
 import type { GeneratedReport } from '../types/bazi';
-import { describeBalanceOutcome } from './xiangqiGuide';
+import { describeBalanceOutcome, normalizeFormationName } from './xiangqiGuide';
 
 const GEMINI_KEY_STORAGE = 'tianxin_gemini_api_key';
 
@@ -32,7 +32,7 @@ export async function askTianxinXiangu(
     .map(
       (s) =>
         `${s.title}(${s.ageRange}): 中${s.analysis.pieces[0].character}/左${s.analysis.pieces[1].character}/右${s.analysis.pieces[2].character}/上${s.analysis.pieces[3].character}${s.analysis.pieces[4] ? `/下${s.analysis.pieces[4].character}` : ''}，收穫${s.analysis.gains} vs 付出${s.analysis.losses}，格局：${
-          s.analysis.formations.map((f) => f.name).join('、') || '平穩無特殊格局'
+          s.analysis.formations.map((f) => normalizeFormationName(f.name)).join('、') || '平穩無特殊格局'
         }`
     )
     .join('\n');
@@ -80,8 +80,8 @@ ${chessSummary}`;
   const curDy = chart.currentDaYun ? `${chart.currentDaYun.ganZhi}大運（${chart.currentDaYun.shishen}）` : '當前轉換期';
   const sLove = chessLifeChart.stages[2]; // 情感格
   const sCareer = chessLifeChart.stages[3]; // 事業格
-  const s2Forms = sCareer.analysis.formations.map((f) => f.name).join('、') || '穩健平局';
-  const s3Forms = sLove.analysis.formations.map((f) => f.name).join('、') || '平實互動';
+  const s2Forms = sCareer.analysis.formations.map((f) => normalizeFormationName(f.name)).join('、') || '穩健平局';
+  const s3Forms = sLove.analysis.formations.map((f) => normalizeFormationName(f.name)).join('、') || '平實互動';
 
   if (q.includes('感') || q.includes('愛') || q.includes('桃花') || q.includes('婚') || q.includes('對象')) {
     const loveBal = describeBalanceOutcome(sLove.analysis.gains, sLove.analysis.losses, 'love');

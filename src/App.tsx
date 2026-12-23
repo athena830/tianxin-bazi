@@ -194,6 +194,7 @@ export default function App() {
   const [quickChessOpen, setQuickChessOpen] = useState(false);
   const [viewingQuickChess, setViewingQuickChess] = useState<SavedQuickChess | null>(null);
   const [lineUser, setLineUser] = useState<LineUser | null>(null);
+  const [authLoaded, setAuthLoaded] = useState(false);
   const [ticketBalance, setTicketBalance] = useState(0);
   const [isAdmin, setIsAdmin] = useState(false);
   const [adminModalOpen, setAdminModalOpen] = useState(false);
@@ -362,6 +363,8 @@ export default function App() {
           }
         }
       }
+    }).finally(() => {
+      setAuthLoaded(true);
     });
   }, []);
 
@@ -742,6 +745,7 @@ export default function App() {
           reportIds={reportIdSet}
           quickChessList={quickChessList}
           lineUser={lineUser}
+          authLoading={!authLoaded}
           ticketBalance={ticketBalance}
           isAdmin={isAdmin}
           onOpenAdmin={() => setAdminModalOpen(true)}
@@ -814,7 +818,11 @@ export default function App() {
         </div>
 
         <div className="flex items-center gap-1.5">
-          {lineUser ? (
+          {!authLoaded ? (
+            <span className="text-[11px] px-2.5 py-1.5 rounded-full bg-white/5 border border-white/10 text-zinc-400 animate-pulse">
+              讀取中…
+            </span>
+          ) : lineUser ? (
             <button
               type="button"
               onClick={() => setView('library')}
@@ -844,7 +852,7 @@ export default function App() {
             onClick={() => setView('library')}
             className="text-xs px-2.5 py-1.5 rounded-full bg-white/5 border border-white/12 text-zinc-200 hover:border-[#D4AF37]/50 transition"
           >
-            收藏庫 ({allCalendarCharts.length + quickChessList.length})
+            {authLoaded ? `收藏庫 (${allCalendarCharts.length + quickChessList.length})` : '收藏庫'}
           </button>
         </div>
       </header>

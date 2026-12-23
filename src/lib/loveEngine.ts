@@ -7,6 +7,7 @@ import {
 import {
   buildPeachFiveDetailedGuide,
   getPieceGuide,
+  normalizeFormationName,
 } from './xiangqiGuide';
 
 export interface LoveSectionBlock {
@@ -336,11 +337,13 @@ function describePeachOverlay(analysis: CrossAnalysis): {
   actionAddOn: string;
 } {
   const detailed = buildPeachFiveDetailedGuide(analysis);
-  const names = Array.from(new Set(analysis.formations.map((f) => f.name)));
+  const names = Array.from(
+    new Set(analysis.formations.map((f) => normalizeFormationName(f.name)))
+  );
   const hasZheng = names.some((n) => n.includes('正桃花'));
   const hasPian = names.some((n) => n.includes('偏桃花'));
   const hasFriend = names.some((n) => n.includes('好朋友') || n.includes('好人緣'));
-  const hasSep = names.some((n) => n.includes('分離'));
+  const hasSep = names.some((n) => n.includes('價值觀磨合') || n.includes('\u5206\u96e2'));
   const hasConsume = names.some((n) => n.includes('消耗'));
   const hasBreak = names.some((n) => n.includes('破壞'));
   const hasSweep = names.some((n) => n.includes('通吃'));
