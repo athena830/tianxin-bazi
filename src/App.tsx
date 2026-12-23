@@ -806,6 +806,9 @@ export default function App() {
         <QuickChessModal
           open={quickChessOpen}
           initialSaved={viewingQuickChess}
+          initialHidden={Boolean(
+            viewingQuickChess && hiddenItems.quickChess.includes(viewingQuickChess.id)
+          )}
           lineUser={lineUser}
           ticketBalance={ticketBalance}
           onTicketBalanceChange={setTicketBalance}
@@ -1395,6 +1398,9 @@ export default function App() {
       <QuickChessModal
         open={quickChessOpen}
         initialSaved={viewingQuickChess}
+        initialHidden={Boolean(
+          viewingQuickChess && hiddenItems.quickChess.includes(viewingQuickChess.id)
+        )}
         lineUser={lineUser}
         ticketBalance={ticketBalance}
         onTicketBalanceChange={setTicketBalance}
