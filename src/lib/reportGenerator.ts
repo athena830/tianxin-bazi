@@ -1076,3 +1076,72 @@ export async function enhanceReportWithBackendAI(
     return baseReport;
   }
 }
+
+/**
+ * Purely additive upgrade for previously saved reports in D1/localStorage:
+ * Preserves 100% of existing narratives, AI paragraphs, and 冰山下 blocks,
+ * while appending missing v2 per-piece red/black & formation Xiangqi callouts
+ * to Chapters 1 (總格), 2 (事業＆財運), 3 (感情), and 4 (身體象徵).
+ */
+export function upgradeSavedReportWithXiangqiV2(report: GeneratedReport): GeneratedReport {
+  if (!report?.chessLifeChart?.stages || report.chessLifeChart.stages.length < 4) {
+    return report;
+  }
+  const hasV2 = report.chapters.some((ch) =>
+    ch.sections.some((sec) =>
+      sec.blocks.some(
+        (b) => b.type === 'callout' && b.label.includes('五棋逐隻解讀')
+      )
+    )
+  );
+  if (hasV2) return report;
+
+  const s0 = report.chessLifeChart.stages[0];
+  const s2 = report.chessLifeChart.stages[2];
+  const s3 = report.chessLifeChart.stages[3];
+  const xqOverallBoard = buildWholeBoardOverallBrief(report.chessLifeChart);
+  const xqStage0 = buildStageXiangqiSummary(s0, 'overall');
+  const xqCareer = buildStageXiangqiSummary(s3, 'career');
+  const xqWealth = buildStageXiangqiSummary(s3, 'wealth');
+  const xqLove = buildStageXiangqiSummary(s2, 'love');
+  const centerBodyGuide = getPieceGuide(s0.analysis.pieces[0]);
+
+  const chapters = report.chapters.map((ch, chIdx) => ({
+    ...ch,
+    sections: ch.sections.map((sec, secIdx) => {
+      const blocks = [...sec.blocks];
+      if (chIdx === 0 && secIdx === 1) {
+        blocks.push({
+          type: 'callout',
+          label: `♟️ 總格五棋逐隻解讀（${xqStage0.piecesText}）`,
+          tone: 'gold',
+          text: `${xqOverallBoard}\n\n${xqStage0.perPieceNotes.join('\n')}\n\n${xqStage0.formationsText}`,
+        });
+      } else if (chIdx === 1 && secIdx === 0) {
+        blocks.push({
+          type: 'callout',
+          label: `♟️ 事業格五棋與財運流通解讀（${xqWealth.piecesText}）`,
+          tone: 'gold',
+          text: `${xqCareer.formationsText}\n\n【事業態度與棋子特質】\n${xqCareer.perPieceNotes.join('\n')}\n\n【財運流通與守財方式（不作投資建議）】\n${xqWealth.perPieceNotes.join('\n')}\n\n【事業財運收穫與付出】${xqWealth.balanceText}`,
+        });
+      } else if (chIdx === 2 && secIdx === 1) {
+        blocks.push({
+          type: 'callout',
+          label: `🌸 桃花格五隻逐隻解析（${xqLove.piecesText}）`,
+          tone: 'crimson',
+          text: `${xqLove.perPieceNotes.join('\n')}\n\n${xqLove.formationsText}`,
+        });
+      } else if (chIdx === 3 && secIdx === 2) {
+        blocks.push({
+          type: 'callout',
+          label: '🌿 傳統象棋身體象徵參考（僅作文化參考）',
+          tone: 'gold',
+          text: `${centerBodyGuide.bodySymbol}（本項僅作傳統文化象徵參考，不構成任何健康診斷或醫療建議。）`,
+        });
+      }
+      return { ...sec, blocks };
+    }),
+  }));
+
+  return { ...report, chapters };
+}

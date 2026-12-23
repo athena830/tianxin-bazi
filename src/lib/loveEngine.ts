@@ -474,7 +474,8 @@ export function generateLoveFullReading(
         `【日主情感底色】\n${profile.loveStyle}\n\n` +
         `【身強身弱與相處節奏】\n${strengthLoveNote}\n\n` +
         `【你容易被什麼樣的人吸引】\n${profile.attractedTo}同時你的夫妻宮落在「${chart.pillars.day.zhi}」，代表你內心真正渴望的不是短暫刺激，而是能在日常裡互相理解、彼此托底的安穩感。\n\n` +
-        `【專屬桃花格合參】\n${peach.styleAddOn}`,
+        `【專屬桃花格合參】\n${peach.styleAddOn}\n\n` +
+        `【🧊 冰山下的真正問題】\n表面上你常常以為自己是在找一個「夠喜歡我、夠契合」的人，但水面下真正卡住你的，往往是「怕自己付出太多不被珍惜，乾脆先壓抑或先測試對方」的防衛慣性。看見這層冰山，你就能把心力留給真正接得住你的人。`,
       highlights: [
         `八字日主：${chart.dayMaster}${chart.dayMasterWuxing}（${chart.strength}）`,
         `夫妻宮地支：「${chart.pillars.day.zhi}」｜感情喜用五行：${favText}`,
@@ -531,7 +532,8 @@ export function generateLoveFullReading(
       chartSays:
         `【你最容易踩的感情地雷】\n${profile.pitfallDetail}當你處在情緒疲憊或「${unfavText}」氣場較重的時候，特別容易一時心軟而降低標準，事後又在關係裡獨自消耗。\n\n` +
         `【建議直接避開的對象類型】\n${profile.avoidType}遇到這類訊號時，不需要急著檢討自己是不是不夠好，也不必試圖用愛去感化對方——及早止損，就是對未來正緣最大的善意。\n\n` +
-        `【專屬桃花格避雷提醒】\n${peach.pitfallAddOn}`,
+        `【專屬桃花格避雷提醒】\n${peach.pitfallAddOn}\n\n` +
+        `【🧊 冰山下的反覆模式】\n每次踩雷背後，冰山下通常藏著同一個沒被滿足的渴望——想證明「只要我夠溫柔、夠努力，對方就會為我改變」。提醒自己：真正適合你的人不需要你用委屈去換偏愛。`,
       highlights: [
         `三大停損紅旗：忽冷忽熱、承諾只說不做、讓你長期懷疑自己的價值`,
         `守護底線：不猜心、不介入他人關係、不替對方的敷衍找藉口`,
