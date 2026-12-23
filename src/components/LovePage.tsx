@@ -158,6 +158,18 @@ const LoveSectionCard: React.FC<{ section: LoveSectionBlock }> = ({ section }) =
       )}
     </div>
 
+    {/* Dedicated Iceberg Callout Card (matching 終身命盤 冰山下理論視覺風格) */}
+    {section.icebergBody && (
+      <div className="rounded-2xl bg-gradient-to-b from-[#0E1E2B] to-[#0B141D] border border-sky-400/40 p-4 space-y-2 shadow-lg">
+        <p className="text-xs font-black text-sky-300 tracking-wider">
+          {section.icebergTitle || '🧊 冰山下的真正問題'}
+        </p>
+        <p className="text-sm text-sky-100/95 leading-relaxed whitespace-pre-line">
+          {section.icebergBody}
+        </p>
+      </div>
+    )}
+
     {/* Pull Banner at bottom of every section */}
     <LoveClothBanner line1={section.bannerLine1} line2={section.bannerLine2} />
   </section>

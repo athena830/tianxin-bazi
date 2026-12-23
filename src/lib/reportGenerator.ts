@@ -1085,26 +1085,29 @@ export async function enhanceReportWithBackendAI(
 
 /**
  * Purely additive upgrade for previously saved reports in D1/localStorage:
- * Preserves 100% of existing narratives, AI paragraphs, and 冰山下 blocks,
- * while appending missing v2 per-piece red/black & formation Xiangqi callouts
- * to Chapters 1 (總格), 2 (事業＆財運), 3 (感情), and 4 (身體象徵).
+ * 1) Preserves 100% of existing narratives and AI paragraphs.
+ * 2) Guarantees ALL 4 chapters' final sections (1-3, 2-3, 3-3, 4-3) have a
+ *    chapter-specific `tone: 'iceberg'` block WITH 3-layer formation explanations
+ *    (在你身上長什麼樣 / 冰山下為什麼會這樣 / 你可以做什麼).
+ * 3) Appends missing v2 per-piece red/black & 3-layer formation callouts to
+ *    Chapters 1 (總格), 2 (事業＆財運 Page 7 & Page 8), 3 (感情), and 4 (身體象徵).
  */
 export function upgradeSavedReportWithXiangqiV2(report: GeneratedReport): GeneratedReport {
-  if (!report?.chessLifeChart?.stages || report.chessLifeChart.stages.length < 4) {
+  if (!report?.chessLifeChart?.stages || report.chessLifeChart.stages.length < 5) {
     return report;
   }
-  const hasV2 = report.chapters.some((ch) =>
-    ch.sections.some((sec) =>
-      sec.blocks.some(
-        (b) => b.type === 'callout' && b.label.includes('象棋財運流通與守財解讀')
-      )
-    )
-  );
-  if (hasV2) return report;
 
   const s0 = report.chessLifeChart.stages[0];
   const s2 = report.chessLifeChart.stages[2];
   const s3 = report.chessLifeChart.stages[3];
+  const s4 = report.chessLifeChart.stages[4];
+  const ownerName = report.input?.name || '你';
+
+  const w0 = weaveStageStory(s0, report.chart, ownerName, 'essence');
+  const w3 = weaveStageStory(s3, report.chart, ownerName, 'career');
+  const w2 = weaveStageStory(s2, report.chart, ownerName, 'love');
+  const w4 = weaveStageStory(s4, report.chart, ownerName, 'destiny');
+
   const xqOverallBoard = buildWholeBoardOverallBrief(report.chessLifeChart);
   const xqStage0 = buildStageXiangqiSummary(s0, 'overall');
   const xqCareer = buildStageXiangqiSummary(s3, 'career');
@@ -1112,12 +1115,24 @@ export function upgradeSavedReportWithXiangqiV2(report: GeneratedReport): Genera
   const xqLove = buildStageXiangqiSummary(s2, 'love');
   const centerBodyGuide = getPieceGuide(s0.analysis.pieces[0]);
 
+  const chapterIcebergMeta: Array<{
+    label: string;
+    woven: ReturnType<typeof weaveStageStory>;
+  }> = [
+    { label: '🧊 冰山下的真正問題（性格與內耗的深層卡點）', woven: w0 },
+    { label: '🧊 財富與事業・冰山下的真正問題', woven: w3 },
+    { label: '🧊 感情與關係・冰山下的真正問題', woven: w2 },
+    { label: '🧊 後半生大局・冰山下的真正問題', woven: w4 },
+  ];
+
   const chapters = report.chapters.map((ch, chIdx) => ({
     ...ch,
     sections: ch.sections.map((sec, secIdx) => {
       const blocks = [...sec.blocks];
       const hasLabel = (kw: string) =>
         blocks.some((b) => b.type === 'callout' && b.label.includes(kw));
+
+      // Per-chapter additive Xiangqi piece & 3-layer formation callouts
       if (chIdx === 0 && secIdx === 1 && !hasLabel('總格五棋逐隻解讀')) {
         blocks.push({
           type: 'callout',
@@ -1146,7 +1161,49 @@ export function upgradeSavedReportWithXiangqiV2(report: GeneratedReport): Genera
           tone: 'crimson',
           text: `${xqLove.perPieceNotes.join('\n')}\n\n${xqLove.formationsText}`,
         });
-      } else if (chIdx === 3 && secIdx === 2 && !hasLabel('傳統象棋身體象徵參考')) {
+      }
+
+      // Guarantee EVERY chapter's final section (1-3, 2-3, 3-3, 4-3) has a chapter-specific 冰山 block + 3-layer formations
+      if (secIdx === 2 && chIdx < chapterIcebergMeta.length) {
+        const meta = chapterIcebergMeta[chIdx];
+        const freshIcebergText = meta.woven.icebergParagraphs.join('\n\n');
+        const icebergIdx = blocks.findIndex(
+          (b) => b.type === 'callout' && b.tone === 'iceberg'
+        );
+        if (icebergIdx === -1) {
+          // Old saved report had NO iceberg block at all -> insert right before the gold remedy block
+          const remedyIdx = blocks.findIndex(
+            (b) => b.type === 'callout' && b.tone === 'gold'
+          );
+          const newBlock: ReportBlock = {
+            type: 'callout',
+            label: meta.label,
+            tone: 'iceberg',
+            text: freshIcebergText,
+          };
+          if (remedyIdx !== -1) {
+            blocks.splice(remedyIdx, 0, newBlock);
+          } else {
+            blocks.push(newBlock);
+          }
+        } else {
+          const existing = blocks[icebergIdx];
+          if (existing.type === 'callout' && !existing.text.includes('在你身上長什麼樣')) {
+            // Preserve existing AI/original iceberg text and append the 3-layer formation deep guide
+            const formationLayerOnly = meta.woven.icebergParagraphs
+              .filter((p) => p.includes('在你身上長什麼樣'))
+              .join('\n\n');
+            if (formationLayerOnly) {
+              blocks[icebergIdx] = {
+                ...existing,
+                text: `${existing.text}\n\n${formationLayerOnly}`,
+              };
+            }
+          }
+        }
+      }
+
+      if (chIdx === 3 && secIdx === 2 && !hasLabel('傳統象棋身體象徵參考')) {
         blocks.push({
           type: 'callout',
           label: '🌿 傳統象棋身體象徵參考（僅作文化參考）',
@@ -1154,6 +1211,7 @@ export function upgradeSavedReportWithXiangqiV2(report: GeneratedReport): Genera
           text: `${centerBodyGuide.bodySymbol}（本項僅作傳統文化象徵參考，不構成任何健康診斷或醫療建議。）`,
         });
       }
+
       return { ...sec, blocks };
     }),
   }));

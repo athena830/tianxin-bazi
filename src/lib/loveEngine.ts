@@ -18,6 +18,8 @@ export interface LoveSectionBlock {
   angelSays: string;
   devilSays: string;
   chartSays: string;
+  icebergTitle?: string;
+  icebergBody?: string;
   highlights: string[];
 }
 
@@ -471,11 +473,14 @@ export function generateLoveFullReading(
       angelSays: profile.angelStyle,
       devilSays: profile.devilStyle,
       chartSays:
-        `【日主情感底色】\n${profile.loveStyle}\n\n` +
+        `【八字日主情感底色】\n${profile.loveStyle}\n\n` +
         `【身強身弱與相處節奏】\n${strengthLoveNote}\n\n` +
         `【你容易被什麼樣的人吸引】\n${profile.attractedTo}同時你的夫妻宮落在「${chart.pillars.day.zhi}」，代表你內心真正渴望的不是短暫刺激，而是能在日常裡互相理解、彼此托底的安穩感。\n\n` +
-        `【專屬桃花格合參】\n${peach.styleAddOn}\n\n` +
-        `【🧊 冰山下的真正問題】\n表面上你常常以為自己是在找一個「夠喜歡我、夠契合」的人，但水面下真正卡住你的，往往是「怕自己付出太多不被珍惜，乾脆先壓抑或先測試對方」的防衛慣性。看見這層冰山，你就能把心力留給真正接得住你的人。`,
+        `【專屬桃花格合參（棋子＋格局三層）】\n${peach.styleAddOn}`,
+      icebergTitle: '🧊 冰山下的真正問題（你在愛裡最深層的防衛）',
+      icebergBody:
+        `表面上你常常以為自己只是「標準比較高」或「還沒遇到夠合拍的人」，但對照你${chart.dayMaster}${chart.dayMasterWuxing}（${chart.strength}）的八字與桃花格，水面下真正卡住你的，其實是「害怕自己全心投入後不被珍惜、最後又只剩自己受傷」的隱形防線。\n\n` +
+        `你可以做什麼：\n1. 下次想把委屈吞下去時，先練習用溫和語氣說出一個真實的小需求。\n2. 把「對方怎麼回應你的小需求」當成觀察指標，而不是一直靠自己默默忍耐。`,
       highlights: [
         `八字日主：${chart.dayMaster}${chart.dayMasterWuxing}（${chart.strength}）`,
         `夫妻宮地支：「${chart.pillars.day.zhi}」｜感情喜用五行：${favText}`,
@@ -495,7 +500,11 @@ export function generateLoveFullReading(
         `【對方的性格與氣質傾向】\n${profile.soulmatePersonality}從八字喜用神（${favText}）來看，真正滋養你的對象，相處起來不會讓你長期處於焦慮或自卑，而是會讓你覺得「跟他在一起時，我變得更喜歡自己了」。\n\n` +
         `【常見領域與生活特質】\n${profile.soulmateCareers}這類對象通常在自己的專業裡有穩定的節奏，做事有條理、重視信用，比起花言巧語，更習慣用實際行動表達在乎。\n\n` +
         `【較容易相遇的生活場景】\n${profile.meetingScenes}\n\n` +
-        `【專屬桃花格補充】\n${peach.soulmateAddOn}`,
+        `【專屬桃花格映照的正緣線索】\n${peach.soulmateAddOn}`,
+      icebergTitle: '🧊 冰山下的真正問題（為什麼容易錯過真正適合的人）',
+      icebergBody:
+        `很多時候我們不是遇不到正緣，而是水面下藏著「把心跳加速的拉扯誤當成真愛、把安穩踏實的靠近誤當成沒感覺」的慣性。再加上你夫妻宮坐「${chart.pillars.day.zhi}」，心裡其實極度渴望被穩穩接住，卻常在第一眼被高張力卻不穩定的對象吸走注意力。\n\n` +
+        `你可以做什麼：\n1. 給氣質溫和、說話算話的新對象至少三次面對面相處的機會，別只靠第一次緊張感就下結論。\n2. 列出你最在乎的三個伴侶品格底線（例如情緒穩定、說到做到、尊重界線），用長期行動篩選而不是濾鏡。`,
       highlights: [
         `合拍關鍵：情緒穩定、言行一致、氣場補益你喜用五行（${favText}）`,
         `相處體感：不用一直猜心、不必刻意討好，聊得來也能安靜待在一起`,
@@ -513,8 +522,12 @@ export function generateLoveFullReading(
       chartSays:
         `【流年桃花與推進節奏】\n${timing.timingDetail}\n\n` +
         `【較適合主動與交流的月份】\n${profile.bestMonths}。在這些節氣月份前後，你的個人氣場與人際流動相對順暢，很適合主動約見面、開啟深入話題、參加聚會認識新朋友，或把原本停在曖昧階段的關係往前推一步。\n\n` +
-        `【專屬桃花格時機提醒】\n${peach.timingAddOn}\n\n` +
+        `【專屬桃花格時機與棋子提醒】\n${peach.timingAddOn}\n\n` +
         `（溫馨提醒：命理時間僅供節奏與自我反思參考，不保證特定日期必然遇見，真正讓緣分落地的永遠是你當下的選擇與行動。）`,
+      icebergTitle: '🧊 冰山下的真正問題（為什麼到了機會窗口還是容易停在原地）',
+      icebergBody:
+        `在等待緣分或關係推進的時期，冰山下最常卡住的其實是兩種極端焦慮：一種是「怕錯過時間表而急著將就」，另一種是「怕主動之後會被拒絕、乾脆假裝自己不在意」。這兩種心態都會讓你錯過原本順風的互動窗口。\n\n` +
+        `你可以做什麼：\n1. 在旺月前後每個月至少安排兩次實體聚會、課程或好友飯局，讓自己真的出現在人群裡。\n2. 遇到聊得來的人，主動丟出一個輕鬆邀約（例如「這家咖啡廳不錯，週末要不要一起去？」），把主動權握回自己手裡。`,
       highlights: [
         `桃花較旺區間：${timing.peakYears}`,
         `適合主動月份：${profile.bestMonths}`,
@@ -532,8 +545,11 @@ export function generateLoveFullReading(
       chartSays:
         `【你最容易踩的感情地雷】\n${profile.pitfallDetail}當你處在情緒疲憊或「${unfavText}」氣場較重的時候，特別容易一時心軟而降低標準，事後又在關係裡獨自消耗。\n\n` +
         `【建議直接避開的對象類型】\n${profile.avoidType}遇到這類訊號時，不需要急著檢討自己是不是不夠好，也不必試圖用愛去感化對方——及早止損，就是對未來正緣最大的善意。\n\n` +
-        `【專屬桃花格避雷提醒】\n${peach.pitfallAddOn}\n\n` +
-        `【🧊 冰山下的反覆模式】\n每次踩雷背後，冰山下通常藏著同一個沒被滿足的渴望——想證明「只要我夠溫柔、夠努力，對方就會為我改變」。提醒自己：真正適合你的人不需要你用委屈去換偏愛。`,
+        `【專屬桃花格避雷與格局三層提醒】\n${peach.pitfallAddOn}`,
+      icebergTitle: '🧊 冰山下的反覆模式（為什麼明知不合適卻還是心軟）',
+      icebergBody:
+        `每次踩雷背後，冰山下通常藏著同一個沒被滿足的渴望——潛意識想證明「只要我夠溫柔、夠努力、再多體諒一點，對方就會為了我改變」。但真正的親密關係從來不是單方面拯救，而是兩個人都願意為了彼此調整。\n\n` +
+        `你可以做什麼：\n1. 遇到忽冷忽熱或敷衍推託，直接給自己設兩週停損觀察線，到期沒有實際改變就果斷收回心力。\n2. 不介入他人關係、不替對方的含糊找藉口，把你的溫柔留給真正珍惜的人。`,
       highlights: [
         `三大停損紅旗：忽冷忽熱、承諾只說不做、讓你長期懷疑自己的價值`,
         `守護底線：不猜心、不介入他人關係、不替對方的敷衍找藉口`,
@@ -549,9 +565,13 @@ export function generateLoveFullReading(
       angelSays: '每一小步溫柔的改變，都在讓你離更舒服、更雙向的感情更近一點。',
       devilSays: '看完了要真的挑一件去做，不要截圖收藏起來就當作自己努力過了喔！',
       chartSays:
-        `依你的八字喜用五行（${favText}）與專屬桃花格，今年不需要大張旗鼓改變自己，只要從以下三個具體的小行動開始，就能把感情磁場調回輕鬆、清醒又吸引正緣的頻率。\n\n` +
+        `【八字喜用五行調頻方向】\n依你的八字喜用五行（${favText}）與專屬桃花格，今年不需要大張旗鼓改造自己，只要把生活重心調回讓你發光、自在的節奏，正緣磁場就會跟著升溫。\n\n` +
         `【桃花格專屬行動叮嚀】\n${peach.actionAddOn}\n\n` +
         `挑一個這週就能開始的小動作，配合下方幫你算好的「本月桃花日」去約會、赴約或好好打扮出門，你會明顯感受到互動氛圍不一樣。`,
+      icebergTitle: '🧊 冰山下的行動阻力（為什麼道理都懂卻總卡在第一步）',
+      icebergBody:
+        `很多時候不是你不知道怎麼做，而是冰山下藏著「怕踏出舒適圈後萬一還是落空，不如維持現狀比較安全」的慣性。但停在原地只會重複一樣的疲憊；只要從一件最小、零壓力的改變開始，你的好運氣場就會開始轉動。\n\n` +
+        `你可以做什麼：\n1. 今天就把下方三件小事裡最順手的一件排進本週行事曆。\n2. 挑一個下方的「本月桃花日」，替自己安排一場出門走走、見朋友或輕鬆赴約的行程。`,
       highlights: profile.actions,
     },
   ];
