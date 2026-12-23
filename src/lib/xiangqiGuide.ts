@@ -585,8 +585,8 @@ export function getFormationThreeLayers(
 
   if (formationName.includes('通吃')) {
     return {
-      title: '通吃提醒（務必留退路）',
-      whatItLooksLike: '這個訊號在你身上長這樣：局面張力偏高，看似有機會一口氣拿滿全部，但也伴隨一不小心就反噬的風險。',
+      title: '通吃格',
+      whatItLooksLike: '通吃格在你身上長這樣：局面張力偏高，看似有機會一口氣拿滿全部，但也伴隨一不小心就反噬的風險。',
       icebergWhy: '冰山下藏著「要嘛全贏、要嘛乾脆不要」的極端心態，容易在還沒留好安全網前就把籌碼一次押滿。',
       actions: [
         '凡事留三分餘地與退路，絕不在同一件事或同一個人身上押進全部底氣。',
