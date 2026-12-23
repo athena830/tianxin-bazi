@@ -621,6 +621,12 @@ export function generateTianxinReport(
               type: 'paragraph',
               text: `你的財運貴人自帶「${fav1}／${fav2}」氣場——他們不講虛假捧殺，會直接給你資源、幫你介紹大單或點破你的商業盲點。相對地，逢忌神「${unfav1}」流年時，身邊最容易出現「只會畫大餅、借錢周轉、或拉你入坑」的人情損友，切記守住口袋。`,
             },
+            {
+              type: 'callout',
+              label: `♟️ 象棋財運流通與守財解讀（${xqWealth.piecesText}）`,
+              tone: 'gold',
+              text: `【棋子財運特質（只講財運流通與守財方式，不作投資建議）】\n${xqWealth.perPieceNotes.join('\n')}\n\n【財運收穫與付出】\n${xqWealth.balanceText}\n\n${xqWealth.formationsText}`,
+            },
           ],
         },
         {
@@ -1090,7 +1096,7 @@ export function upgradeSavedReportWithXiangqiV2(report: GeneratedReport): Genera
   const hasV2 = report.chapters.some((ch) =>
     ch.sections.some((sec) =>
       sec.blocks.some(
-        (b) => b.type === 'callout' && b.label.includes('五棋逐隻解讀')
+        (b) => b.type === 'callout' && b.label.includes('象棋財運流通與守財解讀')
       )
     )
   );
@@ -1110,28 +1116,37 @@ export function upgradeSavedReportWithXiangqiV2(report: GeneratedReport): Genera
     ...ch,
     sections: ch.sections.map((sec, secIdx) => {
       const blocks = [...sec.blocks];
-      if (chIdx === 0 && secIdx === 1) {
+      const hasLabel = (kw: string) =>
+        blocks.some((b) => b.type === 'callout' && b.label.includes(kw));
+      if (chIdx === 0 && secIdx === 1 && !hasLabel('總格五棋逐隻解讀')) {
         blocks.push({
           type: 'callout',
           label: `♟️ 總格五棋逐隻解讀（${xqStage0.piecesText}）`,
           tone: 'gold',
           text: `${xqOverallBoard}\n\n${xqStage0.perPieceNotes.join('\n')}\n\n${xqStage0.formationsText}`,
         });
-      } else if (chIdx === 1 && secIdx === 0) {
+      } else if (chIdx === 1 && secIdx === 0 && !hasLabel('事業格五棋與財運流通解讀')) {
         blocks.push({
           type: 'callout',
           label: `♟️ 事業格五棋與財運流通解讀（${xqWealth.piecesText}）`,
           tone: 'gold',
           text: `${xqCareer.formationsText}\n\n【事業態度與棋子特質】\n${xqCareer.perPieceNotes.join('\n')}\n\n【財運流通與守財方式（不作投資建議）】\n${xqWealth.perPieceNotes.join('\n')}\n\n【事業財運收穫與付出】${xqWealth.balanceText}`,
         });
-      } else if (chIdx === 2 && secIdx === 1) {
+      } else if (chIdx === 1 && secIdx === 1 && !hasLabel('象棋財運流通與守財解讀')) {
+        blocks.push({
+          type: 'callout',
+          label: `♟️ 象棋財運流通與守財解讀（${xqWealth.piecesText}）`,
+          tone: 'gold',
+          text: `【棋子財運特質（只講財運流通與守財方式，不作投資建議）】\n${xqWealth.perPieceNotes.join('\n')}\n\n【財運收穫與付出】\n${xqWealth.balanceText}\n\n${xqWealth.formationsText}`,
+        });
+      } else if (chIdx === 2 && secIdx === 1 && !hasLabel('桃花格五隻逐隻解析')) {
         blocks.push({
           type: 'callout',
           label: `🌸 桃花格五隻逐隻解析（${xqLove.piecesText}）`,
           tone: 'crimson',
           text: `${xqLove.perPieceNotes.join('\n')}\n\n${xqLove.formationsText}`,
         });
-      } else if (chIdx === 3 && secIdx === 2) {
+      } else if (chIdx === 3 && secIdx === 2 && !hasLabel('傳統象棋身體象徵參考')) {
         blocks.push({
           type: 'callout',
           label: '🌿 傳統象棋身體象徵參考（僅作文化參考）',

@@ -117,7 +117,8 @@ export const ReportLibrary: React.FC<ReportLibraryProps> = ({
   const [entitlementsByChartId, setEntitlementsByChartId] = useState<
     Record<string, ChartCollectionEntitlement>
   >({});
-  const [loadingEntitlements, setLoadingEntitlements] = useState(false);
+  const [loadingEntitlements, setLoadingEntitlements] = useState(Boolean(lineUser?.id));
+  const [entitlementsLoaded, setEntitlementsLoaded] = useState(!lineUser?.id);
   const [pendingDelete, setPendingDelete] = useState<{
     kind: 'report' | 'quick';
     id: string;
@@ -152,16 +153,20 @@ export const ReportLibrary: React.FC<ReportLibraryProps> = ({
   useEffect(() => {
     if (!lineUser?.id) {
       setEntitlementsByChartId({});
+      setLoadingEntitlements(false);
+      setEntitlementsLoaded(true);
       return;
     }
     let cancelled = false;
     setLoadingEntitlements(true);
+    setEntitlementsLoaded(false);
     fetchCollectionStatus().then((res) => {
       if (cancelled) return;
       if (res?.byChartId) {
         setEntitlementsByChartId(res.byChartId);
       }
       setLoadingEntitlements(false);
+      setEntitlementsLoaded(true);
     });
     return () => {
       cancelled = true;
@@ -402,6 +407,8 @@ export const ReportLibrary: React.FC<ReportLibraryProps> = ({
                 // Authoritative D1 entitlement for this exact chart_id (strictly isolated per chart)
                 const ent = entitlementsByChartId[chart.id];
                 const hasLocalFullReport = reportIds.has(chart.id);
+                const isEntitlementLoading =
+                  Boolean(lineUser?.id) && (loadingEntitlements || !entitlementsLoaded);
                 const lifeUnlocked = ent ? ent.lifeReport.unlocked : hasLocalFullReport;
                 const lifeCreatedDate = formatYmd(ent?.lifeReport.createdAt || chart.createdAt);
 
@@ -438,7 +445,12 @@ export const ReportLibrary: React.FC<ReportLibraryProps> = ({
                       <button
                         type="button"
                         onClick={() => {
-                          const hasPaidContent = !isDemo && (lifeUnlocked || calStatus === 'active');
+                          const unlockedList: string[] = [];
+                          if (!isDemo && lifeUnlocked) unlockedList.push('終身命盤');
+                          if (!isDemo && loveUnlocked) unlockedList.push('感情正緣');
+                          if (!isDemo && calStatus === 'active') unlockedList.push('行動月曆');
+                          const hasPaidContent = unlockedList.length > 0;
+                          const unlockedNamesText = unlockedList.join('、');
                           setPendingDelete({
                             kind: 'report',
                             id: chart.id,
@@ -446,10 +458,10 @@ export const ReportLibrary: React.FC<ReportLibraryProps> = ({
                             targetSummary: `${cleanName}（${genderLabel}）· ${chart.chart.dayMaster}${chart.chart.dayMasterWuxing}日主`,
                             targetSubtext: formatBirthSummary(chart),
                             consequence: hasPaidContent
-                              ? '刪除後無法復原，這份命盤的終身命盤與行動月曆資料將一併從收藏庫永久移除。'
-                              : '刪除後無法復原，這份命盤與已填寫的生辰／月曆資料將從收藏庫永久移除。',
+                              ? `刪除後無法復原，這份命盤已解鎖的「${unlockedNamesText}」及所有生辰／桃花格資料將一併從收藏庫永久移除。`
+                              : '刪除後無法復原，這份命盤與已填寫的生辰、感情正緣預覽與月曆資料將從收藏庫永久移除。',
                             paidWarning: hasPaidContent
-                              ? '提醒：此命盤包含已付費解鎖的內容，刪除後無法復原且不予退款，請再次確認。'
+                              ? `提醒：此命盤包含已付費解鎖的「${unlockedNamesText}」權益，刪除後無法復原且不予退款，請再次確認。`
                               : undefined,
                             successMsg: `✓ 已刪除「${cleanName}」的命盤資料`,
                           });
@@ -489,7 +501,11 @@ export const ReportLibrary: React.FC<ReportLibraryProps> = ({
                               />
                               終身命盤
                             </span>
-                            {lifeUnlocked ? (
+                            {isEntitlementLoading ? (
+                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-white/10 text-zinc-300 font-medium shrink-0 animate-pulse">
+                                讀取中…
+                              </span>
+                            ) : lifeUnlocked ? (
                               <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold shrink-0">
                                 已解鎖
                               </span>
@@ -545,7 +561,11 @@ export const ReportLibrary: React.FC<ReportLibraryProps> = ({
                                 />
                                 {LOVE_PRODUCT_PRICING.LABEL}
                               </span>
-                              {loveUnlocked ? (
+                              {isEntitlementLoading ? (
+                                <span className="text-[10px] px-1.5 py-0.5 rounded bg-white/10 text-zinc-300 font-medium shrink-0 animate-pulse">
+                                  讀取中…
+                                </span>
+                              ) : loveUnlocked ? (
                                 <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold shrink-0">
                                   已解鎖
                                 </span>
@@ -601,7 +621,11 @@ export const ReportLibrary: React.FC<ReportLibraryProps> = ({
                               />
                               行動月曆
                             </span>
-                            {calStatus === 'active' ? (
+                            {isEntitlementLoading ? (
+                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-white/10 text-zinc-300 font-medium shrink-0 animate-pulse">
+                                讀取中…
+                              </span>
+                            ) : calStatus === 'active' ? (
                               <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold shrink-0">
                                 已解鎖
                               </span>

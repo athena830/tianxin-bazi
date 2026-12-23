@@ -223,7 +223,9 @@ export const LegalPages: React.FC<LegalPageProps> = ({
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#C81E3A]/25 text-[#FF9BB0] font-bold">
-                    一次付費・永久保存
+                    {lifePrice.isPromo
+                      ? `年末感謝祭 NT$${lifePrice.promoPrice}・一次付費永久保存`
+                      : '一次付費・永久保存'}
                   </span>
                   <h2 className="font-serif-tc text-lg font-black text-white mt-1.5">
                     終身命盤
