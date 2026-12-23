@@ -20,6 +20,7 @@ import { createEcpayOrder, submitEcpayCheckoutForm } from '../lib/payments';
 import { consumeQuickChessTicket } from '../lib/reviews';
 import type { SavedQuickChess } from '../lib/storage';
 import { weaveQuickChessReading, type QuickChessDeepReading } from '../lib/storyWeaver';
+import { describeBalanceOutcome, getPieceGuide } from '../lib/xiangqiGuide';
 import { ReviewFormCard } from './ReviewFormCard';
 import { ConfirmDeleteModal } from './ConfirmDeleteModal';
 
@@ -298,11 +299,12 @@ export const QuickChessModal: React.FC<QuickChessModalProps> = ({
     });
 
     ctx.textBaseline = 'alphabetic';
-    const cmp = analysis.gains > analysis.losses ? '>' : analysis.gains < analysis.losses ? '<' : '=';
+    const canvasBal = describeBalanceOutcome(analysis.gains, analysis.losses, 'overall');
+    const canvasCenter = getPieceGuide(analysis.pieces[0]);
     ctx.fillStyle = '#F3D57C';
-    ctx.font = 'bold 26px sans-serif';
+    ctx.font = 'bold 24px sans-serif';
     ctx.fillText(
-      `我方（${analysis.mySideIsRed ? '紅方' : '黑方'}）｜收穫 ${analysis.gains} 分 ${cmp} 付出 ${analysis.losses} 分`,
+      `主棋「${canvasCenter.colorTag}」｜${canvasBal.shortTag}`,
       360,
       462
     );
@@ -616,21 +618,10 @@ export const QuickChessModal: React.FC<QuickChessModalProps> = ({
                           </span>
                           （以中央「{analysis.pieces[0].character}」為準）
                         </p>
-                        <p className="text-base font-black text-white mt-0.5">
-                          收穫 <span className="text-[#F3D57C]">{analysis.gains}</span> 分{' '}
-                          {analysis.gains > analysis.losses
-                            ? '>'
-                            : analysis.gains < analysis.losses
-                            ? '<'
-                            : '='}{' '}
-                          付出 <span className="text-[#FF9BB0]">{analysis.losses}</span> 分
+                        <p className="text-sm font-black text-[#F3D57C] mt-1">
+                          {describeBalanceOutcome(analysis.gains, analysis.losses, 'overall').shortTag}
                         </p>
                       </div>
-                      {analysis.hasGoodFriendHalf && (
-                        <span className="text-[10px] px-2 py-1 rounded-lg bg-[#D4AF37]/20 text-[#F3D57C] font-bold shrink-0">
-                          好朋友減半
-                        </span>
-                      )}
                     </div>
 
                     {/* Color Legend */}

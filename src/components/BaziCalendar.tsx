@@ -21,6 +21,7 @@ import {
 import type { GeneratedReport } from '../types/bazi';
 import type { CalendarSubscriptionStatus, LuckyDayType } from '../types/calendar';
 import type { LineUser } from '../lib/auth';
+import { getCalendarDayXiangqiHint } from '../lib/xiangqiGuide';
 import {
   CALENDAR_ICS_FILENAME,
   CALENDAR_ORIGINAL_PRICE_TWD,
@@ -1152,6 +1153,11 @@ export const BaziCalendar: React.FC<BaziCalendarProps> = ({
                                 <span className="text-zinc-400">為什麼：</span>
                                 {d.reason}
                               </p>
+                              {getCalendarDayXiangqiHint(d.types, report.chessLifeChart) && (
+                                <p className="text-[11px] text-[#FFD6E6]/90 leading-relaxed pt-1 border-t border-white/10">
+                                  ♟️ {getCalendarDayXiangqiHint(d.types, report.chessLifeChart)}
+                                </p>
+                              )}
                             </div>
                           ))
                         )}

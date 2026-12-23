@@ -674,12 +674,12 @@ export const ReportLibrary: React.FC<ReportLibraryProps> = ({
                     </h3>
                   )}
                   {visibleQuick.map((q) => {
-                    const cmp =
+                    const outcomeLabel =
                       q.analysis.gains > q.analysis.losses
-                        ? '>'
+                        ? '順風收成'
                         : q.analysis.gains < q.analysis.losses
-                        ? '<'
-                        : '=';
+                        ? '提醒留力'
+                        : '務實平衡';
                     const formTags =
                       q.analysis.formations.map((f) => f.name).slice(0, 2).join('、') ||
                       '穩健平局';
@@ -699,7 +699,7 @@ export const ReportLibrary: React.FC<ReportLibraryProps> = ({
                             {q.pieces[0]?.character || '棋'}
                           </span>
                           <span className="text-[9px] text-[#E8C96D] mt-1 font-bold">
-                            {q.analysis.gains} {cmp} {q.analysis.losses}
+                            {outcomeLabel}
                           </span>
                         </div>
 

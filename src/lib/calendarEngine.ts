@@ -146,7 +146,7 @@ export const TEN_GOD_MONTH_TEMPLATES: Record<
     unfav: {
       keyword: '鎖財防漏月',
       goodFor: ['盤點固定開銷做減法', '把資金轉進定存或穩健資產'],
-      avoid: ['大額衝動消費或高風險投資', '幫人作保或輕信高報酬話術'],
+      avoid: ['大額衝動消費或高風險跟風花費', '幫人作保或輕信高報酬話術'],
     },
     neutral: {
       keyword: '篩選隊友月',
@@ -192,7 +192,7 @@ export const TEN_GOD_MONTH_TEMPLATES: Record<
     fav: {
       keyword: '穩健進財月',
       goodFor: ['談加薪與績效獎金', '催收款項與簽訂正式合約', '長期理財'],
-      avoid: ['好高騖遠放棄穩定現金流', '過度小氣錯失關鍵投資'],
+      avoid: ['好高騖遠放棄穩定現金流', '過度保守錯失自我升級機會'],
     },
     unfav: {
       keyword: '精打細算守成月',
@@ -214,7 +214,7 @@ export const TEN_GOD_MONTH_TEMPLATES: Record<
     unfav: {
       keyword: '防破財守成月',
       goodFor: ['守住本業與既有客戶', '保守配置資金'],
-      avoid: ['聽明牌跟風投資', '衝動大額花費或情緒買單'],
+      avoid: ['聽明牌衝動跟風', '衝動大額花費或情緒買單'],
     },
     neutral: {
       keyword: '試水溫佈局月',
