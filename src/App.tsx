@@ -27,7 +27,11 @@ import {
 import type { BirthInput, GeneratedReport } from './types/bazi';
 import type { ChessLifeChart } from './lib/chessEngine';
 import { calculateBaziChart } from './lib/baziEngine';
-import { enhanceReportWithBackendAI, generateTianxinReport } from './lib/reportGenerator';
+import {
+  enhanceReportWithBackendAI,
+  generateTianxinReport,
+  upgradeSavedReportWithXiangqiV2,
+} from './lib/reportGenerator';
 import {
   createSampleReport,
   deleteChartCascadeFromCloud,
@@ -385,7 +389,7 @@ export default function App() {
   };
 
   const handleOpenReport = (report: GeneratedReport) => {
-    setActiveReport(report);
+    setActiveReport(upgradeSavedReportWithXiangqiV2(report));
     setReaderPreviewMode(report.id === 'order_tianxin_demo_001');
     setView('reader');
   };
