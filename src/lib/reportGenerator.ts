@@ -1,6 +1,12 @@
 import type { BaziChart, BirthInput, GeneratedReport, ReportBlock, ReportChapter, Wuxing } from '../types/bazi';
 import type { ChessLifeChart } from './chessEngine';
 import { weaveStageStory } from './storyWeaver';
+import {
+  buildStageXiangqiSummary,
+  buildWholeBoardOverallBrief,
+  describeBalanceOutcome,
+  getPieceGuide,
+} from './xiangqiGuide';
 
 interface DayMasterProfile {
   archetype: string;
@@ -46,12 +52,12 @@ const DAY_MASTER_PROFILES: Record<string, DayMasterProfile> = {
   },
   丁: {
     archetype: '黑夜裡最致命的星火',
-    lateNightScene: '別人一個眼神的敷衍、一句回得慢了半拍的訊息，你其實第一秒就感覺到了——你沒當場發作，只是在心裡安靜地扣了一分，等到分數扣完那天，你連吵都懶得吵就直接消失。',
+    lateNightScene: '別人一個眼神的敷衍、一句回得慢了半拍的訊息，你其實第一秒就感覺到了——你沒當場發作，只是在心裡安靜地把期待往回抽一點，等到心徹底涼掉那天，你連吵都懶得吵就直接消失。',
     coreTruth: '你的日主是「丁火」，外表看似文靜細膩、很有分寸，其實內心藏著一團極其炙熱且敏銳的火。你對細節、氣氛和人心變化有雷達般的直覺，別人還沒開口，你早就聞到不對勁的味道。',
     hiddenMask: '你很會替別人著想、顧全體面，但你心裡其實有個極度挑剔的裁判。能真正走進你內心的人，十年可能不超過三個。',
     insecurity: '你最怕「不被堅定選擇」。只要察覺對方有一點敷衍或忽冷忽熱，你的防禦機制就會瞬間拉滿。',
     wealthStyle: '你是「精準狙擊型」的賺錢高手，靠深度專業、高客單服務、內容洞察、金融或幕後策劃最能累積大財。',
-    loveTrap: '太容易替對方找藉口，又愛把委屈憋在心裡默默扣分，等到分數扣完直接頭也不回，讓對方還一頭霧水。',
+    loveTrap: '太容易替對方找藉口，又愛把委屈憋在心裡默默忍耐，等到忍到極限直接頭也不回，讓對方還一頭霧水。',
     loveWeapon: '那種若即若離的神秘感，加上你只在少數人面前展露的滾燙偏愛，根本沒人扛得住。',
   },
   戊: {
@@ -100,7 +106,7 @@ const DAY_MASTER_PROFILES: Record<string, DayMasterProfile> = {
     coreTruth: '你的日主是「壬水」，格局開闊、聰明機變、天生帶著流動與冒險的基因。你看事情總是比別人早兩步，適應力極強，不管丟到哪個陌生環境都能迅速混出名堂。',
     hiddenMask: '你看起來很自由、什麼都無所謂，其實內心最怕「停下來面對空虛」。你不斷尋找新刺激，有時只是在逃避還沒想清楚的承諾。',
     insecurity: '你最怕被綁死、被平庸的生活吞沒。一旦覺得人生失去選擇權，你就會焦躁到想立刻逃離。',
-    wealthStyle: '你的財在「流動與跨界」裡！電商、貿易、媒體、科技、投資或自由接案都能讓你如魚得水，但切記要設停損與存錢機制。',
+    wealthStyle: '你的財運流通在「流動與跨界」裡！電商、貿易、媒體、科技或自由接案都能讓你如魚得水，但切記要設好現金流停損與存錢機制。',
     loveTrap: '心動很快、冷掉也快，一旦對方變得控制欲太強或毫無成長，你的靈魂就會開始打包行李。',
     loveWeapon: '你帶給對方的眼界、幽默感與源源不斷的新鮮感，跟你在一起永遠不會無聊。',
   },
@@ -110,7 +116,7 @@ const DAY_MASTER_PROFILES: Record<string, DayMasterProfile> = {
     coreTruth: '你的日主是「癸水」，天生帶著極強的滲透力與第六感。你不一定愛說話，但你觀察力驚人，誰在說謊、誰有私心，你心裡跟明鏡一樣。你擅長以柔克剛，不動聲色就把事情辦成。',
     hiddenMask: '你很會保護自己，總是先給人看七分溫和、藏住三分真實想法。不是你城府深，是你太早看懂人性的複雜。',
     insecurity: '你最容易陷入「過度思考與情緒內耗」，還沒發生的壞事你已經在腦海裡預演了五種悲劇版本。',
-    wealthStyle: '你的財藏在「智慧、策略、洞察與幕後價值」。顧問、心理、設計、數據分析、玄學或精準投資都是你的主場。',
+    wealthStyle: '你的財運流通藏在「智慧、策略、洞察與幕後價值」。顧問、心理、設計、數據分析或專業策劃都是你的主場。',
     loveTrap: '太會猜心反而容易胡思亂想，明明只是對方忙了一天，你卻在心裡演完了一整場分手戲。',
     loveWeapon: '你那種安靜卻能直擊靈魂的理解力，會讓對方覺得「全世界只有你真正懂我」。',
   },
@@ -134,7 +140,7 @@ const TENGOD_DEEP: Record<string, { title: string; darkSide: string; wealthAngle
   },
   傷官: {
     title: '聰明反骨、最看不得蠢規則的天才叛逆者',
-    darkSide: '你命帶「傷官」主導，眼光毒辣、反應極快、表達一針見血。你這輩子最痛苦的事就是「被比你蠢的人管」。只要沒把才華用對地方，就容易嘴上不饒人而招小人。',
+    darkSide: '你命帶「傷官」主導，眼光毒辣、反應極快、表達一針見血。你這輩子最痛苦的事就是「被不專業的人管」。只要沒把才華用對地方，就容易嘴上不饒人而引發人際損耗。',
     wealthAngle: '別去擠傳統死板跑道！個人 IP、創意、顧問、技術突破或獨立創業，才能把你的才華換成最高單價。',
   },
   正財: {
@@ -145,7 +151,7 @@ const TENGOD_DEEP: Record<string, { title: string; darkSide: string; wealthAngle
   偏財: {
     title: '眼裡全是商機、大方愛自由的資源獵人',
     darkSide: '你命帶「偏財」主局，格局大、懂人性、極度討厭被小錢斤斤計較。你很容易看穿市場風口，但有時過於自信或愛享樂，容易在順風時忘記留後路。',
-    wealthAngle: '你的大財不會只來自死薪水，副業、業務獎金、投資波段與跨界合作才是你的真正金礦。',
+    wealthAngle: '你的財運流通不會只來自固定薪資，副業、業務獎金與跨界合作才是你放寬財路的關鍵來源。',
   },
   正官: {
     title: '自律體面、暗自跟自己較勁的完美主義者',
@@ -178,7 +184,7 @@ const SPOUSE_PALACE_PROFILES: Record<
   寅: { look: '身形挺拔、眉眼有神、自帶陽光與行動派氣場', career: '創業家、管理層、業務開發、運動或跨國貿易', personality: '大方果斷、有上進心，喜歡帶你一起成長看世界', venue: '旅行途中、跨界交流、戶外活動或新環境初期' },
   卯: { look: '氣質溫潤優雅、笑容很有親和力，注重穿搭與生活美感', career: '設計、藝文、教育、品牌公關或精品服務業', personality: '細膩貼心、懂得提供情緒價值，重視生活儀式感', venue: '展覽、咖啡廳、興趣社團或共同好友牽線' },
   辰: { look: '氣場大氣、眼神有故事感，看起來比實際年齡更成熟可靠', career: '策略顧問、法律、科技管理、建築或資源整合', personality: '包容度高、格局寬廣，表面沉穩內心其實很有野心', venue: '職場升級場合、專業論壇或搬家/轉職前後' },
-  巳: { look: '五官立體精緻、眼神帶電、舉手投足很有自信與魅力', career: '新媒體、商業談判、醫美時尚、顧問或投資領域', personality: '聰明機敏、嘴上不饒人但對你極度專情，佔有欲稍強', venue: '異地出差、聚餐派對、網路互動或跨領域合作' },
+  巳: { look: '五官立體精緻、眼神帶電、舉手投足很有自信與魅力', career: '新媒體、商業談判、美學時尚、顧問或策略規劃領域', personality: '聰明機敏、嘴上不饒人但對你極度專情，佔有欲稍強', venue: '異地出差、聚餐派對、網路互動或跨領域合作' },
   午: { look: '亮眼吸睛、自帶聚光燈氣場，笑起來非常有感染力', career: '演藝傳播、主管職、創業、品牌主理人或能源科技', personality: '熱情直爽、愛憎分明，認定你就會高調偏愛你', venue: '熱鬧聚會、公開活動、朋友慶生或職場曝光場合' },
   未: { look: '氣質溫厚柔和、讓人一眼就覺得親切放鬆的暖系長相', career: '餐飲美學、醫療照護、教育、人資或家族事業', personality: '重感情、念舊、極有耐心，把你當家人一樣細水長流地疼', venue: '熟人介紹、溫馨小聚、藝文市集或生活圈重疊處' },
   申: { look: '俐落有型、眼神銳利聰明，自帶都會菁英或酷帥氣場', career: '科技工程、金融交易、法務、顧問或跨國商務', personality: '講效率、幽默風趣、反應極快，能陪你玩也能幫你出主意', venue: '出差旅途、職場交手、朋友飯局或換跑道時期' },
@@ -260,7 +266,7 @@ const DAYUN_SHISHEN_WEALTH: Record<string, { fav: string; unfav: string; neutral
   },
   劫財: {
     fav: '「劫財」引動跨界人脈與大波段機會，適合資源整合與市場拓荒，但獲利後記得先鎖住本金。',
-    unfav: '「劫財」易有人情破財、跟風投資或衝動花費；務必設好停損線與強迫儲蓄帳戶。',
+    unfav: '「劫財」易有人情破財、盲目跟風或衝動花費；務必設好財務底線與強迫儲蓄帳戶。',
     neutral: '「劫財」變動轉換期，人脈進出快，篩選能互利共贏的夥伴比盲目擴張更重要。',
   },
   食神: {
@@ -274,7 +280,7 @@ const DAYUN_SHISHEN_WEALTH: Record<string, { fav: string; unfav: string; neutral
     neutral: '「傷官」技能升級期，適合學習新工具與跨領域能力，拉開與同齡人的差異化。',
   },
   正財: {
-    fav: '「正財」到位！本業升遷、調薪與穩定投資複利同步放大，是累積實體資產的好窗口。',
+    fav: '「正財」到位！本業升遷、調薪與穩健財運流通同步放大，是累積實體資產與儲蓄的好窗口。',
     unfav: '「正財」偏緊期，賺的是辛苦錢，切忌高槓桿投機，守好緊急預備金與穩定現金流。',
     neutral: '「正財」踏實進帳期，收入可預期，適合做長期資產配置與財務健檢。',
   },
@@ -404,12 +410,23 @@ export function generateTianxinReport(
       }
     }
     const forms = Array.from(new Set(st.analysis.formations.map((f) => f.name))).join('、') || '穩健平局';
+    const bal = describeBalanceOutcome(st.analysis.gains, st.analysis.losses, 'overall');
+    const centerGuide = getPieceGuide(st.analysis.pieces[0]);
     return [
       `${st.shortLabel}（${st.ageRange}）`,
       dyText,
-      `中央「${st.analysis.pieces[0].character}」｜收穫 ${st.analysis.gains} / 付出 ${st.analysis.losses}\n格局：${forms}`,
+      `主棋「${centerGuide.colorTag}」｜${bal.shortTag}\n格局：${forms}`,
     ];
   });
+
+  // Rich Xiangqi interpretation layers (parallel with Bazi across 總格 / 事業 / 財運 / 感情)
+  const xqOverallBoard = buildWholeBoardOverallBrief(chessLifeChart);
+  const xqStage0 = buildStageXiangqiSummary(chessLifeChart.stages[0], 'overall');
+  const xqCareer = buildStageXiangqiSummary(chessLifeChart.stages[3], 'career');
+  const xqWealth = buildStageXiangqiSummary(chessLifeChart.stages[3], 'wealth');
+  const xqLove = buildStageXiangqiSummary(s2, 'love');
+  const totalBalance = describeBalanceOutcome(chessLifeChart.totalGains, chessLifeChart.totalLosses, 'overall');
+  const centerBodyGuide = getPieceGuide(chessLifeChart.stages[0].analysis.pieces[0]);
 
   const curDy = chart.currentDaYun || chart.daYun[0];
   const bestFutureDy =
@@ -433,15 +450,15 @@ export function generateTianxinReport(
             s2.analysis.formations.some((f) => f.name.includes('分離') || f.name.includes('破壞') || f.name.includes('偏桃花'))
               ? `情感格落出「${w2.formationTags.join('、')}」，疊加八字忌神「${unfav1}」流年時，極容易因為誤解、冷戰或外來干擾讓關係瞬間結冰。破解法：絕對不冷戰隔夜、重大財務各自透明、吵架不把第三人（親友／閨蜜）拉進來當裁判。`
               : `情感格沒有致命破局，真正的危機是「把委屈憋到極限突然斷聯」。破解法：不開心 24 小時內用平靜語氣講出口，別等心死了才攤牌。`
-          }\n\n2. 身心與健康警訊：32 顆全盤總付出達 ${chessLifeChart.totalLosses} 分，逢忌神「${unfav1}」過旺的年份特別要注意過勞、睡眠與情緒急躁引發的意外。破解法：每年固定健檢、保留規律排汗運動，並照第四章${favLabel}調頻，就能大事化小、穩健度過。`,
+          }\n\n2. 身心節奏提醒（傳統象徵參考）：32 顆全盤總評為「${totalBalance.shortTag}」，${centerBodyGuide.bodySymbol} 逢忌神「${unfav1}」過旺的年份特別留意過勞、睡眠與情緒急躁，保留規律休息與日常排汗運動，並照第四章${favLabel}調頻，就能穩健度過。（本段僅作傳統文化與生活節奏參考，不作健康診斷或醫療建議。）`,
         },
       ]
     : [
         {
           type: 'callout',
-          label: '🕊️ 依約封存｜感情大劫與生死關卡不揭露',
+          label: '🕊️ 依約封存｜感情重大磨合與人生關卡不揭露',
           tone: 'gold',
-          text: '遵循天心仙姑排命盤守則第六條：你選擇「不想知道」離婚與重大劫數細節，仙姑尊重你的心念，此處僅保留正向開運與日常避雷指引。',
+          text: '遵循天心仙姑排命盤守則第六條：你選擇「不想知道」感情重大磨合與人生關卡細節，仙姑尊重你的心念，此處僅保留正向開運與日常避雷指引。',
         },
       ];
 
@@ -500,7 +517,14 @@ export function generateTianxinReport(
           blocks: [
             { type: 'heading', text: `1. 八字「${chart.dominantTenGod}」× 象棋「總格」：你的底層劇本` },
             { type: 'paragraph', text: tgProfile.darkSide },
+            { type: 'paragraph', text: xqOverallBoard },
             ...w0.storyParagraphs.map((text): ReportBlock => ({ type: 'paragraph', text })),
+            {
+              type: 'callout',
+              label: `♟️ 總格五棋逐隻解讀（${xqStage0.piecesText}）`,
+              tone: 'gold',
+              text: `${xqStage0.perPieceNotes.join('\n')}\n\n${xqStage0.formationsText}`,
+            },
             { type: 'heading', text: `2. 回看 11–20 歲「學習格」：你防衛機制的起點` },
             {
               type: 'paragraph',
@@ -548,7 +572,7 @@ export function generateTianxinReport(
       previewBullets: [
         { tag: '事業格直擊 ♟️', text: `事業格中央「${w3.centerSummary}」× ${w3.balanceSummary}` },
         { tag: '大運財運表 📈', text: '真實十年大運轉折時間軸——何時該放大佈局、何時該鎖財' },
-        { tag: '漏財與破解 💰', text: '職場小人、破財死穴與讓收入翻階的天心破局法' },
+        { tag: '漏財與破解 💰', text: '職場人際損耗、漏財盲點與穩健守財的天心破局法' },
       ],
       summaryCard: {
         headline: `${favLabel}生財｜事業格 ${w3.balanceSummary}`,
@@ -567,8 +591,15 @@ export function generateTianxinReport(
             { type: 'heading', text: '1. 你的先天賺錢體質（別走錯跑道）' },
             { type: 'paragraph', text: dmProfile.wealthStyle },
             { type: 'paragraph', text: `再加上你八字以「${chart.dominantTenGod}」當令：${tgProfile.wealthAngle}` },
-            { type: 'heading', text: `2. 事業格實戰劇情：中央「${w3.centerSummary}」的攻守真相` },
+            { type: 'heading', text: `2. 象棋「事業格」解讀：態度、貴人來源與成局方式` },
+            { type: 'paragraph', text: xqCareer.formationsText },
             ...w3.storyParagraphs.map((text): ReportBlock => ({ type: 'paragraph', text })),
+            {
+              type: 'callout',
+              label: `♟️ 事業格五棋與財運流通解讀（${xqWealth.piecesText}）`,
+              tone: 'gold',
+              text: `【事業態度與棋子特質】\n${xqCareer.perPieceNotes.join('\n')}\n\n【財運流通與守財方式（不作投資建議）】\n${xqWealth.perPieceNotes.join('\n')}\n\n【事業財運收穫與付出】${xqWealth.balanceText}`,
+            },
           ],
         },
         {
@@ -676,7 +707,13 @@ export function generateTianxinReport(
           speechBubble: '你不是沒人愛，你是太容易在關係裡把自己縮得太小、或忍得太久。',
           image: '/images/ch3-love.jpg',
           blocks: [
-            { type: 'heading', text: `1. 情感格實境拆解（${w2.balanceSummary}）` },
+            { type: 'heading', text: `1. 象棋「桃花格五隻」逐隻紅黑解讀與格局（${w2.balanceSummary}）` },
+            {
+              type: 'callout',
+              label: `🌸 桃花格五隻逐隻解析（${xqLove.piecesText}）`,
+              tone: 'crimson',
+              text: `${xqLove.perPieceNotes.join('\n')}\n\n${xqLove.formationsText}`,
+            },
             ...w2.storyParagraphs.map((text): ReportBlock => ({ type: 'paragraph', text })),
             { type: 'heading', text: '2. 你的戀愛死穴與致命魅力' },
             { type: 'paragraph', text: `【你最常踩的坑】${dmProfile.loveTrap}` },
@@ -812,7 +849,7 @@ export function generateTianxinReport(
               type: 'callout',
               label: '🗡️ 天心仙姑行動破解清單（對準冰山根源 × 用神調頻）',
               tone: 'gold',
-              text: `${formatBulletList(w4.remedies)}\n\n${name}，32 顆終身命盤總收穫 ${chessLifeChart.totalGains} 分、總付出 ${chessLifeChart.totalLosses} 分——把冰山下的執念放下、順著${favLabel}踏實執行，天心仙姑陪你走出屬於自己的好局。`,
+              text: `${formatBulletList(w4.remedies)}\n\n【傳統象棋身體象徵參考】${centerBodyGuide.bodySymbol}（本項僅作傳統文化象徵參考，不構成任何健康診斷或醫療建議。）\n\n${name}，32 顆終身命盤總評為「${totalBalance.shortTag}」——把冰山下的執念放下、順著${favLabel}踏實執行，天心仙姑陪你走出屬於自己的好局。`,
             },
           ],
         },

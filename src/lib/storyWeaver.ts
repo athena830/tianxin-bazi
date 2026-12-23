@@ -1,5 +1,6 @@
 import type { BaziChart, Wuxing } from '../types/bazi';
 import type { ChessLifeStage, ChessPiece, ChessPieceType, CrossAnalysis } from './chessEngine';
+import { describeBalanceOutcome, getPieceGuide } from './xiangqiGuide';
 
 interface PieceStoryRole {
   centerPersona: string;
@@ -316,8 +317,8 @@ const DOMAIN_ICEBERG: Record<
     },
     chariot: {
       root: '你在賺錢上容易陷入「越急著證明自己、越容易衝動押錯局」的循環，冰山下其實是「怕落後同齡人」的焦慮在逼你狂奔。',
-      unlock: '把投資與轉職節奏放慢一拍——只做「看得懂、退路清楚」的局，少踩一次大坑比多賺三次小錢更重要。',
-      action: '幫自己立一條鐵律：任何超過月薪兩倍的投資或合夥決定，強制冷靜 7 天再簽字。',
+      unlock: '把財務與轉職節奏放慢一拍——只做「看得懂、退路清楚」的局，少踩一次大坑比多賺三次小錢更重要。',
+      action: '幫自己立一條鐵律：任何超過月薪兩倍的重大花費或合夥決定，強制冷靜 7 天再簽字。',
     },
     horse: {
       root: '你眼裡到處都是商機，冰山下真正讓你賺不到大錢的，是「怕押錯寶所以到處淺嚐輒止」，結果每條路都做到七分就換跑道。',
@@ -368,7 +369,7 @@ const DOMAIN_ICEBERG: Record<
     },
     soldier: {
       root: '你在感情裡總習慣先默默付出、等對方回頭看你，冰山下其實藏著「覺得自己不夠耀眼，只能靠死心塌地去換一份偏愛」的不安全感。',
-      unlock: '你不需要靠卑微去留住任何人！當你把時間投資在讓自己變美、變強、變開心時，對的人會主動追著你跑。',
+      unlock: '你不需要靠卑微去留住任何人！當你把時間與心力放在讓自己變美、變強、變開心時，對的人會主動追著你跑。',
       action: '把原本花在等對方回訊息的時間，拿去安排一件只為了取悅自己的約會或課程。',
     },
   },
@@ -432,18 +433,16 @@ export function weaveStageStory(
   const strongestOuter = [...outerPieces].sort((a, b) => b.value - a.value)[0] || center;
   const outerRole = PIECE_STORY_ROLES[strongestOuter.type];
 
-  const cmp = analysis.gains > analysis.losses ? '>' : analysis.gains < analysis.losses ? '<' : '=';
-  const balanceSummary = `收穫 ${analysis.gains} 分 ${cmp} 付出 ${analysis.losses} 分`;
+  const balance = describeBalanceOutcome(
+    analysis.gains,
+    analysis.losses,
+    domain === 'career' ? 'career' : domain === 'love' ? 'love' : 'overall'
+  );
+  const balanceSummary = balance.shortTag;
+  const centerGuide = getPieceGuide(center);
 
-  // Balance narrative woven with Bazi strength
-  let balanceDrama = '';
-  if (analysis.gains > analysis.losses) {
-    balanceDrama = `從攻守算盤來看，這一格呈現「收穫 ${analysis.gains} > 付出 ${analysis.losses}」（我方吃敵棋計收穫、被吃計付出）的順風態勢——搭配你${dm}（${chart.strength}）的底盤，代表只要主動出擊、不先自我退縮，投入的心力都能實打實換回成果與回報。`;
-  } else if (analysis.gains < analysis.losses) {
-    balanceDrama = `但仙姑必須拉你一把：這一格出現了「付出 ${analysis.losses} > 收穫 ${analysis.gains}」（被敵棋牽制分數高於我方進攻分數）的失衡警訊。翻成你日常的委屈就是——你明明出錢出力、扛得比誰都多，功勞或甜頭卻常常沒先落到你頭上；加上你八字「${chart.dominantTenGod}」的性格慣性，更容易在這種時候悶頭硬扛。`;
-  } else {
-    balanceDrama = `這一格落在「收穫 ${analysis.gains} = 付出 ${analysis.losses}」的精準平衡線上——一分耕耘換一分實得，沒有天上掉下來的白吃午餐，但也絕不會白白辜負你的每一步累積。`;
-  }
+  // Balance narrative woven with Bazi strength (NO raw numeric scores or capture rules!)
+  const balanceDrama = `從整體收穫與付出來看，${balance.narrative}（搭配你八字「${dm}（${chart.strength}）× ${chart.dominantTenGod}」的性格底盤，記住：有格局不等於好卦，看懂這局要付出什麼、能收穫什麼才不白忙。）`;
 
   // Synthesize formation stories (up to 3 unique formations so it's rich yet focused)
   const insights =
@@ -457,7 +456,7 @@ export function weaveStageStory(
       : '【穩健蓄力局】';
 
   const storyParagraphs: string[] = [
-    `${userName}，看你「${stage.title}」的棋面：中央由「${center.isRed ? '紅' : '黑'}${center.character}」坐鎮，這與你八字「${dm}（${chart.strength}）× ${chart.dominantTenGod}」疊合在一起，直接照出你這段時期最真實的模樣——${centerRole.centerPersona}。而外圍由「${outerPieces.map((p) => p.character).join('、')}」環繞（其中以「${strongestOuter.character}」氣場最重），代表${outerRole.outerRole}。`,
+    `${userName}，看你「${stage.title}」的棋面：由「${centerGuide.colorTag}」坐鎮定調，與你八字「${dm}（${chart.strength}）× ${chart.dominantTenGod}」疊合在一起，直接照出你這段時期最真實的模樣——${centerRole.centerPersona}。同行棋子「${outerPieces.map((p) => `${p.isRed ? '紅' : '黑'}${p.character}`).join('、')}」（以「${strongestOuter.isRed ? '紅' : '黑'}${strongestOuter.character}」氣場最顯著）也同時牽動局面，代表${outerRole.outerRole}。`,
     `${balanceDrama}`,
     ...insights.map((ins, i) =>
       i === 0
@@ -485,7 +484,7 @@ export function weaveStageStory(
   ];
   if (analysis.losses > analysis.gains) {
     icebergParagraphs.push(
-      `再加上這格呈現「付出 ${analysis.losses} > 收穫 ${analysis.gains}」，疊合你八字「${dm} × ${chart.dominantTenGod}」，正好印證你在「${domainLabelMap[domain]}」裡常陷入過度承擔卻不甘心的暗流。`
+      `再加上這格呈現「付出大於收穫」，疊合你八字「${dm} × ${chart.dominantTenGod}」，正好印證你在「${domainLabelMap[domain]}」裡常陷入過度承擔卻不甘心的暗流。`
     );
   } else if (
     uniqueFormationNames.some(
@@ -669,16 +668,16 @@ function buildDirectVerdict(
   let timingCondition = '';
   if (analysis.gains > analysis.losses && !hasCautionForm) {
     verdictTag = '適合推進・順勢可行';
-    timingCondition = `${timeCue}整體對你有利（收穫 ${analysis.gains} > 付出 ${analysis.losses}），適合主動出擊；關鍵條件是「先談清具體待遇／權責與退路」，一旦條件達標就果斷執行，不必再觀望。`;
+    timingCondition = `${timeCue}整體收穫高於付出，適合主動出擊；關鍵條件是「先談清具體待遇／權責與退路」，一旦條件達標就果斷執行，不必再觀望。`;
   } else if (analysis.gains > analysis.losses || hasPositiveForm) {
     verdictTag = '有條件適合・先穩再動';
-    timingCondition = `${timeCue}有機會轉好，但盤面同時藏有變數（收穫 ${analysis.gains} vs 付出 ${analysis.losses}）；建議不要衝動裸辭或一次押滿，等手上握有具體備案、明確承諾或到${timeCue}中後段條件成熟再出手，勝率最高。`;
+    timingCondition = `${timeCue}有機會轉好，但盤面同時藏有變數（有格局不等於全然順風）；建議不要衝動裸辭或一次押滿，等手上握有具體備案、明確承諾或到${timeCue}中後段條件成熟再出手，勝率最高。`;
   } else if (analysis.losses > analysis.gains) {
     verdictTag = '現階段不建議盲動・先止損備籌碼';
-    timingCondition = `${timeCue}若直接硬衝，容易出現「付出 ${analysis.losses} 大於收穫 ${analysis.gains}」的白忙與消耗；判斷標準是「新選項是否能給出比現狀高 20% 以上的實質回報與界線」，若還沒看到這組條件，先按兵不動、把實力與退路備齊再換局。`;
+    timingCondition = `${timeCue}若直接硬衝，容易出現「付出大於收穫」的白忙與消耗；判斷標準是「新選項是否能給出比現狀更明確的實質回報與界線」，若還沒看到這組條件，先按兵不動、把實力與退路備齊再換局。`;
   } else {
     verdictTag = '持平可觀望・看條件決定';
-    timingCondition = `${timeCue}屬於「收穫 ${analysis.gains} = 付出 ${analysis.losses}」的平盤局，換與不換差異不在運氣，而在你談到的條件；建議先進行小規模試水溫（面試／試談／比價），有明顯升級再動，平換就不必多此一舉。`;
+    timingCondition = `${timeCue}屬於「收穫與付出相當」的平衡局，換與不換差異不在運氣，而在你談到的條件；建議先進行小規模試水溫（面試／試談／比價），有明顯升級再動，平換就不必多此一舉。`;
   }
 
   return {
@@ -702,7 +701,8 @@ export function weaveQuickChessReading(
   const theme = detectQuestionTheme(qLabel);
 
   const uniqueFormations = Array.from(new Set(analysis.formations.map((f) => f.name)));
-  const cmp = analysis.gains > analysis.losses ? '>' : analysis.gains < analysis.losses ? '<' : '=';
+  const balance = describeBalanceOutcome(analysis.gains, analysis.losses, 'overall');
+  const centerGuide = getPieceGuide(center);
   const domainForTheme: StoryDomain =
     theme.themeLabel === '事業與職涯'
       ? 'career'
@@ -722,7 +722,7 @@ export function weaveQuickChessReading(
 
   const situationParagraphs: string[] = [
     direct.firstParagraph,
-    `【棋局理由】中央由「${center.isRed ? '紅' : '黑'}${center.character}」坐鎮，照出你面對這件事的核心狀態——${centerRole.centerPersona}。左右「${left.character}、${right.character}」是眼前直接牽動你的人際與協商，上位「${up.character}」代表大環境與決策方態度，下位「${down.character}」代表你手上的底氣與後路；整體「收穫 ${analysis.gains} 分 ${cmp} 付出 ${analysis.losses} 分」——${balanceLine}`,
+    `【棋局理由】本卦由「${centerGuide.colorTag}」坐鎮定調，照出你面對這件事的核心狀態——${centerRole.centerPersona}。同行棋子包含「${[left, right, up, down].map((p) => `${p.isRed ? '紅' : '黑'}${p.character}`).join('、')}」，整體呈現「${balance.shortTag}」——${balanceLine}（一事一卦，專看此事此刻的推進節奏。）`,
   ];
 
   // Add formation-specific situational sharpness if present
@@ -738,7 +738,7 @@ export function weaveQuickChessReading(
 
   if (analysis.losses > analysis.gains) {
     icebergParagraphs.push(
-      `更扎心的一點是，這卦「付出（${analysis.losses}）大於收穫（${analysis.gains}）」揭露了你心底另一個沒說出口的信念——你潛意識裡總覺得「我必須再多忍一點、多給一點，才配得上被留住、被認可」，結果反而讓對方或環境把你的付出當成理所當然。`
+      `更扎心的一點是，這卦呈現「付出大於收穫」，揭露了你心底另一個沒說出口的信念——你潛意識裡總覺得「我必須再多忍一點、多給一點，才配得上被留住、被認可」，結果反而讓對方或環境把你的付出當成理所當然。`
     );
   } else if (uniqueFormations.some((n) => n.includes('消耗') || n.includes('鬱卒') || n.includes('困擾') || n.includes('黑傘'))) {
     icebergParagraphs.push(

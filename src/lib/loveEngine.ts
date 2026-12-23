@@ -4,6 +4,10 @@ import {
   type ChessPiece,
   type CrossAnalysis,
 } from './chessEngine';
+import {
+  buildPeachFiveDetailedGuide,
+  getPieceGuide,
+} from './xiangqiGuide';
 
 export interface LoveSectionBlock {
   id: 'style' | 'soulmate' | 'timing' | 'pitfalls' | 'actions';
@@ -220,7 +224,7 @@ const DAY_MASTER_LOVE_MAP: Record<string, DayMasterLoveProfile> = {
       '辛金日主的你氣質細緻、自尊心強，對伴侶的品味、談吐與細節互動特別敏感。你不會為了脫單而隨便交往，寧缺勿濫；但一旦遇見真正懂你的人，會全心展現最柔軟的一面。',
     attractedTo: '容易被有質感、有才華、說話溫和有分寸、懂得尊重你邊界的人吸引。',
     soulmatePersonality: '溫暖真誠、包容你的小傲嬌，能用實際行動慢慢融化你的防備心。',
-    soulmateCareers: '品牌美學、建築室內、科技產品、金融投資、或具專業品味與職人精神的工作。',
+    soulmateCareers: '品牌美學、建築室內、科技產品、金融規劃、或具專業品味與職人精神的工作。',
     meetingScenes: '質感聚會、展覽音樂會、進修沙龍、或審美相近的興趣社群。',
     pitfallAngel: '你只是很清楚自己要什麼，不想重蹈覆轍。',
     pitfallDevil: '防衛心築成十米高牆，連對的人敲門你都裝沒聽見，偶爾開個窗吧！',
@@ -329,78 +333,103 @@ function describePeachOverlay(analysis: CrossAnalysis): {
   pitfallAddOn: string;
   actionAddOn: string;
 } {
-  const names = analysis.formations.map((f) => f.name);
+  const detailed = buildPeachFiveDetailedGuide(analysis);
+  const names = Array.from(new Set(analysis.formations.map((f) => f.name)));
   const hasZheng = names.some((n) => n.includes('正桃花'));
   const hasPian = names.some((n) => n.includes('偏桃花'));
   const hasFriend = names.some((n) => n.includes('好朋友') || n.includes('好人緣'));
   const hasSep = names.some((n) => n.includes('分離'));
-  const gainsHigher = analysis.gains >= analysis.losses;
-  const pCenter = analysis.pieces[0];
-  const pLeft = analysis.pieces[1];
-  const pRight = analysis.pieces[2];
-  const pTop = analysis.pieces[3];
-  const pBottom = analysis.pieces[4];
-  const centerChar = pCenter?.character || '棋';
+  const hasConsume = names.some((n) => n.includes('消耗'));
+  const hasBreak = names.some((n) => n.includes('破壞'));
+  const hasSweep = names.some((n) => n.includes('通吃'));
+  const hasLone = names.some((n) => n.includes('一枝獨秀'));
+
+  const p0 = analysis.pieces[0];
+  const g0 = getPieceGuide(p0);
+  const allPiecesTag = analysis.pieces
+    .map((p) => `${p.isRed ? '紅' : '黑'}${p.character}`)
+    .join('、');
   const formationLabel = names.length > 0 ? names.slice(0, 3).join('、') : '平穩蓄勢格';
 
-  const summary = `桃花格以「${centerChar}」坐鎮中宮，呈現【${formationLabel}】（收穫 ${analysis.gains} ／ 付出 ${analysis.losses}）。`;
+  const summary = `桃花格主棋「${g0.colorTag}」（同行：${allPiecesTag}），呈現【${formationLabel}】｜${detailed.balanceTag}。`;
 
-  const slotNotes: Array<{ slot: string; piece: string; meaning: string }> = [
-    {
-      slot: '中宮（本心）',
-      piece: pCenter?.character || '—',
-      meaning: `代表你在愛裡最核心的渴望與底色；「${pCenter?.character || '棋'}」坐鎮中宮，決定了你動心時最在意的安全感來源。`,
-    },
-    {
-      slot: '左宮（外緣）',
-      piece: pLeft?.character || '—',
-      meaning: `顯示外界對你的第一印象與吸引來的對象類型；「${pLeft?.character || '棋'}」反映別人靠近你時最先感受到的氣場。`,
-    },
-    {
-      slot: '右宮（互動）',
-      piece: pRight?.character || '—',
-      meaning: `看兩人真正相處後的磨合與互補方式；「${pRight?.character || '棋'}」提醒你關係要走長遠靠的是日常節奏。`,
-    },
-    {
-      slot: '上宮（機遇）',
-      piece: pTop?.character || '—',
-      meaning: `象徵外部環境與人際牽線帶來的相遇契機；「${pTop?.character || '棋'}」顯示緣分較容易透過自然互動浮現。`,
-    },
-    {
-      slot: '下宮（收成）',
-      piece: pBottom?.character || '—',
-      meaning: `代表這段情感能量沉澱後的結果與底氣；「${pBottom?.character || '棋'}」提醒你把重心收穩，好緣分才留得住。`,
-    },
-  ];
+  const slotRoles = ['主心定調', '外緣印象', '相處互動', '相遇機遇', '情感收成'] as const;
+  const slotNotes: Array<{ slot: string; piece: string; meaning: string }> =
+    detailed.pieceBreakdown.map((item, idx) => ({
+      slot: `${slotRoles[idx] || '桃花象棋'}・${item.colorTag}`,
+      piece: `${item.isRed ? '紅' : '黑'}${item.character}`,
+      meaning: item.meaning,
+    }));
 
   const overviewNarrative =
-    `這份感情正緣合參了你的先天八字與專屬桃花格。八字看的是你天生的戀愛體質、夫妻宮氣場與流年節奏；而你親手定下的桃花格，則把當下這段人生階段最真實的情感互動顯影出來。\n\n` +
-    `你的桃花格以「${centerChar}」居中，四方由「${pLeft?.character || '—'}、${pRight?.character || '—'}、${pTop?.character || '—'}、${pBottom?.character || '—'}」環繞成【${formationLabel}】，整體呈現「收穫 ${analysis.gains}、付出 ${analysis.losses}」的能量配置。` +
-    (gainsHigher
-      ? `這代表你在感情裡自帶被看見、被珍惜的磁場，只要別急著委屈自己去遷就錯的人，真正同頻的對象自然會被你的真誠吸引過來。`
-      : `這代表你在感情裡往往給得比對方快、想得比對方深；接下來幾頁會陪你把「真心付出」和「過度內耗」分開，讓你的好只留給懂得接住的人。`);
+    `這份感情正緣同時合參你的先天八字與專屬桃花格（${allPiecesTag}）。八字看你天生的戀愛體質、夫妻宮氣場與流年節奏；而你鎖定的這組桃花格，直接映照出你這段人生階段最真實的情感樣貌與互動走向。\n\n` +
+    `【桃花格命中格局】\n${detailed.formationDetails.join('\n')}\n\n` +
+    `【收穫與付出總評】\n${detailed.balanceNarrative}\n\n` +
+    `${detailed.zhengyuanPrinciple}`;
 
-  const styleAddOn = gainsHigher
-    ? `對照你的桃花格（收穫 ${analysis.gains} ／ 付出 ${analysis.losses}，中宮「${centerChar}」），你在感情裡其實不需要用力討好就能產生吸引力。很多時候讓你焦慮的，不是你不夠好，而是你在還沒確認對方心意前，就先把自己放在低位。只要保持原本的步調與真誠，反而最容易吸引願意雙向奔赴的人。`
-    : `對照你的桃花格（付出 ${analysis.losses} ／ 收穫 ${analysis.gains}，中宮「${centerChar}」），你屬於「一旦動心就容易把全部心思押上去」的類型。你願意體諒、願意等、也願意為對方調整生活節奏，但桃花格也溫柔提醒你：感情要長久，一定要留三成心力愛自己，讓對方有機會為你付出，關係才會真正平衡。`;
+  const styleAddOn =
+    `桃花格五棋為「${allPiecesTag}」，以「${g0.colorTag}」坐鎮核心：${g0.love}\n` +
+    `${detailed.balanceNarrative}`;
 
-  const soulmateAddOn = hasZheng
-    ? `桃花格顯現【正桃花】訊號，表示你吸引的正緣偏向真誠、願意給出明確承諾、生活步調踏實的對象。這類對象一開始未必最會講甜言蜜語，但相處起來會讓你明顯感覺「心裡安靜下來、不用一直猜」。`
-    : hasFriend
-    ? `桃花格帶有【好朋友／好人緣】特質，你的正緣非常容易從「像朋友一樣無話不談」的關係裡萌芽。先有輕鬆的默契與互相幫忙，再自然跨越到戀人，比一開始就轟轟烈烈的戲劇化相遇更適合你。`
-    : `桃花格呈現自然蓄勢的節奏（【${formationLabel}】），代表適合你的正緣不是那種只靠第一眼荷爾蒙衝昏頭的類型，而是經得起日常聊天、一起處理小事後，越相處越讓你覺得「有他在真好」的伴侶。`;
+  const p1 = analysis.pieces[1];
+  const g1 = p1 ? getPieceGuide(p1) : g0;
+  const soulmateAddOn =
+    `結合你的桃花格（${allPiecesTag}），其中「${g1.colorTag}」映照你最容易吸引與欣賞的氣場：${g1.love}\n` +
+    (hasZheng
+      ? '盤面同時顯現【正桃花】訊號，代表適合你的正緣偏向真誠、說話算話、願意穩定發展的伴侶，相處起來安心不消耗。'
+      : hasFriend
+      ? '盤面帶有【好朋友／好人緣】氣息，正緣非常容易從像知己一樣自在聊天、互相照應的關係中萌芽。記住：問正緣時，有一對好朋友就算正緣，但正緣不一定是好姻緣，仍要看雙方是否願意共同經營。'
+      : `盤面呈現【${formationLabel}】，代表真正長久的正緣不是只靠一時火花，而是經得起日常相處、越處越踏實的人。`);
 
-  const timingAddOn = `從桃花格上宮「${pTop?.character || '棋'}」與下宮「${pBottom?.character || '棋'}」的呼應來看，你的好緣分特別容易出現在「你把生活過得有光、主動走出固定舒適圈」的時段。與其被動等待奇蹟敲門，不如在桃花較旺的月份與日子裡，多答應幾場輕鬆的邀約或讓自己出現在同好場合。`;
+  const p3 = analysis.pieces[3];
+  const p4 = analysis.pieces[4];
+  const g3 = p3 ? getPieceGuide(p3) : g0;
+  const g4 = p4 ? getPieceGuide(p4) : g0;
+  const timingAddOn =
+    `對照桃花格中的「${g3.colorTag}」與「${g4.colorTag}」——${g3.calendarHint} ` +
+    `當你把生活節奏顧穩、主動出現在同好或自然互動的場合時，正緣最容易順勢浮現。`;
 
-  const pitfallAddOn = hasPian
-    ? `桃花格出現【偏桃花】提醒：在感情空窗或心情低落時，特別容易遇到曖昧不明、界線模糊、甚至本身已有伴侶的試探。請牢記原則——不介入他人關係、不替對方的含糊找藉口，果斷把門關上，正緣才有位子走進來。`
-    : hasSep
-    ? `桃花格帶有【分離格】提醒：你其實很重視這段關係，但遇到價值觀落差或委屈時，容易習慣「先自己吞下去、或是冷下來拉開距離」。越在乎的人越需要溫柔說出真實想法，別讓沒說出口的小失落累積成一道牆。`
-    : `桃花格（【${formationLabel}】）提醒你最常踩的雷是「過度腦補與提前焦慮」：對方回訊息慢了一點、語氣平了一點，你心裡就已經演完十集分手戲。把猜測換成一句坦白又溫和的確認，能幫你避開八成以上的感情內耗。`;
+  const pitfallNotes: string[] = [];
+  if (hasPian) {
+    pitfallNotes.push(
+      '【偏桃花提醒】特別留意曖昧不明、界線模糊或已有伴侶的互動，不介入他人關係、不替敷衍找藉口，果斷止損才能把位置留給正緣。'
+    );
+  }
+  if (hasSep) {
+    pitfallNotes.push(
+      '【價值觀需要磨合】盤面提醒雙方容易在生活節奏或期待上出現落差，把「冷戰猜心」換成「溫和說出需求」，關係才不會越走越遠。'
+    );
+  }
+  if (hasConsume) {
+    pitfallNotes.push(
+      '【消耗提醒】留意人際損耗與過度內耗，別為了維持表面和氣而把自己的底線一退再退。'
+    );
+  }
+  if (hasBreak) {
+    pitfallNotes.push(
+      '【破壞提醒】遇到觀念衝突或外在影響時先降溫再溝通，避免一時情緒脫口而出傷了彼此。'
+    );
+  }
+  if (hasSweep) {
+    pitfallNotes.push(
+      '【要留退路】感情不是比誰全贏，給彼此留一點轉圜空間，也為自己留好情緒與生活退路。'
+    );
+  }
+  if (hasLone) {
+    pitfallNotes.push(
+      '【一枝獨秀提醒】你的標準與步調獨特，別為了迎合不合頻的人而委屈自己，也別把真正想靠近你的人拒於千里之外。'
+    );
+  }
+  const pitfallAddOn =
+    pitfallNotes.length > 0
+      ? pitfallNotes.join('\n')
+      : `對照桃花格（${allPiecesTag}，【${formationLabel}】），你最該避開的雷是「過度腦補與單方面扛下所有委屈」：把猜測換成一句坦白溫和的確認，能省掉八成以上的感情內耗。`;
 
-  const actionAddOn = hasZheng
-    ? `你的桃花格自帶正桃花磁場，今年最重要的練習是「允許自己被好好對待」——遇到誠懇待你、主動靠近的人時，別因為害羞或防備心太重把對方推遠，給彼此多一點真實相處的空間。`
-    : `結合你的桃花格氣場，今年最適合把篩選標準落回「日常行動」：觀察對方是否情緒穩定、說到做到、尊重你的時間與感受，把溫柔留給願意雙向回應的人。`;
+  const actionAddOn =
+    `回到你的桃花格主棋「${g0.colorTag}」（${detailed.balanceTag}）：` +
+    (hasZheng
+      ? '善用你的正桃花磁場，遇到誠懇待你、主動靠近的人時，別因害羞或過度防備把對方推遠，給彼此多一點真實相處的機會。'
+      : '今年把篩選標準落回「日常行動」——看對方是否情緒穩定、說到做到、願意雙向付出，記住有格局不等於自然順遂，把溫柔留給接得住你的人。');
 
   return {
     summary,

@@ -113,7 +113,7 @@ export const GLOSSARY_ENTRIES: GlossaryEntry[] = [
     category: '十神',
     shortTag: '商業嗅覺・大起大落',
     metaphor: '眼裡全是商機的資源整合大師，大方又愛自由。',
-    explanation: '代表流動之財、投資眼光、人脈紅利與跨界賺錢能力。偏財旺的人天生懂人性、出手闊綽，賺錢快、花錢也痛快。',
+    explanation: '代表流動之財、財運流通眼光、人脈紅利與跨界賺錢能力。偏財旺的人天生懂人性、出手闊綽，賺錢快、花錢也痛快。',
     xianguTip: '偏財最怕貪心不收手，賺到波段記得先落袋一半。',
   },
   {
@@ -184,7 +184,7 @@ export const GLOSSARY_ENTRIES: GlossaryEntry[] = [
   { term: '衰', category: '十二運星', shortTag: '沉穩・老練務實', metaphor: '不愛瞎衝、懂得算盤與風險控管的軍師。', explanation: '不是衰運！而是過了衝動期後的冷靜與老練，做事謹慎周全。', xianguTip: '你適合當幕後軍師或穩健派操盤手。' },
   { term: '病', category: '十二運星', shortTag: '敏感・共情藝術', metaphor: '天線很靈、能察覺別人沒注意到的細微情緒。', explanation: '不代表生病，而是內心細膩、想像力豐富、有同理心與療癒力。', xianguTip: '好好照顧睡眠與情緒邊界，別把別人的煩惱背在身上。' },
   { term: '死', category: '十二運星', shortTag: '專注・深度洞察', metaphor: '拋開浮躁、一頭鑽進本質的修行者。', explanation: '代表極致專注力、冷靜、不愛無效社交，對專業與靈性有深度領悟。', xianguTip: '安靜獨處是你充電最快的方式。' },
-  { term: '墓', category: '十二運星', shortTag: '庫藏・聚財守密', metaphor: '表面不顯山露水，暗地裡存糧的藏寶庫。', explanation: '代表儲蓄力、保護色、念舊與聚財潛力，不喜歡把底牌攤給別人看。', xianguTip: '你非常適合存資產、買房或長線投資。' },
+  { term: '墓', category: '十二運星', shortTag: '庫藏・聚財守密', metaphor: '表面不顯山露水，暗地裡存糧的藏寶庫。', explanation: '代表儲蓄力、保護色、念舊與聚財潛力，不喜歡把底牌攤給別人看。', xianguTip: '你非常適合穩健累積資產、不動產或長線儲蓄。' },
   { term: '絕', category: '十二運星', shortTag: '歸零・絕處逢生', metaphor: '破釜沉舟後反而能開出奇蹟的轉折體質。', explanation: '代表極強的適應力、跳脫常規與重啟能力，總能在絕境找到新出路。', xianguTip: '舊的不去新的不來，你越敢斷捨離越容易翻身。' },
   { term: '胎', category: '十二運星', shortTag: '構想・無限可能', metaphor: '腦袋裡永遠有新點子的創意孵化器。', explanation: '代表企劃力、好奇心與對未來的憧憬，適合前端發想與轉型。', xianguTip: '想法很棒，記得找執行力強的夥伴幫你落地。' },
   { term: '養', category: '十二運星', shortTag: '滋養・厚積薄發', metaphor: '默默累積、福氣越養越厚的福星體質。', explanation: '代表溫和、耐性、長輩緣與後福，適合穩紮穩打的長期主義。', xianguTip: '你不是爆紅型，是越走越順、越老越香的類型。' },

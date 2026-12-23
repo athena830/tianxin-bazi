@@ -1267,16 +1267,16 @@ export const LovePage: React.FC<LovePageProps> = ({
 
                         <div className="space-y-2">
                           <p className="text-xs font-black text-[#FF9BB0] tracking-wider">
-                            五宮象棋對應意涵
+                            桃花格五隻逐隻紅黑解讀
                           </p>
                           <div className="space-y-2">
-                            {fullReading.peachSlotNotes.map((slot) => (
+                            {fullReading.peachSlotNotes.map((slot, idx) => (
                               <div
-                                key={slot.slot}
+                                key={`${slot.piece}_${idx}`}
                                 className="rounded-xl bg-white/[0.03] border border-white/10 px-3.5 py-2.5 text-xs text-zinc-200 leading-relaxed"
                               >
                                 <span className="font-black text-[#F3D57C]">
-                                  {slot.slot}「{slot.piece}」：
+                                  {slot.slot}：
                                 </span>
                                 {slot.meaning}
                               </div>
