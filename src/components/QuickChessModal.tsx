@@ -527,7 +527,7 @@ export const QuickChessModal: React.FC<QuickChessModalProps> = ({
               </div>
 
               <div className="rounded-xl bg-white/[0.04] border border-white/10 px-3.5 py-2.5 text-[11px] text-zinc-300 leading-relaxed">
-                🔒 保存說明：抽卦後由你自行決定是否點擊「收藏此卦」。若選擇收藏，問題文字與卦象結果會保存於收藏庫（登入 LINE 可雲端同步），隨時可取消或刪除。
+                🔒 保存說明：抽卦後由你自行決定是否點擊「收藏此卦」。若選擇收藏，問題文字與卦象結果會保存於收藏庫（登入 LINE 可雲端同步），隨時可在收藏庫隱藏或恢復顯示。
               </div>
 
               {ticketError && (
@@ -854,16 +854,18 @@ export const QuickChessModal: React.FC<QuickChessModalProps> = ({
 
       <ConfirmDeleteModal
         open={confirmDeleteBookmark}
-        title="確認移除已收藏的單卦紀錄"
+        variant="neutral"
+        title="確認從收藏庫隱藏此單卦紀錄"
+        confirmLabel="確定隱藏"
         targetSummary={`♟️ ${topic.trim() || '即時象棋單卦'}`}
         targetSubtext={createdAt ? `占卜時間：${createdAt.slice(0, 10).replace(/-/g, '/')}` : undefined}
-        consequence="移除後將從收藏庫刪除，無法復原；若關閉此視窗將無法再找回這筆卦象紀錄。"
+        consequence="隱藏後只會從收藏庫主清單收起，不會刪除您的卦象資料；隨時可在收藏庫下方「已隱藏項目」恢復顯示。"
         onCancel={() => setConfirmDeleteBookmark(false)}
         onConfirm={() => {
           onUnsaved?.(currentId);
           setIsBookmarked(false);
           setConfirmDeleteBookmark(false);
-          showTempHint('✓ 已從收藏庫刪除此筆單卦紀錄');
+          showTempHint('✓ 已隱藏此筆單卦紀錄（可於收藏庫下方隨時恢復）');
         }}
       />
     </div>

@@ -34,19 +34,19 @@ import {
 } from './lib/reportGenerator';
 import {
   createSampleReport,
-  deleteChartCascadeFromCloud,
-  deleteQuickChess,
-  deleteQuickChessFromCloud,
-  deleteReport,
-  deleteSealedChessChart,
+  loadHiddenItems,
   loadQuickChessList,
   loadReports,
+  pushHiddenItemToCloud,
   pushQuickChessToCloud,
   pushReportToCloud,
   saveQuickChess,
   saveReport,
+  setHiddenItemLocal,
+  syncHiddenItemsFromCloud,
   syncQuickChessFromCloud,
   syncReportsFromCloud,
+  type HiddenItemsState,
   type SavedQuickChess,
 } from './lib/storage';
 import {
@@ -183,6 +183,7 @@ export default function App() {
   const [quickChessList, setQuickChessList] = useState<SavedQuickChess[]>(() =>
     loadQuickChessList()
   );
+  const [hiddenItems, setHiddenItems] = useState<HiddenItemsState>(() => loadHiddenItems());
   const [activeReport, setActiveReport] = useState<GeneratedReport | null>(null);
   const [readerPreviewMode, setReaderPreviewMode] = useState(false);
   const [calendarReport, setCalendarReport] = useState<GeneratedReport | null>(null);
@@ -362,6 +363,11 @@ export default function App() {
             setQuickChessList(cloudQuick);
           }
         }
+
+        const cloudHidden = await syncHiddenItemsFromCloud();
+        if (cloudHidden) {
+          setHiddenItems(cloudHidden);
+        }
       }
     }).finally(() => {
       setAuthLoaded(true);
@@ -376,6 +382,7 @@ export default function App() {
     setCalendarProfiles([]);
     setReports(loadReports());
     setQuickChessList(loadQuickChessList());
+    setHiddenItems(loadHiddenItems());
     showAuthToast('已登出 LINE 帳號');
   };
 
@@ -410,31 +417,32 @@ export default function App() {
     setView('calendar');
   };
 
-  const handleDeleteReport = (id: string) => {
-    deleteReport(id);
-    deleteSealedChessChart(id);
-    try {
-      localStorage.removeItem(`tianxin_cal_prev_dates_${id}`);
-    } catch {
-      // ignore
+  const handleSetChartHidden = (id: string, hidden: boolean) => {
+    const next = setHiddenItemLocal('chart', id, hidden);
+    setHiddenItems(next);
+    if (lineUser) {
+      void pushHiddenItemToCloud('chart', id, hidden);
     }
-    setReports((prev) => prev.filter((r) => r.id !== id));
-    setCalendarProfiles((prev) => prev.filter((p) => p.chartId !== id));
-    setCalendarReport((prev) => (prev?.id === id ? null : prev));
-    setActiveReport((prev) => (prev?.id === id ? null : prev));
-    void deleteChartCascadeFromCloud(id);
   };
 
   const handleSaveQuickChess = async (item: SavedQuickChess): Promise<boolean> => {
     saveQuickChess(item);
     setQuickChessList((prev) => [item, ...prev.filter((q) => q.id !== item.id)]);
+    // Ensure newly bookmarked item is visible
+    if (hiddenItems.quickChess.includes(item.id)) {
+      const next = setHiddenItemLocal('quick_chess', item.id, false);
+      setHiddenItems(next);
+      if (lineUser) void pushHiddenItemToCloud('quick_chess', item.id, false);
+    }
     return pushQuickChessToCloud(item);
   };
 
-  const handleDeleteQuickChess = (id: string) => {
-    deleteQuickChess(id);
-    setQuickChessList((prev) => prev.filter((q) => q.id !== id));
-    void deleteQuickChessFromCloud(id);
+  const handleSetQuickChessHidden = (id: string, hidden: boolean) => {
+    const next = setHiddenItemLocal('quick_chess', id, hidden);
+    setHiddenItems(next);
+    if (lineUser) {
+      void pushHiddenItemToCloud('quick_chess', id, hidden);
+    }
   };
 
   const handleOpenNewQuickChess = () => {
@@ -733,6 +741,8 @@ export default function App() {
 
   if (view === 'library') {
     const reportIdSet = new Set(reports.map((r) => r.id));
+    const hiddenChartIdSet = new Set(hiddenItems.charts);
+    const hiddenQuickIdSet = new Set(hiddenItems.quickChess);
     return (
       <>
         {authToast && (
@@ -744,6 +754,8 @@ export default function App() {
           charts={allCalendarCharts}
           reportIds={reportIdSet}
           quickChessList={quickChessList}
+          hiddenChartIds={hiddenChartIdSet}
+          hiddenQuickIds={hiddenQuickIdSet}
           lineUser={lineUser}
           authLoading={!authLoaded}
           ticketBalance={ticketBalance}
@@ -756,9 +768,11 @@ export default function App() {
           onBuyLifeReport={handleUpgradeFromCalendar}
           onOpenCalendar={(c) => handleOpenCalendar(c, 'library')}
           onOpenLove={(c) => handleOpenStandaloneLove(c, 'library')}
-          onDeleteReport={handleDeleteReport}
+          onHideReport={(id) => handleSetChartHidden(id, true)}
+          onUnhideReport={(id) => handleSetChartHidden(id, false)}
           onOpenQuickChess={handleOpenSavedQuickChess}
-          onDeleteQuickChess={handleDeleteQuickChess}
+          onHideQuickChess={(id) => handleSetQuickChessHidden(id, true)}
+          onUnhideQuickChess={(id) => handleSetQuickChessHidden(id, false)}
           onStartNew={() => {
             setPrefillBirthProfile(null);
             setView('onboarding');
@@ -781,7 +795,7 @@ export default function App() {
           onTicketBalanceChange={setTicketBalance}
           onLineLogin={startLineLogin}
           onSaved={handleSaveQuickChess}
-          onUnsaved={handleDeleteQuickChess}
+          onUnsaved={(id) => handleSetQuickChessHidden(id, true)}
           onClose={() => {
             setQuickChessOpen(false);
             setViewingQuickChess(null);
@@ -852,7 +866,12 @@ export default function App() {
             onClick={() => setView('library')}
             className="text-xs px-2.5 py-1.5 rounded-full bg-white/5 border border-white/12 text-zinc-200 hover:border-[#D4AF37]/50 transition"
           >
-            {authLoaded ? `收藏庫 (${allCalendarCharts.length + quickChessList.length})` : '收藏庫'}
+            {authLoaded
+              ? `收藏庫 (${
+                  allCalendarCharts.filter((c) => !hiddenItems.charts.includes(c.id)).length +
+                  quickChessList.filter((q) => !hiddenItems.quickChess.includes(q.id)).length
+                })`
+              : '收藏庫'}
           </button>
         </div>
       </header>
@@ -1364,7 +1383,7 @@ export default function App() {
         onTicketBalanceChange={setTicketBalance}
         onLineLogin={startLineLogin}
         onSaved={handleSaveQuickChess}
-        onUnsaved={handleDeleteQuickChess}
+        onUnsaved={(id) => handleSetQuickChessHidden(id, true)}
         onClose={() => {
           setQuickChessOpen(false);
           setViewingQuickChess(null);

@@ -1386,6 +1386,61 @@ ${body.chessStagesSummary}
         return jsonResponse({ ok: true, chartId });
       }
 
+      // === HIDDEN COLLECTION ITEMS (Hide/Unhide without deleting paid data, scoped strictly to user.id) ===
+      if (pathname === '/api/hidden-items' && request.method === 'GET') {
+        try {
+          const rows = await env.DB.prepare(
+            `SELECT item_type, item_id FROM user_hidden_items WHERE line_user_id = ?1`
+          )
+            .bind(user.id)
+            .all<{ item_type: string; item_id: string }>();
+          const charts: string[] = [];
+          const quickChess: string[] = [];
+          for (const row of rows.results) {
+            if (row.item_type === 'chart') charts.push(row.item_id);
+            else if (row.item_type === 'quick_chess') quickChess.push(row.item_id);
+          }
+          return jsonResponse({ ok: true, charts, quickChess });
+        } catch {
+          return jsonResponse({ ok: true, charts: [], quickChess: [] });
+        }
+      }
+
+      if (pathname === '/api/hidden-items' && request.method === 'POST') {
+        const body = (await request.json()) as {
+          itemType?: string;
+          itemId?: string;
+          hidden?: boolean;
+        };
+        const itemType =
+          body.itemType === 'chart' || body.itemType === 'quick_chess' ? body.itemType : null;
+        const itemId = String(body.itemId || '').trim().slice(0, 120);
+        const hidden = Boolean(body.hidden);
+        if (!itemType || !itemId) {
+          return jsonResponse({ ok: false, error: '無效的隱藏項目參數' }, 400);
+        }
+        try {
+          if (hidden) {
+            await env.DB.prepare(
+              `INSERT OR REPLACE INTO user_hidden_items (line_user_id, item_type, item_id, hidden_at)
+               VALUES (?1, ?2, ?3, ?4)`
+            )
+              .bind(user.id, itemType, itemId, new Date().toISOString())
+              .run();
+          } else {
+            await env.DB.prepare(
+              `DELETE FROM user_hidden_items
+               WHERE line_user_id = ?1 AND item_type = ?2 AND item_id = ?3`
+            )
+              .bind(user.id, itemType, itemId)
+              .run();
+          }
+          return jsonResponse({ ok: true, itemType, itemId, hidden });
+        } catch {
+          return jsonResponse({ ok: false, error: '隱藏狀態同步失敗，請稍後再試' }, 500);
+        }
+      }
+
       // === SEALED 32-PIECE CHESS CHARTS (Scoped strictly to user.id) ===
       if (pathname === '/api/sealed-charts' && request.method === 'GET') {
         const rows = await env.DB.prepare(
