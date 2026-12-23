@@ -370,9 +370,16 @@ export function buildStageXiangqiSummary(
       ? uniqueFormationNames.slice(0, 4).map((fn) => describeFormationOutcome(fn, domain))
       : [describeFormationOutcome('default', domain)];
 
+  const hasGoodFriend = uniqueFormationNames.some((n) => n.includes('好朋友'));
+  const hasZhengTaoHua = uniqueFormationNames.some((n) => n.includes('正桃花'));
+
   const extraPrinciple =
     domain === 'love'
-      ? '\n\n天心提醒：問正緣時，盤中有一對好朋友就算正緣，但正緣不一定是好姻緣——有格局不等於自然順遂，仍要看雙方在相處中的付出與回饋是否對等。'
+      ? hasGoodFriend
+        ? '\n\n天心提醒：你的桃花格裡確實落出「好朋友格」——問正緣時，有一對好朋友就算正緣，但「正緣不一定是好姻緣」；有格局不等於自然順遂，仍要看雙方在相處中的收穫與付出是否對等。'
+        : hasZhengTaoHua
+        ? '\n\n天心提醒：你這組桃花格帶有「正桃花」氣息（未落出好朋友格）——有格局不等於自然順遂，重點仍在於彼此的收穫與付出是否平衡，遇到真誠穩定的對象時願意雙向經營才能走得長遠。'
+        : '\n\n天心提醒：你這組桃花格未落出「好朋友格」，代表感情不走一開始就天然契合的路線，而更看重相處後的磨合與選擇——有格局不等於好卦，重點永遠在看懂收穫與付出、先把界線站穩。'
       : '\n\n天心提醒：有格局不等於好卦，重點永遠在「收穫與付出」的平衡——看清自己該投入什麼、能換回什麼，才不會白忙一場。';
 
   return {
@@ -435,8 +442,13 @@ export function buildPeachFiveDetailedGuide(analysis: CrossAnalysis): {
 
   const balance = describeBalanceOutcome(analysis.gains, analysis.losses, 'love');
 
-  const zhengyuanPrinciple =
-    '天心仙姑提醒：問正緣時，只要桃花格裡有一對「好朋友」就算正緣，但「正緣不一定是好姻緣」——有格局也不等於自然順遂，仍要看兩人在關係裡的收穫與付出是否對等、願不願意互相理解。';
+  const hasGoodFriend = uniqueFormationNames.some((n) => n.includes('好朋友'));
+  const hasZhengTaoHua = uniqueFormationNames.some((n) => n.includes('正桃花'));
+  const zhengyuanPrinciple = hasGoodFriend
+    ? '天心仙姑提醒：你的桃花格裡確實有「好朋友格」——問正緣時，有一對好朋友就算正緣，但「正緣不一定是好姻緣」；有格局也不等於自然順遂，仍要看兩人在關係裡的收穫與付出是否對等、願不願意互相理解。'
+    : hasZhengTaoHua
+    ? '天心仙姑提醒：你這組桃花格帶有「正桃花」氣息（未落出好朋友格）——有格局也不等於自然順遂，重點仍在於兩人在關係裡的收穫與付出是否對等、願不願意真誠溝通與互相理解。'
+    : '天心仙姑提醒：你這組桃花格沒有「好朋友格」，代表緣分不是走一見就天然契合的捷徑，而是靠日常相處、看清人品慢慢累積出來的——有格局不等於好卦，重點永遠在收穫與付出的平衡。';
 
   return {
     pieceBreakdown,

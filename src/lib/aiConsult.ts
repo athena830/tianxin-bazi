@@ -85,9 +85,12 @@ ${chessSummary}`;
 
   if (q.includes('感') || q.includes('愛') || q.includes('桃花') || q.includes('婚') || q.includes('對象')) {
     const loveBal = describeBalanceOutcome(sLove.analysis.gains, sLove.analysis.losses, 'love');
+    const lovePrinciple = s3Forms.includes('好朋友')
+      ? '你的情感格裡有「好朋友格」——問正緣時，有一對好朋友就算正緣，但正緣不一定是好姻緣；'
+      : '有格局不等於好卦，重點在看懂關係裡的收穫與付出；';
     return {
       source: 'engine',
-      reply: `${name}，雙盤一起看最準——你的八字夫妻宮坐「${chart.pillars.day.zhi}」，對應象棋命盤「情感格（21–30 歲）」落出「${s3Forms}」（${loveBal.shortTag}）。\n\n看見因，才能走出局：問正緣時，有一對好朋友就算正緣，但正緣不一定是好姻緣；現在走${curDy}，多往喜用神「${fav}」旺的場合互動，遇到消耗型對象直接止損，正緣自然會靠岸。\n\n想針對特定對象看這段時間的即時走向，也可以用首頁的「象棋單卦快占」抽五顆棋，或直接加 LINE 找仙姑一對一解卦。`,
+      reply: `${name}，雙盤一起看最準——你的八字夫妻宮坐「${chart.pillars.day.zhi}」，對應象棋命盤「情感格（21–30 歲）」落出「${s3Forms}」（${loveBal.shortTag}）。\n\n看見因，才能走出局：${lovePrinciple}現在走${curDy}，多往喜用神「${fav}」旺的場合互動，遇到消耗型對象直接止損，正緣自然會靠岸。\n\n想針對特定對象看這段時間的即時走向，也可以用首頁的「象棋單卦快占」抽五顆棋，或直接加 LINE 找仙姑一對一解卦。`,
     };
   }
 
