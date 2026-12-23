@@ -203,7 +203,8 @@ export const LovePage: React.FC<LovePageProps> = ({
   const [peachSource, setPeachSource] = useState<'love' | 'lifetime' | null>(null);
   const [birthEditCount, setBirthEditCount] = useState(0);
   const [canEditBirth, setCanEditBirth] = useState(false);
-  const [loadingStatus, setLoadingStatus] = useState(false);
+  const [loadingStatus, setLoadingStatus] = useState(Boolean(lineUser && !isSample));
+  const [statusLoaded, setStatusLoaded] = useState(!lineUser || Boolean(isSample));
 
   // Payment & single-use unlock code state
   const [paying, setPaying] = useState(false);
@@ -259,11 +260,14 @@ export const LovePage: React.FC<LovePageProps> = ({
       setPeachSource(null);
       setBirthEditCount(0);
       setCanEditBirth(false);
+      setLoadingStatus(false);
+      setStatusLoaded(true);
       return;
     }
 
     let active = true;
     setLoadingStatus(true);
+    setStatusLoaded(false);
     fetchLoveStatus(chart.id).then((res) => {
       if (!active) return;
       setUnlocked(Boolean(res.unlocked));
@@ -272,11 +276,16 @@ export const LovePage: React.FC<LovePageProps> = ({
       setBirthEditCount(res.birthEditCount || 0);
       setCanEditBirth(Boolean(res.canEditBirth));
       setLoadingStatus(false);
+      setStatusLoaded(true);
     });
     return () => {
       active = false;
     };
   }, [chart.id, lineUser?.id, effectiveSample]);
+
+  const isStatusPending = Boolean(
+    effectiveLineUser && !effectiveSample && !isDevSim && (loadingStatus || !statusLoaded)
+  );
 
   const effectiveUnlocked = isDevSim
     ? devStep === 'draw_peach' || devStep === 'full_reading'
@@ -557,7 +566,7 @@ export const LovePage: React.FC<LovePageProps> = ({
         </div>
 
         <span className="text-[10px] px-2.5 py-1 rounded-full bg-[#C81E3A]/25 border border-[#C81E3A]/45 text-[#FF9BB0] font-bold shrink-0">
-          {effectiveUnlocked ? '已解鎖' : '免費預覽'}
+          {isStatusPending ? '讀取中…' : effectiveUnlocked ? '已解鎖' : '免費預覽'}
         </span>
       </header>
 
@@ -823,8 +832,20 @@ export const LovePage: React.FC<LovePageProps> = ({
                   )}
                 </div>
 
+                {/* === LOADING UNLOCK STATUS (Avoid flashing 免費預覽 before D1 responds) === */}
+                {isStatusPending && (
+                  <section className="rounded-3xl bg-[#16121C] border border-[#D4AF37]/30 p-6 text-center space-y-2 shadow-xl">
+                    <p className="text-sm font-bold text-[#F3D57C] animate-pulse">
+                      正在讀取您的感情正緣解鎖狀態…
+                    </p>
+                    <p className="text-xs text-zinc-400">
+                      正在確認這份命盤是否已解鎖與鎖定專屬桃花格
+                    </p>
+                  </section>
+                )}
+
                 {/* === FREE PREVIEW (BEFORE PAYMENT — NO PEACH CHESS DRAW) === */}
-                {!effectiveUnlocked && (
+                {!isStatusPending && !effectiveUnlocked && (
                   <div className="space-y-4">
                     <section className="rounded-3xl bg-gradient-to-b from-[#1A1219] to-[#120E14] border border-[#D4AF37]/30 p-4 sm:p-5 space-y-3.5 shadow-xl">
                       <div className="flex items-center justify-between">
@@ -851,9 +872,9 @@ export const LovePage: React.FC<LovePageProps> = ({
                           alt="天使仙仙"
                           className="w-10 h-10 rounded-full object-cover object-top border-2 border-[#F3D57C] shrink-0"
                         />
-                        <div>
+                        <div className="min-w-0 flex-1 space-y-0.5">
                           <p className="text-[11px] font-black text-[#F3D57C]">👼 天使仙仙說</p>
-                          <p className="text-xs text-[#FFF3DB] leading-relaxed">
+                          <p className="text-xs text-[#FFF3DB] leading-relaxed break-words">
                             「{preview.angelSays}」
                           </p>
                         </div>
@@ -865,9 +886,9 @@ export const LovePage: React.FC<LovePageProps> = ({
                           alt="惡魔姑姑"
                           className="w-10 h-10 rounded-full object-cover object-top border-2 border-[#FF5C85] shrink-0"
                         />
-                        <div>
+                        <div className="min-w-0 flex-1 space-y-0.5">
                           <p className="text-[11px] font-black text-[#FF8CA6]">😈 惡魔姑姑說</p>
-                          <p className="text-xs text-[#FFE5EC] leading-relaxed">
+                          <p className="text-xs text-[#FFE5EC] leading-relaxed break-words">
                             「{preview.devilSays}」
                           </p>
                         </div>

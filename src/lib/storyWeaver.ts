@@ -1,6 +1,6 @@
 import type { BaziChart, Wuxing } from '../types/bazi';
 import type { ChessLifeStage, ChessPiece, ChessPieceType, CrossAnalysis } from './chessEngine';
-import { describeBalanceOutcome, getPieceGuide } from './xiangqiGuide';
+import { describeBalanceOutcome, formatFormationThreeLayers, getPieceGuide } from './xiangqiGuide';
 
 interface PieceStoryRole {
   centerPersona: string;
@@ -482,18 +482,19 @@ export function weaveStageStory(
   const icebergParagraphs: string[] = [
     `【${domainLabelMap[domain]}・水面下沒說出口的真相】${domainIceberg.root}`,
   ];
+  const xqDomain: 'overall' | 'career' | 'wealth' | 'love' =
+    domain === 'career' ? 'career' : domain === 'love' ? 'love' : 'overall';
   if (analysis.losses > analysis.gains) {
     icebergParagraphs.push(
       `再加上這格呈現「付出大於收穫」，疊合你八字「${dm} × ${chart.dominantTenGod}」，正好印證你在「${domainLabelMap[domain]}」裡常陷入過度承擔卻不甘心的暗流。`
     );
-  } else if (
-    uniqueFormationNames.some(
-      (n) => n.includes('消耗') || n.includes('鬱卒') || n.includes('困擾') || n.includes('黑傘')
-    )
-  ) {
-    icebergParagraphs.push(
-      `同時盤面裡的【${uniqueFormationNames.join('、')}】提醒你：在「${domainLabelMap[domain]}」這條線上，真正耗掉你精力的不是外在難度，而是你心底對失控或不被認可的隱形緊繃。`
-    );
+  }
+  if (uniqueFormationNames.length > 0) {
+    const detailedFormations = uniqueFormationNames
+      .slice(0, 4)
+      .map((fn) => formatFormationThreeLayers(fn, xqDomain))
+      .join('\n\n');
+    icebergParagraphs.push(detailedFormations);
   } else {
     icebergParagraphs.push(
       `對照你八字忌神「${unfav1}」的慣性，你在「${domainLabelMap[domain]}」上最需要戒掉的，是太容易被外界聲音干擾而懷疑自己原本看準的方向。`

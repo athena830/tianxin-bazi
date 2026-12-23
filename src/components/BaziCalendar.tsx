@@ -21,7 +21,7 @@ import {
 import type { GeneratedReport } from '../types/bazi';
 import type { CalendarSubscriptionStatus, LuckyDayType } from '../types/calendar';
 import type { LineUser } from '../lib/auth';
-import { getCalendarDayXiangqiHint } from '../lib/xiangqiGuide';
+import { getCalendarDayXiangqiHints } from '../lib/xiangqiGuide';
 import {
   CALENDAR_ICS_FILENAME,
   CALENDAR_ORIGINAL_PRICE_TWD,
@@ -1153,11 +1153,25 @@ export const BaziCalendar: React.FC<BaziCalendarProps> = ({
                                 <span className="text-zinc-400">為什麼：</span>
                                 {d.reason}
                               </p>
-                              {getCalendarDayXiangqiHint(d.types, report.chessLifeChart) && (
-                                <p className="text-[11px] text-[#FFD6E6]/90 leading-relaxed pt-1 border-t border-white/10">
-                                  ♟️ {getCalendarDayXiangqiHint(d.types, report.chessLifeChart)}
-                                </p>
-                              )}
+                              {(() => {
+                                const xqHints = getCalendarDayXiangqiHints(
+                                  d.types,
+                                  report.chessLifeChart
+                                );
+                                if (xqHints.length === 0) return null;
+                                return (
+                                  <div className="pt-1.5 border-t border-white/10 space-y-1">
+                                    {xqHints.map((hint, hi) => (
+                                      <p
+                                        key={hi}
+                                        className="text-[11px] text-[#FFD6E6]/90 leading-relaxed"
+                                      >
+                                        ♟️ {hint}
+                                      </p>
+                                    ))}
+                                  </div>
+                                );
+                              })()}
                             </div>
                           ))
                         )}

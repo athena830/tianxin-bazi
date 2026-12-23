@@ -245,90 +245,423 @@ export function describeBalanceOutcome(
   return { shortTag: '收穫與付出相當（務實平衡）', narrative: map[domain] };
 }
 
+export interface FormationThreeLayerGuide {
+  title: string;
+  whatItLooksLike: string;
+  icebergWhy: string;
+  actions: string[];
+}
+
 /**
- * 結果型格局解說（嚴格軟化措辭：分離格＝價值觀需要磨合、通吃＝要留退路、無小人/靈體/離婚/分數/位置編號）
+ * 每一處格局標籤必備的三層解說（依章節 domain 差異化，絕不整段複製貼上）：
+ * 1) 在你身上長什麼樣（生活情境）
+ * 2) 冰山下為什麼會這樣（深層卡點、怕什麼、能量漏在哪）
+ * 3) 你可以做什麼（1–3 件具體做得到的小事）
+ * 嚴格遵守措辭軟化：分離格＝價值觀磨合、通吃＝留退路、無離婚/小人/靈體/醫療/投資建議/分數/位置編號。
+ */
+export function getFormationThreeLayers(
+  formationName: string,
+  domain: 'overall' | 'career' | 'wealth' | 'love' = 'overall'
+): FormationThreeLayerGuide {
+  if (formationName.includes('十字天助')) {
+    const byDomain = {
+      overall: {
+        what: '十字天助格在你身上長這樣：每次看似走到卡關邊緣，關鍵時刻總會有人拉你一把、或突然冒出意想不到的轉機，讓事情柳暗花明。',
+        why: '冰山下其實藏著「不敢輕易麻煩別人、總想靠自己硬撐到最後一刻」的習慣，常常等到快撐不住才讓外在助力進得來。',
+        actions: ['遇到卡點時先開口問一位信任的前輩或朋友，別悶頭硬撐。', '把最近幫過你的人記下來，偶爾主動傳訊致謝，讓善緣持續流動。'],
+      },
+      career: {
+        what: '十字天助格在事業上長這樣：專案看似卡死或資源不足時，往往在最後關頭有主管點頭、跨部門支援或貴人遞台階。',
+        why: '冰山下是「怕開口求助會顯得自己不夠專業」的面子壓力，反而讓本來能提早到位的外援晚了好幾拍。',
+        actions: ['卡關超過兩天就主動約 15 分鐘對齊需求，開口求助反而加速成局。', '把你的階段性成果公開讓團隊看見，貴人才能準確接手幫忙。'],
+      },
+      wealth: {
+        what: '十字天助格在財運流通上長這樣：每當現金流吃緊或以為案子要飛了，總有新合作、尾款入帳或親友引薦適時補位。',
+        why: '冰山下容易因為「總覺得最後會有人或運氣托底」而忽略平常的現金儲備紀律。',
+        actions: ['趁順風進帳時先提撥一筆固定備用金，把好運變成真正的安全墊。', '有好資源或合作機會時，主動與拉過你一把的人互惠分享。'],
+      },
+      love: {
+        what: '十字天助格在感情裡長這樣：當你快對關係失去信心時，常會透過朋友牽線、聚會或日常小契機出現願意拉你一把的溫暖對象。',
+        why: '冰山下常帶著「怕自己主動會太卑微、乾脆把門關緊」的防禦心，差點把送到眼前的緣分擋在門外。',
+        actions: ['別拒絕信任朋友的好意介紹，先當成多認識一位新朋友輕鬆見面。', '遇到讓你卡住的情緒時，找懂你的好友聊聊，別一個人在深夜鑽牛角尖。'],
+      },
+    }[domain];
+    return { title: '十字天助格', whatItLooksLike: byDomain.what, icebergWhy: byDomain.why, actions: byDomain.actions };
+  }
+
+  if (formationName.includes('好人緣')) {
+    const byDomain = {
+      overall: {
+        what: '好人緣格在你身上長這樣：你自帶親和力與信任感，走到哪都容易跟人聊開，大家也願意幫你一把、替你說話。',
+        why: '冰山下藏著「怕拒絕別人會破壞關係、不好意思說不」的討好慣性，導致你的時間和人情常常花在不該花的地方。',
+        actions: ['把人情與時間優先留給真正挺你的核心圈，別對所有邀約來者不拒。', '練習溫和拒絕一個讓你勉為其難的請託，觀察世界其實不會崩塌。'],
+      },
+      career: {
+        what: '好人緣格在事業上長這樣：你的門路多半不是硬敲開的，而是同事、客戶或舊識因為喜歡跟你合作而主動幫你引薦。',
+        why: '冰山下容易把「被大家喜歡」當成安全感來源，結果免費幫太多人救火，反而壓縮了自己的核心產出。',
+        actions: ['每季整理 5 位最能互相成就的職場夥伴，主動約喝咖啡維繫。', '答應額外幫忙前先確認自己的主責工作進度，把人情用在對的地方。'],
+      },
+      wealth: {
+        what: '好人緣格在財運流通上長這樣：財路往往跟著口碑與人脈走，老客戶轉介紹或朋友牽線最容易帶來穩定的收入流通。',
+        why: '冰山下常因「怕談錢傷感情」而不好意思報出合理價格，或替人情買太多單，讓財運漏在面子上。',
+        actions: ['合作前先把報價、分潤與付款節奏白紙黑字講清楚，越清楚越不傷感情。', '減少純粹為了捧場而花出去的人情消費，把資源留回自己口袋。'],
+      },
+      love: {
+        what: '好人緣格在感情裡長這樣：你在人群裡很討喜、異性或同性緣都不錯，容易讓人覺得跟你相處起來很輕鬆自在。',
+        why: '冰山下常因為「習慣對每個人都友善體貼」，讓不適合的人誤會你也有意思，反而耗掉你認識正緣的精力。',
+        actions: ['對沒有發展意願的曖昧對象保持禮貌距離，別因為心軟繼續深夜聊天。', '把多出來的社交能量，留給真正讓你感到安心、願意認真了解你的人。'],
+      },
+    }[domain];
+    return { title: '好人緣格', whatItLooksLike: byDomain.what, icebergWhy: byDomain.why, actions: byDomain.actions };
+  }
+
+  if (formationName.includes('消耗')) {
+    const byDomain = {
+      overall: {
+        what: '消耗格在你身上長這樣：明明每天都忙得要命，卻常覺得力氣一直在漏氣——不是自己反覆內耗，就是身邊的人不斷吸走你的情緒與精力。',
+        why: '冰山下藏著「總覺得自己做得還不夠好、必須一直承擔才配得上被認可」的緊繃信念，讓你在還沒回血前就先透支。',
+        actions: ['學會停損：這週先砍掉一件「做了只會讓你更累、卻沒實質意義」的事。', '每天留 30 分鐘完全不回訊息的獨處時間，把往外散掉的力氣收回來。'],
+      },
+      career: {
+        what: '消耗格在事業上長這樣：工作量與責任越扛越多，但很多心力都耗在無效溝通、反覆重工或替別人收拾殘局上。',
+        why: '冰山下怕被說「不配合、不負責任」，於是把原本不屬於自己的責任默默接下來，久了對工作只剩疲憊。',
+        actions: ['盤點本週最耗神的三件事，把不屬於你核心價值的部分溫和退回或設下截止線。', '重要專案先對齊目標與驗收標準再動工，別讓無止盡修改耗乾自己。'],
+      },
+      wealth: {
+        what: '消耗格在財運流通上長這樣：錢不是沒進來，而是總在各種零碎開銷、情緒買單、或替家人朋友救急中默默漏掉。',
+        why: '冰山下常把「花錢買安心／買人情」當成舒壓或維繫關係的方式，卻在月底看著帳單更焦慮。',
+        actions: ['每筆收入一入帳就先轉出固定比例進獨立儲蓄帳戶，先守財再消費。', '大額花費前強制等 48 小時，確認是「真的需要」而不是「情緒累了想買」。'],
+      },
+      love: {
+        what: '消耗格在感情裡長這樣：明明很在乎對方，相處下來卻越來越累——一直在猜他怎麼想、一直配合他的節奏，自己的情緒卻沒人接住。',
+        why: '冰山下怕「如果我不這麼體貼配合，對方就會離開」，結果越退讓越委屈，能量全漏在單方面維繫上。',
+        actions: ['學會停損：對長期忽冷忽熱、只索取不回應的互動設下明確觀察期，到期就收回心力。', '把原本拿來猜心的時間改去見好友或運動，先把自己的能量補滿。'],
+      },
+    }[domain];
+    return { title: '消耗格', whatItLooksLike: byDomain.what, icebergWhy: byDomain.why, actions: byDomain.actions };
+  }
+
+  if (formationName.includes('破壞')) {
+    const byDomain = {
+      overall: {
+        what: '破壞格在你身上長這樣：本來好好的計畫或關係，常因為一時情緒擦槍走火、外在突發干擾或累積太久的小摩擦，突然出現裂痕。',
+        why: '冰山下是「平常習慣隱忍不說，忍到受不了時就用最硬的語氣一次攤牌」，連原本想守護的關係都被一起震碎。',
+        actions: ['覺察到自己語氣開始變硬時，先暫停對話 10 分鐘降溫，別在氣頭上做決定。', '挑選一段最近被摩擦耗損的重要關係，主動用平靜語氣把誤會講開修復。'],
+      },
+      career: {
+        what: '破壞格在事業上長這樣：合作原本順暢，卻容易因權責不清、突發變動或溝通口氣太衝而擦出火花，甚至影響原本累積的口碑。',
+        why: '冰山下是「急著把事做到完美、容不下低效率」，無意間把對事的要求變成了對人的指責。',
+        actions: ['合作與分工一律留下文字紀錄，減少事後各說各話的摩擦點。', '給回饋前先肯定對方做得好的地方，再談修正方向，先修復信任再推進。'],
+      },
+      wealth: {
+        what: '破壞格在財運流通上長這樣：原本穩健的財務節奏，容易被突發計畫外支出、人際糾紛或一時衝動決策打亂。',
+        why: '冰山下容易在壓力大或想快速翻盤時失去耐心，忽略原本最穩的守財防線。',
+        actions: ['重大金錢往來絕不憑口頭信任，務必確認書面條件並保留足夠預備金。', '遇到計畫外破財先止損不硬拗，穩住本業現金流就能很快補回來。'],
+      },
+      love: {
+        what: '破壞格在感情裡長這樣：本來相處很甜蜜的關係，容易因為小誤會沒講開、舊帳重提或外在流言干擾，把彼此的信任一點點磨損。',
+        why: '冰山下藏著「怕先低頭就會輸、怕受傷乾脆先說狠話推開對方」的保護機制，其實心裡比誰都捨不得。',
+        actions: ['吵架絕不提分手或翻舊帳，先修復當下被消耗的安全感，再談怎麼調整。', '把「你每次都…」換成「我剛剛其實有點難過」，讓對方聽見你的在意而非指責。'],
+      },
+    }[domain];
+    return { title: '破壞格', whatItLooksLike: byDomain.what, icebergWhy: byDomain.why, actions: byDomain.actions };
+  }
+
+  if (formationName.includes('分離')) {
+    const byDomain = {
+      overall: {
+        what: '【價值觀需要磨合】在你身上長這樣：你跟身邊重要的人明明都想把事情做好，但做事節奏與看事情的角度常各走一端，越解釋越覺得對方不懂你。',
+        why: '冰山下藏著「覺得如果對方真的懂我，應該不用我說就知道」的期待，一旦沒被讀懂就轉成冷處理拉開距離。',
+        actions: ['把心裡的期待用具體一句話說出來，別讓對方猜謎。', '尊重彼此生活節奏的不同，先找兩個人都同意的最小共識開始。'],
+      },
+      career: {
+        what: '【理念需要磨合】在事業上長這樣：你與主管、團隊或合夥人各自有想法，初期合作順利，後期容易因目標與分工落差而各自為政。',
+        why: '冰山下習慣「覺得講不通乾脆自己悶頭做完」，結果合作越走越遠。',
+        actions: ['合作初期就把權責邊界與目標寫成共識清單，每兩週簡短對齊一次。', '若核心方向已明顯不同，提早理性溝通調整角色，好聚好散不內耗。'],
+      },
+      wealth: {
+        what: '【金錢觀需要磨合】在財運流通上長這樣：與家人或合作夥伴在花錢、儲蓄與風險承受度上容易看法不同，若混在一起管帳就容易起爭執。',
+        why: '冰山下常把「金錢自主權」跟「安全感」綁在一起，對方一干涉就覺得被控制。',
+        actions: ['共同開支與個人財務分開記帳、各自透明，既守住安全感也減少摩擦。', '重大財務安排先約定冷靜討論時間，不在情緒緊繃時談錢。'],
+      },
+      love: {
+        what: '【價值觀需要磨合】在感情裡長這樣：兩個人心裡其實都在乎彼此，但表達愛的方式與生活習慣不同，容易一個想靠近、一個想先靜一靜。',
+        why: '冰山下怕一溝通就會吵架，所以寧可冷戰或各過各的，反而讓小落差變成大距離。',
+        actions: ['約定「不冷戰隔夜」：氣頭上可以先暫停 1 小時，但睡前一定要好好說完一句話。', '練習用「我需要…」取代指責，讓彼此在磨合中學會用對方聽得懂的方式去愛。'],
+      },
+    }[domain];
+    return { title: '價值觀磨合提醒', whatItLooksLike: byDomain.what, icebergWhy: byDomain.why, actions: byDomain.actions };
+  }
+
+  if (formationName.includes('好朋友')) {
+    const byDomain = {
+      overall: {
+        what: '好朋友格在你身上長這樣：你在人際與合作中容易遇到「氣場互補、願意並肩扛事」的知己型夥伴，彼此不是競爭，而是互相補位。',
+        why: '冰山下有時因為「太熟了不好意思把界線講明」，反而把原本互助的關係拖進模糊的委屈裡。',
+        actions: ['越熟的合作越要把分工與回饋講清楚，界線清楚友誼才長久。', '主動珍惜並回應那位一直挺你的核心夥伴。'],
+      },
+      career: {
+        what: '好朋友格在事業上長這樣：適合找理念一致的隊友或合作方聯手成局，兩邊各展所長比你一個人單打獨鬥快得多。',
+        why: '冰山下容易因為顧念交情，在分工不均時不好意思開口調整。',
+        actions: ['找一位專業互補的夥伴試跑一個小專案，確認默契再放大合作。', '合作前先定好各自負責項目與驗收標準，讓互助長久穩健。'],
+      },
+      wealth: {
+        what: '好朋友格在財運流通上長這樣：財運多半透過互利合作、資源交換與雙贏模式打開，大家一起把餅做大比單幹更順。',
+        why: '冰山下怕談分潤顯得斤斤計較，反而留下日後帳目模糊的隱憂。',
+        actions: ['合作專案一律把收支與拆帳比例寫在前面，親兄弟明算帳才能長久共贏。'],
+      },
+      love: {
+        what: '好朋友格在感情裡長這樣：雙方自帶相吸互補的正緣磁場，相處起來像知己一樣聊得來、能互相照應，自然又舒服。',
+        why: '冰山下要記住一句話：問正緣時，有一對好朋友就算正緣，但「正緣不一定是好姻緣」——如果只靠緣分不經營，依然可能因為過度依賴或缺乏界線而失衡。',
+        actions: ['對這位聊得來的對象多給一點真誠回應，別因為像朋友就忘了表達欣賞。', '確認彼此在生活目標與付出上是否對等，讓好緣分真正長成好姻緣。'],
+      },
+    }[domain];
+    return { title: '好朋友格', whatItLooksLike: byDomain.what, icebergWhy: byDomain.why, actions: byDomain.actions };
+  }
+
+  if (formationName.includes('雨傘格（紅傘）')) {
+    return {
+      title: '雨傘格（紅傘庇佑）',
+      whatItLooksLike:
+        domain === 'love'
+          ? '紅傘格在感情裡長這樣：感情路上自帶善緣庇佑，關鍵時刻容易遇到真心疼惜你、願意替你擋風遮雨的對象或長輩牽線。'
+          : '紅傘格在你身上長這樣：行事自帶貴人護持與善緣，常在關鍵時刻有人遞台階、資源剛好補位，讓你走得比想像中順遂。',
+      icebergWhy: '冰山下容易在順風時把好運當成理所當然，或因心軟答應太多超出負荷的人情請託，悄悄稀釋了自己的福分。',
+      actions: [
+        '趁順風助力在線時，把心裡擱置已久的重要計畫勇敢往前推一步。',
+        '記得回饋曾幫過你的人，持續累積善緣讓這把保護傘越撐越穩。',
+      ],
+    };
+  }
+
+  if (formationName.includes('雨傘格（黑傘）')) {
+    return {
+      title: '雨傘格（黑傘庇佑）',
+      whatItLooksLike:
+        domain === 'love'
+          ? '黑傘格在感情裡長這樣：其實暗中一直有護著你的福分，讓你避開不少爛局；但你心裡總帶著一絲擔憂，幸福來了還怕會突然消失。'
+          : '黑傘格在你身上長這樣：其實暗中一直有把傘替你擋掉不少風雨，很多險關最後都能驚險過關，只是你內心常覺得還沒安全。',
+      icebergWhy: '冰山下藏著「不配得感與過度悲觀預演」，事情越順利越忍不住想「是不是等一下會出事」，自己先把自己嚇縮了。',
+      actions: [
+        '當好機會或善意上門時，先穩穩接住、別急著推辭或自我懷疑。',
+        '每天睡前記下一件今天順利發生的小事，練習相信自己值得擁有好運。',
+      ],
+    };
+  }
+
+  if (formationName.includes('事業格')) {
+    return {
+      title: '事業格',
+      whatItLooksLike: '事業格在你身上長這樣：衝鋒執行、靈活應變與策略佈局三股動能同時到位，貴人多半來自看重你實力的主管、客戶或合作平台。',
+      icebergWhy: '冰山下容易因為「覺得自己什麼都能做」而同時開太多戰線，結果每一條都做到七分就累到分散火力。',
+      actions: [
+        '接下來半年只鎖定一個最核心的主戰場深耕，把代表作做出來。',
+        '把重複性事務交給工具或夥伴，你的力氣要留在最能放大價值的決策上。',
+      ],
+    };
+  }
+
+  if (formationName.includes('富貴格')) {
+    return {
+      title: '富貴格',
+      whatItLooksLike: '富貴格在你身上長這樣：命帶體面資源、長輩扶持或成熟平台，成局方式偏向「順勢借力、穩健累積」，不必事事從零硬拚。',
+      icebergWhy: '冰山下有時會因為環境相對安穩而習慣依賴現有靠山，反而削弱了自己獨立拍板與開疆闢土的底氣。',
+      actions: [
+        '善用現有平台與貴人資源，開始累積「掛在你自己名字底下」的口碑與資產。',
+        '每個月主動獨立主導一件有挑戰的小任務，把外在資源轉成自己的硬實力。',
+      ],
+    };
+  }
+
+  if (formationName.includes('勝利格（內在）')) {
+    return {
+      title: '勝利格（內在）',
+      whatItLooksLike: '內在勝利格在你身上長這樣：成局的鑰匙牢牢握在你自己手上，靠的是你日積月累的專業與果斷執行，只要出手勝率就高。',
+      icebergWhy: '冰山下最怕在臨門一腳時突然懷疑自己、聽信旁人潑冷水，把本來會贏的局讓了出去。',
+      actions: [
+        '方向確認後給自己設定明確啟動日，不再無止盡觀望。',
+        '做決定時以你自己的專業判斷為主，少被外圍雜音動搖。',
+      ],
+    };
+  }
+
+  if (formationName.includes('勝利格（外在）')) {
+    return {
+      title: '勝利格（外在）',
+      whatItLooksLike: '外在勝利格在你身上長這樣：大環境趨勢與身邊貴人正在替你順風推一把，站上舞台或接住合作邀約比悶頭苦幹有效十倍。',
+      icebergWhy: '冰山下容易因為不好意思借力或想一個人悶頭做完，白白錯過外在給你的順風車。',
+      actions: [
+        '主動接住最近出現的合作或曝光邀請，順勢而為就能事半功倍。',
+        '把你的想法多分享給同領域前輩，順風時借力最省力。',
+      ],
+    };
+  }
+
+  if (formationName.includes('正桃花')) {
+    return {
+      title: '正桃花格',
+      whatItLooksLike:
+        domain === 'career'
+          ? '正桃花在事業上長這樣：容易遇到真心欣賞你、講誠意且願意長期合作的優質客戶或伯樂。'
+          : '正桃花格在感情裡長這樣：身邊容易出現真誠、說話算話、願意認真談未來的對象，相處起來安穩不消耗。',
+      icebergWhy: '冰山下有時因過去受過傷而故意端著冷漠反覆測試對方，差點把真心想靠近你的人推遠。',
+      actions: [
+        '對誠懇待你、言行一致的人多給一點正向回饋，讓對方知道你有感受到他的用心。',
+        '多安排輕鬆的面對面相處，別只隔著手機文字觀察一個人。',
+      ],
+    };
+  }
+
+  if (formationName.includes('偏桃花')) {
+    return {
+      title: '偏桃花提醒',
+      whatItLooksLike:
+        domain === 'career'
+          ? '偏桃花在事業財運上長這樣：容易遇到表面條件誘人、其實口頭畫大餅或變數極高的短線邀約。'
+          : '偏桃花在感情裡長這樣：容易出現吸引力強卻界線模糊、忽冷忽熱、甚至已有伴侶的試探互動。',
+      icebergWhy: '冰山下是在孤單或想被肯定時容易一時心軟，明明知道對方給不了承諾卻捨不得果斷抽身。',
+      actions: [
+        '嚴守界線：不介入他人關係、不替對方的含糊找藉口。',
+        '設下三個月觀察線，看對方實際行動而非甜言蜜語，沒誠意就立刻止損。',
+      ],
+    };
+  }
+
+  if (formationName.includes('鬱卒') || formationName.includes('眾星拱月')) {
+    return {
+      title: '眾星拱月／內在鬱悶格',
+      whatItLooksLike:
+        domain === 'love'
+          ? '眾星拱月／內在鬱悶格在感情裡長這樣：外人看你條件不錯、身邊不缺互動，但你關起門來常覺得「怎麼沒人真正懂我心裡在想什麼」。'
+          : '眾星拱月／內在鬱悶格在你身上長這樣：外圍其實有不少人脈或資源環繞，但你內心總悶著一股說不出口的壓力與孤單感。',
+      icebergWhy: '冰山下習慣把體面留給外面、把委屈跟擔心全鎖在自己心裡，不讓人看見真實脆弱，別人自然也不知從何接住你。',
+      actions: [
+        '找一位信任的人，練習把一件最近壓在心裡的小煩惱老實說出口。',
+        '把身邊願意幫你的資源用起來，不必什麼都一個人默默扛完。',
+      ],
+    };
+  }
+
+  if (formationName.includes('三人同心')) {
+    return {
+      title: '三人同心格',
+      whatItLooksLike: '三人同心格在你身上長這樣：團隊與貴人凝聚力強，找理念相合的小圈子一起推進，成果遠勝單打獨鬥。',
+      icebergWhy: '冰山下有時太習慣靠自己硬拚，忽略了身邊其實早有能與你同頻共振的盟友。',
+      actions: [
+        '把重要目標分享給兩三位信得過的夥伴，集思廣益一起分工推進。',
+      ],
+    };
+  }
+
+  if (formationName.includes('困擾格')) {
+    return {
+      title: '困擾格',
+      whatItLooksLike: '困擾格在你身上長這樣：同時被兩三件兩難決定或瑣事拉扯，腦袋一直轉卻遲遲下不了手。',
+      icebergWhy: '冰山下怕選錯會後悔，想找到「百分百零風險」的答案，結果反而卡在原地最耗神。',
+      actions: [
+        '把目前煩心的事寫在紙上，只挑「影響最大的一件」先做決定，其餘先放一週。',
+        '給自己設 70 分就出手的標準，動起來困擾就解了一半。',
+      ],
+    };
+  }
+
+  if (formationName.includes('互相欣賞')) {
+    return {
+      title: '互相欣賞格',
+      whatItLooksLike: '互相欣賞格在你身上長這樣：與對的人互動時容易彼此看重、聊得投緣，對方欣賞你的特質，你也看得見對方的亮點。',
+      icebergWhy: '冰山下容易停在「客氣欣賞」的階段，少了再往前跨出一步確認長期共識的勇氣。',
+      actions: [
+        '遇到互相欣賞的對象或夥伴，主動提出一次具體見面或合作邀約，把好感落地。',
+      ],
+    };
+  }
+
+  if (formationName.includes('通吃')) {
+    return {
+      title: '通吃提醒（務必留退路）',
+      whatItLooksLike: '這個訊號在你身上長這樣：局面張力偏高，看似有機會一口氣拿滿全部，但也伴隨一不小心就反噬的風險。',
+      icebergWhy: '冰山下藏著「要嘛全贏、要嘛乾脆不要」的極端心態，容易在還沒留好安全網前就把籌碼一次押滿。',
+      actions: [
+        '凡事留三分餘地與退路，絕不在同一件事或同一個人身上押進全部底氣。',
+        '重大決定前先問自己：如果結果不如預期，我的備案是什麼？',
+      ],
+    };
+  }
+
+  if (formationName.includes('一枝獨秀')) {
+    return {
+      title: '一枝獨秀格',
+      whatItLooksLike:
+        domain === 'love'
+          ? '一枝獨秀格在感情裡長這樣：你氣質鮮明、眼光獨立，不願隨便將就，但也容易覺得同頻的人好難找。'
+          : '一枝獨秀格在你身上長這樣：你在人群裡很有個人特色與獨立見解，不愛隨波逐流，適合走差異化路線。',
+      icebergWhy: '冰山下常在「堅持做自己」和「擔心太特別會孤單」之間拉扯。',
+      actions: [
+        '不用為了合群而縮小自己的亮點，把時間花在能欣賞你獨特性的同頻圈子。',
+      ],
+    };
+  }
+
+  if (formationName.includes('全紅')) {
+    return {
+      title: '全紅格',
+      whatItLooksLike:
+        domain === 'love'
+          ? '全紅格在感情裡長這樣：情感能量明亮外放、很有感染力，容易吸引目光，但也容易憑感覺快速投入。'
+          : '全紅格在你身上長這樣：整體氣場積極外放、行動俐落，機會多在公開舞台與主動表現中出現。',
+      icebergWhy: '冰山下容易衝得太快而忽略暗處細節，或把熱度誤當成穩定度。',
+      actions: [
+        '熱情推進的同時，刻意把重大決定放慢一天冷靜檢查細節與退路。',
+      ],
+    };
+  }
+
+  if (formationName.includes('全黑')) {
+    return {
+      title: '全黑格',
+      whatItLooksLike:
+        domain === 'love'
+          ? '全黑格在感情裡長這樣：外表冷靜自持、慢熱謹慎，其實內心感情極深，只是防線築得比較高。'
+          : '全黑格在你身上長這樣：整體沉穩抗壓、習慣凡事靠自己咬牙扛，內在思考深、不輕易顯露情緒。',
+      icebergWhy: '冰山下太怕失控或被看穿脆弱，習慣一個人消化全部壓力，久了心裡會變得很沉重。',
+      actions: [
+        '每週給自己一個放鬆出口（運動、獨處或找摯友聊天），不必永遠當最硬的那個人。',
+      ],
+    };
+  }
+
+  return {
+    title: '平穩蓄勢格',
+    whatItLooksLike: '這組盤面呈現平穩蓄勢的節奏，沒有劇烈大起大落，靠的是穩紮穩打的日常累積。',
+    icebergWhy: '冰山下容易因為「暫時看不到戲劇化突破」而感到焦急，其實這段時間正是在替下一個台階打地基。',
+    actions: [
+      '把眼前的核心基本功顧穩，照自己的節奏前進，機會成熟時自然水到渠成。',
+    ],
+  };
+}
+
+export function formatFormationThreeLayers(
+  formationName: string,
+  domain: 'overall' | 'career' | 'wealth' | 'love' = 'overall'
+): string {
+  const g = getFormationThreeLayers(formationName, domain);
+  const actionsText = g.actions.map((a, idx) => `${idx + 1}. ${a}`).join('\n');
+  return (
+    `◆ 【${g.title}】\n` +
+    `・在你身上長什麼樣：${g.whatItLooksLike}\n` +
+    `・冰山下為什麼會這樣：${g.icebergWhy}\n` +
+    `・你可以做什麼：\n${actionsText}`
+  );
+}
+
+/**
+ * 結果型格局解說（保留向下相容，直接輸出完整三層解讀）
  */
 export function describeFormationOutcome(
   formationName: string,
   domain: 'overall' | 'career' | 'wealth' | 'love' = 'overall'
 ): string {
-  if (formationName.includes('全紅')) {
-    return domain === 'love'
-      ? '【全紅格】情感能量外放熱烈、容易成為人群焦點，但熱度來得快時更要留心對方是否同樣真誠踏實。'
-      : '【全紅格】整體氣場明亮外放、貴人與機會多在公開場合出現，行動積極有衝勁，同時提醒避免因太順手而忽略細節退路。';
-  }
-  if (formationName.includes('全黑')) {
-    return domain === 'love'
-      ? '【全黑格】內在防線較深、感情偏向慢熟沉潛，看似冷靜其實藏著很深的情緒；需要時間確認安全感，別一個人默默扛下所有不安。'
-      : '【全黑格】整體偏向內斂沉穩、凡事靠自己咬牙扛，抗壓性極高但容易給自己過多壓力；適時向信任的人求助，路會寬很多。';
-  }
-  if (formationName.includes('鬱卒') || formationName.includes('眾星拱月')) {
-    return domain === 'love'
-      ? '【眾星拱月／內在鬱悶格】外在看起來身邊不乏人際互動或關注，但內心其實常覺得「沒人真正懂我」；把真實感受溫柔說出口，才不會在熱鬧裡感到孤單。'
-      : '【眾星拱月／內在鬱悶格】外圍環境資源與人際環繞，卻常在內心悶著一股說不出的壓力或顧慮；善用身邊願意挺你的助力，別獨自悶頭硬撐。';
-  }
-  if (formationName.includes('三人同心')) {
-    return '【三人同心格】貴人與隊友緣強，適合找理念相合的夥伴分工協力，借眾人之力比單打獨鬥更容易成局。';
-  }
-  if (formationName.includes('困擾格')) {
-    return '【困擾格】容易同時被多件瑣事或兩難選擇牽扯心力，提醒先抓出最核心的一件事解決，其餘暫放，心一清朗局面就會鬆開。';
-  }
-  if (formationName.includes('事業格')) {
-    return '【事業格】衝鋒、靈活與策略三股動能齊聚，代表事業企圖心與成局潛力高，貴人多來自欣賞你執行力與點子的伯樂；重點是聚焦主戰場，別同時開太多線分散能量。';
-  }
-  if (formationName.includes('富貴格')) {
-    return '【富貴格】象徵命帶體面資源、長輩扶持或穩定平台，成局方式偏向「順勢借力、厚積薄發」；善用現有後盾建立屬於自己的長期資產最為穩妥。';
-  }
-  if (formationName.includes('勝利格（內在）')) {
-    return '【勝利格（內在）】成局關鍵握在自己手裡，靠的是日積月累的硬實力與果斷執行，不必等別人施捨機會。';
-  }
-  if (formationName.includes('勝利格（外在）')) {
-    return '【勝利格（外在）】大環境與身邊貴人正在替你順風推一把，主動接住合作邀約、站上舞台最容易放大成果。';
-  }
-  if (formationName.includes('十字天助')) {
-    return '【十字天助格】關鍵時刻常有出乎意料的轉機與外部支援托底，保持正念並勇於開口尋求協助，卡關處往往能逢凶化吉。';
-  }
-  if (formationName.includes('雨傘格（紅傘）')) {
-    return '【紅傘庇佑格】行事自帶善緣與貴人護持，容易遇到替你擋風遮雨的幫手；珍惜這份助力並持續回饋，好運會越走越長。';
-  }
-  if (formationName.includes('雨傘格（黑傘）')) {
-    return '【黑傘庇佑格】其實暗中一直有保護傘在護著你，只是內心偏謹慎、容易過度擔憂；練習信任自己的福分與能力，安穩承接好機會。';
-  }
-  if (formationName.includes('好朋友')) {
-    return domain === 'love'
-      ? '【好朋友格】雙方自帶相吸互補的正緣磁場，相處起來有默契、能像知己般互相照應；但記住一句話：問正緣時，有一對好朋友就算正緣，但正緣不一定是好姻緣，仍要看雙方願不願意一起經營。'
-      : '【好朋友格】代表合作與人際偏向互利共生，容易遇到願意並肩補位的隊友，事前把分工講清楚就能成為長期靠山。';
-  }
-  if (formationName.includes('好人緣')) {
-    return '【好人緣格】自帶親和力與好口碑，人際互動容易打開門路；提醒篩選真正同頻的圈子，把時間留給不消耗你的人。';
-  }
-  if (formationName.includes('互相欣賞')) {
-    return '【互相欣賞格】彼此在氣質或價值上容易產生好感與共鳴，互動氣氛融洽，適合多花時間交流確認長期步調是否一致。';
-  }
-  if (formationName.includes('消耗')) {
-    return '【消耗格】提醒留意內耗與人際損耗——容易為了迎合期待或反覆糾結而把心力耗乾，把標準放寬一點、遠離消耗型互動就能回血。';
-  }
-  if (formationName.includes('破壞')) {
-    return '【破壞格】提醒留意突如其來的摩擦、外在影響或溝通擦槍走火；遇到分歧先降溫不硬碰硬，守住底線就能把衝擊降到最低。';
-  }
-  if (formationName.includes('通吃')) {
-    return '【通吃提醒（務必留退路）】局面張力高，若一味追求全贏或把籌碼一次押滿反而容易反噬；凡事留三分餘地與退路，進可攻退可守才是最聰明的走法。';
-  }
-  if (formationName.includes('分離')) {
-    return domain === 'love'
-      ? '【價值觀需要磨合】兩顆棋氣場各走一端，代表雙方在生活節奏或價值觀上需要多一點溝通與磨合；把「冷戰猜心」換成「溫和說出需求」，就能避免誤會越滾越大。'
-      : '【理念需要磨合】代表你與合作夥伴或環境在做法與期待上容易出現落差，把權責與共識提前寫清楚，能大幅減少摩擦。';
-  }
-  if (formationName.includes('一枝獨秀')) {
-    return '【一枝獨秀格】你擁有鮮明的個人特色與獨立眼光，在人群中很亮眼，但也容易因為步調與眾不同而感到孤單；找到真正欣賞你獨特性的同頻圈子與伴侶最關鍵。';
-  }
-  if (formationName.includes('正桃花')) {
-    return '【正桃花格】帶有真誠、願意穩定發展的良性人緣與情感頻率，適合敞開心門認識說話算話、節奏安穩的對象。';
-  }
-  if (formationName.includes('偏桃花')) {
-    return '【偏桃花提醒】身邊容易出現吸引力強卻界線模糊、或缺乏長遠承諾的互動；保持清醒、不介入他人關係，把好運留給真正適合你的人。';
-  }
-  return '【平穩蓄勢格】盤面呈現自然沉澱與逐步累積的節奏，把基本功與日常狀態顧穩，好機會就會順勢到位。';
+  return formatFormationThreeLayers(formationName, domain);
 }
 
 /**
@@ -352,7 +685,18 @@ export function buildStageXiangqiSummary(
 
   const piecesText = uniquePieces.map((p) => `${p.isRed ? '紅' : '黑'}${p.character}`).join('、');
 
-  const perPieceNotes = uniquePieces.map((p) => {
+  // Deduplicate identical pieces (e.g. 2x 紅仕 -> 【紅仕 ×2（偏文・圓融輔佐）】) so same piece never repeats twice
+  const groupedPieces: Array<{ piece: ChessPiece; count: number }> = [];
+  for (const p of uniquePieces) {
+    const existing = groupedPieces.find((item) => item.piece.character === p.character);
+    if (existing) {
+      existing.count += 1;
+    } else {
+      groupedPieces.push({ piece: p, count: 1 });
+    }
+  }
+
+  const perPieceNotes = groupedPieces.map(({ piece: p, count }) => {
     const g = getPieceGuide(p);
     const desc =
       domain === 'career'
@@ -362,7 +706,8 @@ export function buildStageXiangqiSummary(
         : domain === 'love'
         ? g.love
         : g.overall;
-    return `【${g.colorTag}】${desc}`;
+    const tag = count > 1 ? `${g.colorTag} ×${count}` : g.colorTag;
+    return `【${tag}】${desc}`;
   });
 
   const formationLines =
@@ -460,14 +805,14 @@ export function buildPeachFiveDetailedGuide(analysis: CrossAnalysis): {
 }
 
 /**
- * 行動月曆專用：為貴人日／進財日／桃花日／官星日補上象棋棋子意義提示
- * - 若使用者有已封印 32 顆命盤，優先引用該命盤對應格的真實棋子；
- * - 否則引用該日類型最代表性的象棋棋子特質。
+ * 行動月曆專用：為多標籤日（貴人日／進財日／桃花日／官星日）回傳完整、不截斷的象棋提示陣列
+ * - 每個標籤各給一條完整有句號的棋子意義提示
+ * - 若使用者有已封印 32 顆命盤，優先引用該命盤對應格的真實棋子
  */
-export function getCalendarDayXiangqiHint(
+export function getCalendarDayXiangqiHints(
   dayTypes: LuckyDayType[],
   chessLifeChart?: ChessLifeChart | null
-): string {
+): string[] {
   const pickFromStage = (stageIdx: number, fallbackChar: string): PieceInterpretation => {
     const st = chessLifeChart?.stages?.[stageIdx];
     const center = st?.analysis?.pieces?.[0];
@@ -475,21 +820,29 @@ export function getCalendarDayXiangqiHint(
     return XIANGQI_PIECE_GUIDE[fallbackChar] || XIANGQI_PIECE_GUIDE['仕'];
   };
 
-  if (dayTypes.includes('peach')) {
-    const g = pickFromStage(2, '仕');
-    return `象棋桃花提示（${g.colorTag}）：${g.calendarHint}`;
+  const hints: string[] = [];
+  if (dayTypes.includes('noble')) {
+    const g = pickFromStage(0, '仕');
+    hints.push(`貴人日象棋提示（${g.colorTag}）：${g.calendarHint}`);
   }
   if (dayTypes.includes('wealth')) {
     const g = pickFromStage(3, '兵');
-    return `象棋財運提示（${g.colorTag}）：${g.wealth.split('；')[0]}；${g.calendarHint}`;
+    hints.push(`進財日象棋提示（${g.colorTag}）：${g.wealth}`);
   }
-  if (dayTypes.includes('noble')) {
-    const g = pickFromStage(0, '仕');
-    return `象棋貴人提示（${g.colorTag}）：${g.calendarHint}`;
+  if (dayTypes.includes('peach')) {
+    const g = pickFromStage(2, '仕');
+    hints.push(`桃花日象棋提示（${g.colorTag}）：${g.calendarHint}`);
   }
   if (dayTypes.includes('career')) {
     const g = pickFromStage(3, '俥');
-    return `象棋事業提示（${g.colorTag}）：${g.calendarHint}`;
+    hints.push(`官星日象棋提示（${g.colorTag}）：${g.calendarHint}`);
   }
-  return '';
+  return hints;
+}
+
+export function getCalendarDayXiangqiHint(
+  dayTypes: LuckyDayType[],
+  chessLifeChart?: ChessLifeChart | null
+): string {
+  return getCalendarDayXiangqiHints(dayTypes, chessLifeChart).join('\n');
 }

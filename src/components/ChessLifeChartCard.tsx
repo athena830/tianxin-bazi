@@ -217,29 +217,38 @@ export const ChessLifeChartCard: React.FC<ChessLifeChartCardProps> = ({
         </div>
       </div>
 
-      {/* Per-Piece Red/Black Quick Guide for Active Stage (Additive, always in sync with the 5 highlighted pieces) */}
+      {/* Per-Piece Red/Black Quick Guide for Active Stage (Dynamic count + deduplicated identical pieces) */}
       <div className="rounded-xl bg-black/35 border border-[#D4AF37]/25 p-3 space-y-1.5">
         <p className="text-[11px] font-bold text-[#F3D57C]">
-          ♟️ 「{stage.shortLabel}」五棋逐隻解讀
+          ♟️ 「{stage.shortLabel}」{analysis.pieces.length} 棋逐隻解讀
         </p>
         <div className="space-y-1">
-          {analysis.pieces.map((pc, idx) => {
-            const g = getPieceGuide(pc);
-            const desc =
-              stage.stageIndex === 2
-                ? g.love
-                : stage.stageIndex === 3
-                ? `${g.career}｜財運流通：${g.wealth}`
-                : g.overall;
-            return (
-              <p key={`${pc.index}_${idx}`} className="text-[11px] text-zinc-200 leading-relaxed">
-                <span className={`font-bold ${pc.isRed ? 'text-[#FF9BB0]' : 'text-[#F3D57C]'}`}>
-                  【{g.colorTag}】
-                </span>
-                {desc}
-              </p>
-            );
-          })}
+          {(() => {
+            const grouped: Array<{ piece: ChessPiece; count: number }> = [];
+            for (const pc of analysis.pieces) {
+              const found = grouped.find((item) => item.piece.character === pc.character);
+              if (found) found.count += 1;
+              else grouped.push({ piece: pc, count: 1 });
+            }
+            return grouped.map(({ piece: pc, count }) => {
+              const g = getPieceGuide(pc);
+              const desc =
+                stage.stageIndex === 2
+                  ? g.love
+                  : stage.stageIndex === 3
+                  ? `${g.career}｜財運流通：${g.wealth}`
+                  : g.overall;
+              const label = count > 1 ? `${g.colorTag} ×${count}` : g.colorTag;
+              return (
+                <p key={pc.character} className="text-[11px] text-zinc-200 leading-relaxed">
+                  <span className={`font-bold ${pc.isRed ? 'text-[#FF9BB0]' : 'text-[#F3D57C]'}`}>
+                    【{label}】
+                  </span>
+                  {desc}
+                </p>
+              );
+            });
+          })()}
         </div>
       </div>
 
