@@ -253,10 +253,10 @@ export interface FormationThreeLayerGuide {
 }
 
 /**
- * 統一格局顯示名稱（相容舊版已存檔命盤，全站不顯示舊名）
+ * 統一格局顯示名稱為「分離格」（相容任何先前已存檔資料）
  */
 export function normalizeFormationName(name: string): string {
-  return name.replace(/\u5206\u96e2\u683c/g, '價值觀磨合格');
+  return name.replace(/價值觀磨合格/g, '分離格');
 }
 
 /**
@@ -264,7 +264,7 @@ export function normalizeFormationName(name: string): string {
  * 1) 在你身上長什麼樣（生活情境）
  * 2) 冰山下為什麼會這樣（深層卡點、怕什麼、能量漏在哪）
  * 3) 你可以做什麼（1–3 件具體做得到的小事）
- * 嚴格遵守措辭軟化：價值觀磨合格、通吃＝留退路、無離婚/小人/靈體/醫療/投資建議/分數/位置編號。
+ * 嚴格遵守措辭軟化：分離格內容以價值觀磨合說明、通吃＝留退路、無離婚/小人/靈體/醫療/投資建議/分數/位置編號。
  */
 export function getFormationThreeLayers(
   formationName: string,
@@ -374,7 +374,7 @@ export function getFormationThreeLayers(
     return { title: '破壞格', whatItLooksLike: byDomain.what, icebergWhy: byDomain.why, actions: byDomain.actions };
   }
 
-  if (formationName.includes('價值觀磨合') || formationName.includes('\u5206\u96e2')) {
+  if (formationName.includes('分離') || formationName.includes('價值觀磨合')) {
     const byDomain = {
       overall: {
         what: '【價值觀需要磨合】在你身上長這樣：你跟身邊重要的人明明都想把事情做好，但做事節奏與看事情的角度常各走一端，越解釋越覺得對方不懂你。',
@@ -397,7 +397,7 @@ export function getFormationThreeLayers(
         actions: ['約定「不冷戰隔夜」：氣頭上可以先暫停 1 小時，但睡前一定要好好說完一句話。', '練習用「我需要…」取代指責，讓彼此在磨合中學會用對方聽得懂的方式去愛。'],
       },
     }[domain];
-    return { title: '價值觀磨合格', whatItLooksLike: byDomain.what, icebergWhy: byDomain.why, actions: byDomain.actions };
+    return { title: '分離格', whatItLooksLike: byDomain.what, icebergWhy: byDomain.why, actions: byDomain.actions };
   }
 
   if (formationName.includes('好朋友')) {
