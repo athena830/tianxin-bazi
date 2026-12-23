@@ -6,6 +6,7 @@ import {
   buildWholeBoardOverallBrief,
   describeBalanceOutcome,
   getPieceGuide,
+  normalizeFormationName,
 } from './xiangqiGuide';
 
 interface DayMasterProfile {
@@ -409,7 +410,10 @@ export function generateTianxinReport(
           : '流轉期';
       }
     }
-    const forms = Array.from(new Set(st.analysis.formations.map((f) => f.name))).join('、') || '穩健平局';
+    const forms =
+      Array.from(new Set(st.analysis.formations.map((f) => normalizeFormationName(f.name)))).join(
+        '、'
+      ) || '穩健平局';
     const bal = describeBalanceOutcome(st.analysis.gains, st.analysis.losses, 'overall');
     const centerGuide = getPieceGuide(st.analysis.pieces[0]);
     return [
@@ -447,7 +451,13 @@ export function generateTianxinReport(
               ? '以下示範完整終身命盤中「關卡與化解」的呈現方式，把最該留意預防的兩道關卡直接講明：'
               : '依你選擇願意面對完整真相，仙姑把最該防的兩道關卡直接講明：'
           }\n\n1. 感情與婚姻防線：${
-            s2.analysis.formations.some((f) => f.name.includes('分離') || f.name.includes('破壞') || f.name.includes('偏桃花'))
+            s2.analysis.formations.some(
+              (f) =>
+                f.name.includes('價值觀磨合') ||
+                f.name.includes('\u5206\u96e2') ||
+                f.name.includes('破壞') ||
+                f.name.includes('偏桃花')
+            )
               ? `情感格落出「${w2.formationTags.join('、')}」，疊加八字忌神「${unfav1}」流年時，極容易因為誤解、冷戰或外來干擾讓關係瞬間結冰。破解法：絕對不冷戰隔夜、重大財務各自透明、吵架不把第三人（親友／閨蜜）拉進來當裁判。`
               : `情感格沒有致命破局，真正的危機是「把委屈憋到極限突然斷聯」。破解法：不開心 24 小時內用平靜語氣講出口，別等心死了才攤牌。`
           }\n\n2. 身心節奏提醒（傳統象徵參考）：32 顆全盤總評為「${totalBalance.shortTag}」，${centerBodyGuide.bodySymbol} 逢忌神「${unfav1}」過旺的年份特別留意過勞、睡眠與情緒急躁，保留規律休息與日常排汗運動，並照第四章${favLabel}調頻，就能穩健度過。（本段僅作傳統文化與生活節奏參考，不作健康診斷或醫療建議。）`,

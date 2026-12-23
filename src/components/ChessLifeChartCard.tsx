@@ -1,7 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { Lock, Sparkles } from 'lucide-react';
+import { ChevronDown, ChevronUp, Lock, Sparkles } from 'lucide-react';
 import { STAGE_META, type ChessLifeChart, type ChessPiece } from '../lib/chessEngine';
-import { describeBalanceOutcome, getPieceGuide } from '../lib/xiangqiGuide';
+import {
+  describeBalanceOutcome,
+  getFormationThreeLayers,
+  getPieceGuide,
+  normalizeFormationName,
+} from '../lib/xiangqiGuide';
 
 interface ChessLifeChartCardProps {
   chart: ChessLifeChart;
@@ -39,15 +44,27 @@ export const ChessLifeChartCard: React.FC<ChessLifeChartCardProps> = ({
   initialStage = 0,
 }) => {
   const [activeStage, setActiveStage] = useState(initialStage);
+  const [selectedFormation, setSelectedFormation] = useState<string | null>(null);
 
   useEffect(() => {
     setActiveStage(initialStage);
   }, [initialStage]);
 
+  useEffect(() => {
+    setSelectedFormation(null);
+  }, [activeStage]);
+
   const stage = chart.stages[activeStage] || chart.stages[0];
   const { analysis } = stage;
   const p = chart.pieces32;
-  const uniqueFormationNames = Array.from(new Set(analysis.formations.map((f) => f.name)));
+  const uniqueFormationNames = Array.from(
+    new Set(analysis.formations.map((f) => normalizeFormationName(f.name)))
+  );
+  const stageDomain: 'overall' | 'career' | 'love' =
+    activeStage === 2 ? 'love' : activeStage === 3 ? 'career' : 'overall';
+  const selectedThreeLayers = selectedFormation
+    ? getFormationThreeLayers(selectedFormation, stageDomain)
+    : null;
 
   // Highlighted piece indices in pieces32 for stage k (0..6: 4k..4k+4; stage 7: 28..31)
   const startIdx = activeStage * 4;
@@ -200,22 +217,79 @@ export const ChessLifeChartCard: React.FC<ChessLifeChartCardProps> = ({
               </span>
             ) : (
               <div className="flex flex-wrap gap-1.5">
-                {uniqueFormationNames.map((fname) => (
-                  <span
-                    key={fname}
-                    className="text-[11px] px-2.5 py-1 rounded-full bg-[#C81E3A]/20 border border-[#C81E3A]/45 text-[#FFD0DB] font-bold"
-                  >
-                    ✦ {fname}
-                  </span>
-                ))}
+                {uniqueFormationNames.map((fname) => {
+                  const isOpen = selectedFormation === fname;
+                  return (
+                    <button
+                      key={fname}
+                      type="button"
+                      onClick={() => setSelectedFormation(isOpen ? null : fname)}
+                      aria-expanded={isOpen}
+                      className={`inline-flex items-center gap-1 text-[11px] px-2.5 py-1 rounded-full border font-bold transition ${
+                        isOpen
+                          ? 'bg-[#C81E3A]/45 border-[#F3D57C] text-white shadow-[0_0_10px_rgba(243,213,124,0.35)]'
+                          : 'bg-[#C81E3A]/20 border-[#C81E3A]/45 text-[#FFD0DB] hover:border-[#F3D57C]/70 hover:bg-[#C81E3A]/30'
+                      }`}
+                    >
+                      <span>✦ {fname}</span>
+                      {isOpen ? (
+                        <ChevronUp className="w-3 h-3 shrink-0 text-[#F3D57C]" />
+                      ) : (
+                        <ChevronDown className="w-3 h-3 shrink-0 opacity-80" />
+                      )}
+                    </button>
+                  );
+                })}
               </div>
             )}
             <p className="text-[10px] text-zinc-300 leading-relaxed">
-              完整情境劇情、注意事項與天心破解之法詳見下方命盤內文
+              {uniqueFormationNames.length > 0
+                ? '點擊任一格局標籤，立即展開「長什麼樣／為什麼／做什麼」三層解說'
+                : '完整情境劇情、注意事項與天心破解之法詳見下方命盤內文'}
             </p>
           </div>
         </div>
       </div>
+
+      {/* Expandable 3-Layer Formation Detail Card (Right on the 8-grid view!) */}
+      {selectedThreeLayers && (
+        <div className="rounded-xl bg-gradient-to-b from-[#231420] to-[#14101B] border border-[#F3D57C]/45 p-3.5 space-y-2.5 shadow-lg">
+          <div className="flex items-center justify-between gap-2 pb-2 border-b border-white/10">
+            <span className="text-xs font-black text-[#F3D57C]">
+              ✦ {selectedThreeLayers.title}・三層解說
+            </span>
+            <button
+              type="button"
+              onClick={() => setSelectedFormation(null)}
+              className="text-[10px] px-2 py-0.5 rounded-full bg-white/10 text-zinc-300 hover:text-white transition"
+            >
+              收合 ✕
+            </button>
+          </div>
+
+          <div className="space-y-2 text-[11px] leading-relaxed text-zinc-200">
+            <div>
+              <p className="font-bold text-[#FF9BB0] mb-0.5">① 在你身上長什麼樣</p>
+              <p>{selectedThreeLayers.whatItLooksLike}</p>
+            </div>
+            <div className="rounded-lg bg-sky-950/35 border border-sky-400/25 p-2.5">
+              <p className="font-bold text-sky-200 mb-0.5">🧊 ② 冰山下為什麼會這樣</p>
+              <p className="text-sky-100/90">{selectedThreeLayers.icebergWhy}</p>
+            </div>
+            <div>
+              <p className="font-bold text-[#F3D57C] mb-1">🗡️ ③ 你可以做什麼</p>
+              <ul className="space-y-1">
+                {selectedThreeLayers.actions.map((act, idx) => (
+                  <li key={idx} className="flex items-start gap-1.5">
+                    <span className="text-[#F3D57C] font-bold shrink-0">{idx + 1}.</span>
+                    <span>{act}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Per-Piece Red/Black Quick Guide for Active Stage (Dynamic count + deduplicated identical pieces) */}
       <div className="rounded-xl bg-black/35 border border-[#D4AF37]/25 p-3 space-y-1.5">

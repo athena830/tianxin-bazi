@@ -253,11 +253,18 @@ export interface FormationThreeLayerGuide {
 }
 
 /**
+ * 統一格局顯示名稱（相容舊版已存檔命盤，全站不顯示舊名）
+ */
+export function normalizeFormationName(name: string): string {
+  return name.replace(/\u5206\u96e2\u683c/g, '價值觀磨合格');
+}
+
+/**
  * 每一處格局標籤必備的三層解說（依章節 domain 差異化，絕不整段複製貼上）：
  * 1) 在你身上長什麼樣（生活情境）
  * 2) 冰山下為什麼會這樣（深層卡點、怕什麼、能量漏在哪）
  * 3) 你可以做什麼（1–3 件具體做得到的小事）
- * 嚴格遵守措辭軟化：分離格＝價值觀磨合、通吃＝留退路、無離婚/小人/靈體/醫療/投資建議/分數/位置編號。
+ * 嚴格遵守措辭軟化：價值觀磨合格、通吃＝留退路、無離婚/小人/靈體/醫療/投資建議/分數/位置編號。
  */
 export function getFormationThreeLayers(
   formationName: string,
@@ -367,7 +374,7 @@ export function getFormationThreeLayers(
     return { title: '破壞格', whatItLooksLike: byDomain.what, icebergWhy: byDomain.why, actions: byDomain.actions };
   }
 
-  if (formationName.includes('分離')) {
+  if (formationName.includes('價值觀磨合') || formationName.includes('\u5206\u96e2')) {
     const byDomain = {
       overall: {
         what: '【價值觀需要磨合】在你身上長這樣：你跟身邊重要的人明明都想把事情做好，但做事節奏與看事情的角度常各走一端，越解釋越覺得對方不懂你。',
@@ -390,7 +397,7 @@ export function getFormationThreeLayers(
         actions: ['約定「不冷戰隔夜」：氣頭上可以先暫停 1 小時，但睡前一定要好好說完一句話。', '練習用「我需要…」取代指責，讓彼此在磨合中學會用對方聽得懂的方式去愛。'],
       },
     }[domain];
-    return { title: '價值觀磨合提醒', whatItLooksLike: byDomain.what, icebergWhy: byDomain.why, actions: byDomain.actions };
+    return { title: '價值觀磨合格', whatItLooksLike: byDomain.what, icebergWhy: byDomain.why, actions: byDomain.actions };
   }
 
   if (formationName.includes('好朋友')) {
@@ -680,7 +687,9 @@ export function buildStageXiangqiSummary(
   const uniquePieces = analysis.pieces;
   const center = uniquePieces[0];
   const centerGuide = getPieceGuide(center);
-  const uniqueFormationNames = Array.from(new Set(analysis.formations.map((f) => f.name)));
+  const uniqueFormationNames = Array.from(
+    new Set(analysis.formations.map((f) => normalizeFormationName(f.name)))
+  );
   const balance = describeBalanceOutcome(analysis.gains, analysis.losses, domain);
 
   const piecesText = uniquePieces.map((p) => `${p.isRed ? '紅' : '黑'}${p.character}`).join('、');
@@ -741,8 +750,13 @@ export function buildStageXiangqiSummary(
 export function buildWholeBoardOverallBrief(chart: ChessLifeChart): string {
   const redCount = chart.pieces32.filter((p) => p.isRed).length;
   const stage0 = chart.stages[0];
-  const s0Forms = Array.from(new Set(stage0.analysis.formations.map((f) => f.name)));
-  const topForms = s0Forms.length > 0 ? s0Forms : chart.allFormationNames.slice(0, 3);
+  const s0Forms = Array.from(
+    new Set(stage0.analysis.formations.map((f) => normalizeFormationName(f.name)))
+  );
+  const topForms =
+    s0Forms.length > 0
+      ? s0Forms
+      : chart.allFormationNames.map(normalizeFormationName).slice(0, 3);
   const centerGuide = getPieceGuide(stage0.analysis.pieces[0]);
   const balance = describeBalanceOutcome(chart.totalGains, chart.totalLosses, 'overall');
 
@@ -779,7 +793,9 @@ export function buildPeachFiveDetailedGuide(analysis: CrossAnalysis): {
     };
   });
 
-  const uniqueFormationNames = Array.from(new Set(analysis.formations.map((f) => f.name)));
+  const uniqueFormationNames = Array.from(
+    new Set(analysis.formations.map((f) => normalizeFormationName(f.name)))
+  );
   const formationDetails =
     uniqueFormationNames.length > 0
       ? uniqueFormationNames.map((fn) => describeFormationOutcome(fn, 'love'))

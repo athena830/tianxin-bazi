@@ -20,7 +20,11 @@ import { createEcpayOrder, submitEcpayCheckoutForm } from '../lib/payments';
 import { consumeQuickChessTicket } from '../lib/reviews';
 import type { SavedQuickChess } from '../lib/storage';
 import { weaveQuickChessReading, type QuickChessDeepReading } from '../lib/storyWeaver';
-import { describeBalanceOutcome, getPieceGuide } from '../lib/xiangqiGuide';
+import {
+  describeBalanceOutcome,
+  getPieceGuide,
+  normalizeFormationName,
+} from '../lib/xiangqiGuide';
 import { ReviewFormCard } from './ReviewFormCard';
 import { ConfirmDeleteModal } from './ConfirmDeleteModal';
 
@@ -648,7 +652,9 @@ export const QuickChessModal: React.FC<QuickChessModalProps> = ({
                           穩健平局
                         </span>
                       ) : (
-                        Array.from(new Set(analysis.formations.map((f) => f.name))).map((fname) => (
+                        Array.from(
+                          new Set(analysis.formations.map((f) => normalizeFormationName(f.name)))
+                        ).map((fname) => (
                           <span
                             key={fname}
                             className="text-xs px-3 py-1 rounded-full bg-[#C81E3A]/25 border border-[#C81E3A]/50 text-[#FFD0DB] font-bold"

@@ -1,6 +1,11 @@
 import type { BaziChart, Wuxing } from '../types/bazi';
 import type { ChessLifeStage, ChessPiece, ChessPieceType, CrossAnalysis } from './chessEngine';
-import { describeBalanceOutcome, formatFormationThreeLayers, getPieceGuide } from './xiangqiGuide';
+import {
+  describeBalanceOutcome,
+  formatFormationThreeLayers,
+  getPieceGuide,
+  normalizeFormationName,
+} from './xiangqiGuide';
 
 interface PieceStoryRole {
   centerPersona: string;
@@ -162,7 +167,7 @@ function getFormationInsight(
       remedy: '把界線畫清楚：看行動不聽情話，三個月內不願給你明確定位與尊重的人，直接果斷止損，別把正緣的位子讓給過客。',
     };
   }
-  if (formationName.includes('分離格')) {
+  if (formationName.includes('價值觀磨合') || formationName.includes('\u5206\u96e2')) {
     if (domain === 'career') {
       return {
         scene: '職場與合作上出現「各走各的路」的訊號——你和團隊、主管或合夥人明明都想把事做好，卻因為理念與權責認知不同而越做越疏離。',
@@ -427,7 +432,9 @@ export function weaveStageStory(
   const unfav1 = chart.unfavorableElements[0] || '水';
   const dm = `${chart.dayMaster}${chart.dayMasterWuxing}`;
 
-  const uniqueFormationNames = Array.from(new Set(analysis.formations.map((f) => f.name)));
+  const uniqueFormationNames = Array.from(
+    new Set(analysis.formations.map((f) => normalizeFormationName(f.name)))
+  );
 
   // Summarize outer environment based on dominant outer piece
   const strongestOuter = [...outerPieces].sort((a, b) => b.value - a.value)[0] || center;
@@ -659,7 +666,8 @@ function buildDirectVerdict(
   const hasCautionForm = uniqueFormations.some(
     (f) =>
       f.includes('破壞') ||
-      f.includes('分離') ||
+      f.includes('價值觀磨合') ||
+      f.includes('\u5206\u96e2') ||
       f.includes('消耗') ||
       f.includes('鬱卒') ||
       f.includes('困擾')
@@ -701,7 +709,9 @@ export function weaveQuickChessReading(
   const icebergBase = PIECE_ICEBERG[center.type];
   const theme = detectQuestionTheme(qLabel);
 
-  const uniqueFormations = Array.from(new Set(analysis.formations.map((f) => f.name)));
+  const uniqueFormations = Array.from(
+    new Set(analysis.formations.map((f) => normalizeFormationName(f.name)))
+  );
   const balance = describeBalanceOutcome(analysis.gains, analysis.losses, 'overall');
   const centerGuide = getPieceGuide(center);
   const domainForTheme: StoryDomain =
@@ -745,7 +755,7 @@ export function weaveQuickChessReading(
     icebergParagraphs.push(
       `同時盤面藏著明顯的「內耗與防禦暗流」：真正卡住你的其實已經不是外面有多難，而是你心裡對「失控、被否定、或好運會消失」的隱形恐懼，讓你明明手上有牌卻不敢好好打。`
     );
-  } else if (uniqueFormations.some((n) => n.includes('分離') || n.includes('破壞') || n.includes('偏桃花'))) {
+  } else if (uniqueFormations.some((n) => n.includes('價值觀磨合') || n.includes('\u5206\u96e2') || n.includes('破壞') || n.includes('偏桃花'))) {
     icebergParagraphs.push(
       `盤面也照出你內心深處的矛盾：你明知道這件事裡有不對等的拉扯或雜音，卻因為放不下過去投入的沉沒成本，一直在「想走」跟「再給一次機會」之間反覆內耗。`
     );
