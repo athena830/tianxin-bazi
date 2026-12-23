@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   Download,
   ExternalLink,
+  EyeOff,
   RotateCcw,
   Sparkles,
   X,
@@ -31,6 +32,7 @@ import { ConfirmDeleteModal } from './ConfirmDeleteModal';
 interface QuickChessModalProps {
   open: boolean;
   initialSaved?: SavedQuickChess | null;
+  initialHidden?: boolean;
   lineUser?: LineUser | null;
   ticketBalance?: number;
   onTicketBalanceChange?: (next: number) => void;
@@ -46,6 +48,7 @@ const STEP_LABELS = ['中・代表自己', '左・眼前人際', '右・直接�
 export const QuickChessModal: React.FC<QuickChessModalProps> = ({
   open,
   initialSaved,
+  initialHidden = false,
   lineUser = null,
   ticketBalance = 0,
   onTicketBalanceChange,
@@ -68,6 +71,7 @@ export const QuickChessModal: React.FC<QuickChessModalProps> = ({
   const [currentId, setCurrentId] = useState<string>('');
   const [createdAt, setCreatedAt] = useState<string>('');
   const [isBookmarked, setIsBookmarked] = useState(false);
+  const [isHidden, setIsHidden] = useState(false);
   const [saveHint, setSaveHint] = useState<string | null>(null);
   const [confirmRedraw, setConfirmRedraw] = useState(false);
   const [confirmDeleteBookmark, setConfirmDeleteBookmark] = useState(false);
@@ -105,6 +109,7 @@ export const QuickChessModal: React.FC<QuickChessModalProps> = ({
       setCurrentId('');
       setCreatedAt('');
       setIsBookmarked(false);
+      setIsHidden(false);
       setSaveHint(null);
       setConfirmRedraw(false);
       return;
@@ -119,12 +124,13 @@ export const QuickChessModal: React.FC<QuickChessModalProps> = ({
       setAiLoading(false);
       setCurrentId(initialSaved.id);
       setCreatedAt(initialSaved.createdAt);
-      setIsBookmarked(true);
+      setIsBookmarked(!initialHidden);
+      setIsHidden(Boolean(initialHidden));
       setSaveHint(null);
       setConfirmRedraw(false);
       setPhase('result');
     }
-  }, [open, initialSaved]);
+  }, [open, initialSaved, initialHidden]);
 
   if (!open) return null;
 
@@ -168,6 +174,7 @@ export const QuickChessModal: React.FC<QuickChessModalProps> = ({
     setCurrentId(`quick_chess_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`);
     setCreatedAt(new Date().toISOString());
     setIsBookmarked(false);
+    setIsHidden(false);
     setConfirmRedraw(false);
     setPhase('shuffling');
 
@@ -268,6 +275,7 @@ export const QuickChessModal: React.FC<QuickChessModalProps> = ({
     };
     const syncedToCloud = await onSaved?.(item);
     setIsBookmarked(true);
+    setIsHidden(false);
     showTempHint(
       syncedToCloud ? '✓ 已收藏至 LINE 雲端收藏庫' : '✓ 已收藏至本機收藏庫（登入 LINE 可雲端同步）'
     );
@@ -828,6 +836,7 @@ export const QuickChessModal: React.FC<QuickChessModalProps> = ({
                       setPhase('setup');
                       setTopic('');
                       setIsBookmarked(false);
+                      setIsHidden(false);
                       setSaveHint(null);
                     }}
                     className="px-2.5 py-1.5 rounded-lg bg-[#C81E3A] text-white text-xs font-bold"
@@ -844,12 +853,16 @@ export const QuickChessModal: React.FC<QuickChessModalProps> = ({
                   className={`py-2.5 px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 border transition ${
                     isBookmarked
                       ? 'bg-[#D4AF37]/20 border-[#D4AF37]/60 text-[#F3D57C]'
-                      : 'bg-white/8 border-white/15 text-white hover:border-[#D4AF37]/50'
+                      : 'bg-white/8 border-white/15 text-zinc-300 hover:border-[#D4AF37]/50 hover:text-white'
                   }`}
                 >
                   {isBookmarked ? (
                     <>
                       <BookmarkCheck className="w-3.5 h-3.5 shrink-0" /> 已收藏
+                    </>
+                  ) : isHidden ? (
+                    <>
+                      <EyeOff className="w-3.5 h-3.5 shrink-0" /> 已隱藏
                     </>
                   ) : (
                     <>
@@ -891,6 +904,7 @@ export const QuickChessModal: React.FC<QuickChessModalProps> = ({
         onConfirm={() => {
           onUnsaved?.(currentId);
           setIsBookmarked(false);
+          setIsHidden(true);
           setConfirmDeleteBookmark(false);
           showTempHint('✓ 已隱藏此筆單卦紀錄（可於收藏庫下方隨時恢復）');
         }}
