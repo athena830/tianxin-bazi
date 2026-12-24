@@ -87,7 +87,7 @@ export const QuickChessModal: React.FC<QuickChessModalProps> = ({
       return;
     }
     setBuyingTickets(true);
-    const res = await createEcpayOrder('quick_chess_3pack');
+    const res = await createEcpayOrder('quick_chess_2pack');
     if (!res.ok || !res.actionUrl || !res.fields) {
       setBuyingTickets(false);
       setBuyError(res.error || '無法建立綠界訂單，請稍後再試');
@@ -147,7 +147,7 @@ export const QuickChessModal: React.FC<QuickChessModalProps> = ({
       return;
     }
     if (ticketBalance < 1) {
-      setTicketError('目前象棋單卦券剩餘 0 張，請先透過留評價獲贈 3 張券');
+      setTicketError('目前象棋單卦券剩餘 0 張，請先透過留評價獲贈 2 張券或加購單卦券組');
       return;
     }
 
@@ -476,7 +476,7 @@ export const QuickChessModal: React.FC<QuickChessModalProps> = ({
                     🎁 新客首次 LINE 登入，免費領 1 張象棋單卦體驗券
                   </p>
                   <p className="text-[11px] text-zinc-200 leading-relaxed">
-                    為防止惡意濫用，象棋單卦快占需登入 LINE 並使用單卦券（首次登入免費贈 1 張；留評價審核通過再贈 3 張）。
+                    為防止惡意濫用，象棋單卦快占需登入 LINE 並使用單卦券（首次登入免費贈 1 張；留評價審核通過再贈 2 張）。
                   </p>
                   {onLineLogin && (
                     <button
@@ -500,7 +500,7 @@ export const QuickChessModal: React.FC<QuickChessModalProps> = ({
                   </p>
                   <ul className="text-[11px] text-zinc-200 space-y-1.5 list-disc pl-4 leading-relaxed">
                     <li>
-                      到「收藏庫」打開您排過的 <span className="text-[#F3D57C] font-bold">終身命盤</span>，於總結頁送出真實評價，仙姑審核通過立刻贈 <span className="text-[#F3D57C] font-bold">3 張單卦券</span>（每份命盤限領一次）！
+                      到「收藏庫」打開您排過的 <span className="text-[#F3D57C] font-bold">終身命盤</span>，於總結頁送出真實評價，仙姑審核通過立刻贈 <span className="text-[#F3D57C] font-bold">2 張單卦券</span>（每份命盤限領一次）！
                     </li>
                     <li>
                       或直接加購單卦券組，立即繼續請示下一題。
@@ -517,10 +517,9 @@ export const QuickChessModal: React.FC<QuickChessModalProps> = ({
                       <span>正在前往綠界安全結帳頁…</span>
                     ) : (
                       <>
-                        <span>🎟️ 立即加購單卦券（3 張組）</span>
-                        <span className="line-through opacity-70 font-bold text-[11px]">原價 NT$ 99</span>
+                        <span>🎟️ 立即加購單卦券（2 張組）</span>
                         <span className="px-2 py-0.5 rounded-full bg-[#C81E3A] text-white text-[11px] font-black">
-                          限時優惠 NT$ 49
+                          NT$ 99
                         </span>
                       </>
                     )}

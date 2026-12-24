@@ -69,6 +69,15 @@ export const LOVE_PRODUCT_PRICING = {
   IS_COMING_SOON: false,
 } as const;
 
+export const QUICK_CHESS_TICKET_PRICING = {
+  PACK_QTY: 2,
+  PACK_PRICE: 99,
+  FIRST_LOGIN_BONUS: 1,
+  REVIEW_BONUS: 2,
+  PRODUCT_TYPE: 'quick_chess_2pack',
+  ITEM_NAME: '天心仙姑象棋單卦券2張組',
+} as const;
+
 export const ANNUAL_FORTUNE_PRICING = {
   CURRENT_YEAR: 2027,
   CURRENT_PRICE: 199,

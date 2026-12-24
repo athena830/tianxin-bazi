@@ -398,8 +398,8 @@ export const AdminReviewModal: React.FC<AdminReviewModalProps> = ({
                         {rev.sourceType !== 'life_report'
                           ? '單卦純回饋（不發券）'
                           : rev.rewardGranted
-                          ? '已發放 3 張單卦券'
-                          : '通過即發 3 張單卦券'}
+                          ? '已發放 2 張單卦券'
+                          : '通過即發 2 張單卦券'}
                       </span>
 
                       <div className="flex items-center gap-1.5">

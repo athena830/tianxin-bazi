@@ -122,8 +122,8 @@ export const ReviewFormCard: React.FC<ReviewFormCardProps> = ({
         {isLifeReport && (
           <p className="text-[11px] text-zinc-300">
             {existingStatus === 'approved'
-              ? '此評價已審核上架，3 張象棋單卦券已發放至您的 LINE 帳號。'
-              : '評價審核中，通過後將自動發放 3 張象棋單卦券至您的 LINE 帳號。'}
+              ? '此評價已審核上架，2 張象棋單卦券已發放至您的 LINE 帳號。'
+              : '評價審核中，通過後將自動發放 2 張象棋單卦券至您的 LINE 帳號。'}
           </p>
         )}
       </div>
@@ -141,7 +141,7 @@ export const ReviewFormCard: React.FC<ReviewFormCardProps> = ({
           {isLifeReport ? (
             <>
               審核通過上架首頁後，系統將自動發放{' '}
-              <span className="text-[#F3D57C] font-bold">3 張象棋單卦券</span> 至您的 LINE 帳號。
+              <span className="text-[#F3D57C] font-bold">2 張象棋單卦券</span> 至您的 LINE 帳號。
             </>
           ) : (
             '您的真實回饋經審核後將刊登於首頁，讓更多善信參考！'
@@ -162,7 +162,7 @@ export const ReviewFormCard: React.FC<ReviewFormCardProps> = ({
           <p className="text-xs font-bold text-[#F3D57C] flex items-center gap-1.5">
             {isLifeReport ? (
               <>
-                <Gift className="w-3.5 h-3.5" /> 留下評價贈 3 張象棋單卦券
+                <Gift className="w-3.5 h-3.5" /> 留下評價贈 2 張象棋單卦券
               </>
             ) : (
               <>
@@ -188,7 +188,7 @@ export const ReviewFormCard: React.FC<ReviewFormCardProps> = ({
           <p className="text-xs font-black text-[#F3D57C] flex items-center gap-1.5">
             {isLifeReport ? (
               <>
-                <Gift className="w-4 h-4" /> 留下真實評價・贈 3 張象棋單卦券 🎟️
+                <Gift className="w-4 h-4" /> 留下真實評價・贈 2 張象棋單卦券 🎟️
               </>
             ) : (
               <>
@@ -199,7 +199,7 @@ export const ReviewFormCard: React.FC<ReviewFormCardProps> = ({
           <p className="text-[11px] text-zinc-300 leading-relaxed">
             匿名顯示為「{city}・{maskedName}」（{dayMasterTag}）
             {isLifeReport
-              ? '，每份終身命盤限評一次，審核上架後自動發放 3 張單卦券。'
+              ? '，每份終身命盤限評一次，審核上架後自動發放 2 張單卦券。'
               : '，經仙姑審核後將刊登於首頁（單卦回饋不另贈單卦券）。'}
           </p>
         </div>
@@ -209,7 +209,7 @@ export const ReviewFormCard: React.FC<ReviewFormCardProps> = ({
         <div className="space-y-2 pt-1">
           <p className="text-[11px] text-zinc-200">
             {isLifeReport
-              ? '請先登入 LINE 帳號，審核通過後系統才能把 3 張象棋單卦券直接匯入您的專屬帳戶：'
+              ? '請先登入 LINE 帳號，審核通過後系統才能把 2 張象棋單卦券直接匯入您的專屬帳戶：'
               : '請先登入 LINE 帳號即可留下您的單卦真實回饋：'}
           </p>
           <button
@@ -217,7 +217,7 @@ export const ReviewFormCard: React.FC<ReviewFormCardProps> = ({
             onClick={onLineLogin}
             className="w-full py-2.5 rounded-xl bg-[#06C755] hover:bg-[#05b34c] text-white font-black text-xs transition"
           >
-            {isLifeReport ? '用 LINE 登入留評價・領 3 張單卦券' : '用 LINE 登入留下回饋'}
+            {isLifeReport ? '用 LINE 登入留評價・領 2 張單卦券' : '用 LINE 登入留下回饋'}
           </button>
         </div>
       ) : (
@@ -279,7 +279,7 @@ export const ReviewFormCard: React.FC<ReviewFormCardProps> = ({
               {error ? (
                 <span className="text-rose-300 font-bold">{error}</span>
               ) : isLifeReport ? (
-                '審核通過後自動入帳 3 張單卦券'
+                '審核通過後自動入帳 2 張單卦券'
               ) : (
                 '感謝分享真實單卦體驗'
               )}
@@ -296,7 +296,7 @@ export const ReviewFormCard: React.FC<ReviewFormCardProps> = ({
             {submitting
               ? '送出審核中…'
               : isLifeReport
-              ? '送出評價（審核通過領 3 張單卦券）'
+              ? '送出評價（審核通過領 2 張單卦券）'
               : '送出單卦回饋'}
           </button>
         </form>
