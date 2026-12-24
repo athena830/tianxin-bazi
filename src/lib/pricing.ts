@@ -10,8 +10,8 @@ export const LIFE_REPORT_PRICING = {
   /** Inclusive end timestamp in Asia/Taipei (+08:00) */
   PROMO_END: '2027-01-31T23:59:59+08:00',
   PROMO_NAME: '年末感謝祭',
-  PROMO_END_SHORT: '1/31',
-  REGULAR_RESUME_SHORT: '2/1',
+  PROMO_END_SHORT: '2027-01-31',
+  REGULAR_RESUME_SHORT: '2027-02-01',
 } as const;
 
 export interface LifeReportPriceInfo {
