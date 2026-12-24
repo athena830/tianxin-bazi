@@ -23,6 +23,7 @@ import type { LineUser } from '../lib/auth';
 import {
   CALENDAR_PRODUCT_PRICING,
   getLifeReportPriceInfo,
+  LIFE_REPORT_PRICING,
   LOVE_PRODUCT_PRICING,
 } from '../lib/pricing';
 import {
@@ -558,7 +559,7 @@ export const ReportLibrary: React.FC<ReportLibraryProps> = ({
                           ) : (
                             <p className="text-xs text-zinc-400 leading-snug">
                               {lifePrice.isPromo
-                                ? `${lifePrice.shortLabel.replace('終身命盤・', '')}（到 1/31，2/1 恢復 NT$${lifePrice.regularPrice}）`
+                                ? `${lifePrice.shortLabel.replace('終身命盤・', '')}（到 ${LIFE_REPORT_PRICING.PROMO_END_SHORT} 止，${LIFE_REPORT_PRICING.REGULAR_RESUME_SHORT} 恢復 NT$${lifePrice.regularPrice}）`
                                 : `NT$${lifePrice.currentPrice}`}
                             </p>
                           )}

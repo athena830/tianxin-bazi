@@ -725,7 +725,10 @@ export const ReportReader: React.FC<ReportReaderProps> = ({
                   onClick={() => goToPage(pageIndex + 1)}
                   className="w-full py-3.5 rounded-xl bg-white/8 border border-white/20 text-sm font-bold text-white hover:border-[#C81E3A] hover:bg-[#C81E3A]/20 transition flex items-center justify-center gap-1"
                 >
-                  前往下一頁：{pages[pageIndex + 1]?.label} <ChevronRight className="w-4 h-4" />
+                  {previewMode
+                    ? `前往第 ${pageIndex + 2} 頁：${pages[pageIndex + 1]?.label}`
+                    : `前往下一頁：${pages[pageIndex + 1]?.label}`}{' '}
+                  <ChevronRight className="w-4 h-4" />
                 </button>
               </div>
             )}
