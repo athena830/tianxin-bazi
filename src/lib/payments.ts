@@ -4,7 +4,7 @@ import type { ChessLifeChart } from './chessEngine';
 export type EcpayProductType =
   | 'life_report'
   | 'calendar_annual'
-  | 'quick_chess_3pack'
+  | 'quick_chess_2pack'
   | 'love_report';
 
 export const PENDING_LIFE_ORDER_KEY = 'tianxin_pending_life_order_v1';

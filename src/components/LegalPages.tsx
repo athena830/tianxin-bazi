@@ -5,6 +5,7 @@ import {
   getLifeReportPriceInfo,
   LIFE_REPORT_PRICING,
   LOVE_PRODUCT_PRICING,
+  QUICK_CHESS_TICKET_PRICING,
 } from '../lib/pricing';
 import { SiteFooter, type LegalRoute } from './SiteFooter';
 
@@ -75,7 +76,7 @@ export const LegalPages: React.FC<LegalPageProps> = ({
                 },
                 {
                   title: '三、收費方式',
-                  body: `終身命盤年末感謝祭 NT$${LIFE_REPORT_PRICING.PROMO_PRICE}（原價 NT$${LIFE_REPORT_PRICING.ORIGINAL_PRICE.toLocaleString('en-US')}）至 2027-01-31 止，2027-02-01 起恢復為 NT$${LIFE_REPORT_PRICING.REGULAR_PRICE}。感情正緣為獨立戀愛解盤產品（與終身命盤分開販售），完整版 NT$${LOVE_PRODUCT_PRICING.CURRENT_PRICE}，一次付費永久解鎖。行動月曆提供本節氣月＋下節氣月免費使用，付費方案為 NT$${CALENDAR_PRODUCT_PRICING.PROMO_PRICE}／年（定價 NT$${CALENDAR_PRODUCT_PRICING.ORIGINAL_PRICE}），自購買日起解鎖一年，逐年手動續約、不自動扣款。每筆付款僅解鎖單一命盤之對應內容。`,
+                  body: `終身命盤年末感謝祭 NT$${LIFE_REPORT_PRICING.PROMO_PRICE}（原價 NT$${LIFE_REPORT_PRICING.ORIGINAL_PRICE.toLocaleString('en-US')}）至 2027-01-31 止，2027-02-01 起恢復為 NT$${LIFE_REPORT_PRICING.REGULAR_PRICE}。感情正緣為獨立戀愛解盤產品（與終身命盤分開販售），完整版 NT$${LOVE_PRODUCT_PRICING.CURRENT_PRICE}，一次付費永久解鎖。行動月曆提供本節氣月＋下節氣月免費使用，付費方案為 NT$${CALENDAR_PRODUCT_PRICING.PROMO_PRICE}／年（定價 NT$${CALENDAR_PRODUCT_PRICING.ORIGINAL_PRICE}），自購買日起解鎖一年，逐年手動續約、不自動扣款。象棋單卦快占券為 ${QUICK_CHESS_TICKET_PRICING.PACK_QTY} 張組 NT$${QUICK_CHESS_TICKET_PRICING.PACK_PRICE}（首次 LINE 登入贈 ${QUICK_CHESS_TICKET_PRICING.FIRST_LOGIN_BONUS} 張免費體驗券）。每筆付款僅解鎖對應之數位內容。`,
                 },
                 {
                   title: '四、付款與開通',
@@ -345,15 +346,17 @@ export const LegalPages: React.FC<LegalPageProps> = ({
             <section className="rounded-2xl bg-[#14131B] border border-white/12 p-4 space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="font-serif-tc text-base font-black text-white">
-                  ♟️ 象棋單卦快占券（3 張組）
+                  ♟️ 象棋單卦快占券（{QUICK_CHESS_TICKET_PRICING.PACK_QTY} 張組）
                 </h2>
                 <div className="text-right shrink-0">
-                  <span className="text-[10px] text-zinc-400 line-through mr-1.5">原價 NT$99</span>
-                  <span className="font-serif-tc text-lg font-black text-[#F3D57C]">NT$49</span>
+                  <span className="font-serif-tc text-lg font-black text-[#F3D57C]">
+                    NT${QUICK_CHESS_TICKET_PRICING.PACK_PRICE}
+                  </span>
                 </div>
               </div>
               <p className="text-xs text-zinc-300 leading-relaxed">
-                首次 LINE 登入即贈 1 張免費單卦體驗券；另有 3 張組加購方案，適用短期單一問題快占。
+                首次 LINE 登入即贈 {QUICK_CHESS_TICKET_PRICING.FIRST_LOGIN_BONUS} 張免費單卦體驗券；另有{' '}
+                {QUICK_CHESS_TICKET_PRICING.PACK_QTY} 張組加購方案，適用短期單一問題快占。
               </p>
             </section>
 

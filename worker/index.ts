@@ -2,6 +2,7 @@ import {
   ANNUAL_FORTUNE_PRICING,
   getLifeReportPriceInfo,
   LOVE_PRODUCT_PRICING,
+  QUICK_CHESS_TICKET_PRICING,
 } from '../src/lib/pricing';
 
 export interface Env {
@@ -402,11 +403,16 @@ async function fulfillPaidEcpayOrder(
     ).bind(ecpayTradeNo, paymentType, now, merchantTradeNo),
   ];
 
-  if (order.product_type === 'quick_chess_3pack') {
+  if (order.product_type === 'quick_chess_2pack' || order.product_type === 'quick_chess_3pack') {
+    const qty =
+      order.product_type === 'quick_chess_2pack' ||
+      order.amount === QUICK_CHESS_TICKET_PRICING.PACK_PRICE
+        ? QUICK_CHESS_TICKET_PRICING.PACK_QTY
+        : 3;
     stmts.push(
       env.DB.prepare(
-        `UPDATE users SET quick_chess_tickets = quick_chess_tickets + 3 WHERE line_user_id = ?1`
-      ).bind(order.user_id)
+        `UPDATE users SET quick_chess_tickets = quick_chess_tickets + ?1 WHERE line_user_id = ?2`
+      ).bind(qty, order.user_id)
     );
   } else if (order.product_type === 'calendar_annual' || order.product_type === 'calendar_2027') {
     if (order.chart_id && order.chart_id !== SAMPLE_CHART_ID) {
@@ -1703,6 +1709,7 @@ ${body.chessStagesSummary}
             | 'life_report'
             | 'calendar_annual'
             | 'calendar_2027'
+            | 'quick_chess_2pack'
             | 'quick_chess_3pack'
             | 'love_report';
           couponCode?: string;
@@ -1716,16 +1723,19 @@ ${body.chessStagesSummary}
             gender?: string;
           };
         };
-        const productType = body.productType;
+        const rawProductType = body.productType;
         if (
-          productType !== 'life_report' &&
-          productType !== 'calendar_annual' &&
-          productType !== 'calendar_2027' &&
-          productType !== 'quick_chess_3pack' &&
-          productType !== 'love_report'
+          rawProductType !== 'life_report' &&
+          rawProductType !== 'calendar_annual' &&
+          rawProductType !== 'calendar_2027' &&
+          rawProductType !== 'quick_chess_2pack' &&
+          rawProductType !== 'quick_chess_3pack' &&
+          rawProductType !== 'love_report'
         ) {
           return jsonResponse({ ok: false, error: '無效的商品項目' }, 400);
         }
+        const productType =
+          rawProductType === 'quick_chess_3pack' ? 'quick_chess_2pack' : rawProductType;
 
         let amount = 0;
         let itemName = '';
@@ -1985,8 +1995,8 @@ ${body.chessStagesSummary}
           amount = LOVE_PRODUCT_PRICING.CURRENT_PRICE;
           itemName = '天心仙姑感情正緣解盤';
         } else {
-          amount = 49;
-          itemName = '天心仙姑象棋單卦券3張組';
+          amount = QUICK_CHESS_TICKET_PRICING.PACK_PRICE;
+          itemName = QUICK_CHESS_TICKET_PRICING.ITEM_NAME;
         }
 
         const merchantTradeNo = generateMerchantTradeNo();
@@ -3415,17 +3425,17 @@ ${body.chessStagesSummary}
         let ticketsAwarded = 0;
 
         if (body.action === 'approve') {
-          // Only full life_report reviews award +3 Quick Chess tickets (once per report)
+          // Only full life_report reviews award +2 Quick Chess tickets (once per report)
           if (existing.source_type === 'life_report' && existing.reward_granted === 0) {
             await env.DB.batch([
               env.DB.prepare(
                 `UPDATE reviews SET status = 'approved', reward_granted = 1, reviewed_at = ?1 WHERE id = ?2`
               ).bind(now, id),
               env.DB.prepare(
-                `UPDATE users SET quick_chess_tickets = quick_chess_tickets + 3 WHERE line_user_id = ?1`
-              ).bind(existing.user_id),
+                `UPDATE users SET quick_chess_tickets = quick_chess_tickets + ?1 WHERE line_user_id = ?2`
+              ).bind(QUICK_CHESS_TICKET_PRICING.REVIEW_BONUS, existing.user_id),
             ]);
-            ticketsAwarded = 3;
+            ticketsAwarded = QUICK_CHESS_TICKET_PRICING.REVIEW_BONUS;
           } else if (productType === 'love_report') {
           const cid = (body.chartId || '').trim().slice(0, 100);
           if (!cid || cid === SAMPLE_CHART_ID) {
