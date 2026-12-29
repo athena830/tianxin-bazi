@@ -1123,13 +1123,18 @@ ${body.chessStagesSummary}
       }
 
       if (pathname === '/api/auth/line/login' && request.method === 'GET') {
+        const isLocal = url.hostname === 'localhost' || url.hostname === '127.0.0.1';
+        const canonicalOrigin = isLocal ? url.origin : 'https://bazi.yuhuang.site';
+        if (!isLocal && url.origin !== canonicalOrigin) {
+          return Response.redirect(`${canonicalOrigin}/api/auth/line/login`, 302);
+        }
         if (!env.LINE_CHANNEL_ID || !env.LINE_CHANNEL_SECRET) {
-          return Response.redirect(`${url.origin}/?login=unconfigured`, 302);
+          return Response.redirect(`${canonicalOrigin}/?login=unconfigured`, 302);
         }
         const stateBytes = new Uint8Array(16);
         crypto.getRandomValues(stateBytes);
         const state = toBase64Url(stateBytes);
-        const redirectUri = `${url.origin}/api/auth/line/callback`;
+        const redirectUri = `${canonicalOrigin}/api/auth/line/callback`;
 
         const authUrl = new URL('https://access.line.me/oauth2/v2.1/authorize');
         authUrl.searchParams.set('response_type', 'code');
@@ -1137,6 +1142,8 @@ ${body.chessStagesSummary}
         authUrl.searchParams.set('redirect_uri', redirectUri);
         authUrl.searchParams.set('state', state);
         authUrl.searchParams.set('scope', 'profile openid');
+
+        console.log(JSON.stringify({ event: 'line_login_start', origin: url.origin, redirectUri }));
 
         return new Response(null, {
           status: 302,
@@ -1148,18 +1155,20 @@ ${body.chessStagesSummary}
       }
 
       if (pathname === '/api/auth/line/callback' && request.method === 'GET') {
+        const isLocal = url.hostname === 'localhost' || url.hostname === '127.0.0.1';
+        const canonicalOrigin = isLocal ? url.origin : 'https://bazi.yuhuang.site';
         const code = url.searchParams.get('code');
         const state = url.searchParams.get('state');
         const cookies = parseCookies(request.headers.get('Cookie'));
 
         if (!code || !state || state !== cookies[STATE_COOKIE]) {
-          return Response.redirect(`${url.origin}/?login=state_error`, 302);
+          return Response.redirect(`${canonicalOrigin}/?login=state_error`, 302);
         }
         if (!env.LINE_CHANNEL_ID || !env.LINE_CHANNEL_SECRET) {
-          return Response.redirect(`${url.origin}/?login=unconfigured`, 302);
+          return Response.redirect(`${canonicalOrigin}/?login=unconfigured`, 302);
         }
 
-        const redirectUri = `${url.origin}/api/auth/line/callback`;
+        const redirectUri = `${canonicalOrigin}/api/auth/line/callback`;
         const tokenRes = await fetch('https://api.line.me/oauth2/v2.1/token', {
           method: 'POST',
           headers: { 'Content-Type': 'application/x-www-form-urlencoded' },

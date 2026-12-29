@@ -43,7 +43,15 @@ export async function fetchAuthState(): Promise<AuthState> {
   }
 }
 
+const CANONICAL_SITE_ORIGIN = 'https://bazi.yuhuang.site';
+
 export function startLineLogin(): void {
+  const isLocal =
+    window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+  if (!isLocal && window.location.origin !== CANONICAL_SITE_ORIGIN) {
+    window.location.href = `${CANONICAL_SITE_ORIGIN}/api/auth/line/login`;
+    return;
+  }
   window.location.href = '/api/auth/line/login';
 }
 
