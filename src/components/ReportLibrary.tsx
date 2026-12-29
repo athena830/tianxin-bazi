@@ -45,6 +45,8 @@ interface ReportLibraryProps {
   authLoading?: boolean;
   ticketBalance?: number;
   isAdmin?: boolean;
+  paidCreditOrder?: { merchantTradeNo: string; amount: number; chartLabel?: string } | null;
+  onClaimPaidCredit?: () => void;
   onOpenAdmin?: () => void;
   onLineLogin: () => void;
   onLineLogout: () => void;
@@ -110,6 +112,8 @@ export const ReportLibrary: React.FC<ReportLibraryProps> = ({
   authLoading = false,
   ticketBalance = 0,
   isAdmin = false,
+  paidCreditOrder = null,
+  onClaimPaidCredit,
   onOpenAdmin,
   onLineLogin,
   onLineLogout,
@@ -316,7 +320,7 @@ export const ReportLibrary: React.FC<ReportLibraryProps> = ({
                   onClick={onOpenAdmin}
                   className="px-2.5 py-1 rounded-lg bg-[#D4AF37]/20 border border-[#D4AF37]/50 text-[#F3D57C] text-[11px] font-bold flex items-center gap-1 hover:bg-[#D4AF37]/30 transition"
                 >
-                  <Shield className="w-3 h-3" /> 仙姑評價審核
+                  <Shield className="w-3 h-3" /> 仙姑管理後台
                 </button>
               )}
             </div>
@@ -339,6 +343,25 @@ export const ReportLibrary: React.FC<ReportLibraryProps> = ({
               用 LINE 帳號登入
             </button>
           </div>
+        )}
+
+        {/* Paid Life Report Credit Banner (for bank transfer / admin-confirmed orders without saved draft) */}
+        {paidCreditOrder && onClaimPaidCredit && (
+          <button
+            type="button"
+            onClick={onClaimPaidCredit}
+            className="w-full text-left rounded-2xl bg-gradient-to-r from-[#2A1B0E] via-[#261420] to-[#1D1224] border-2 border-[#F3D57C]/70 p-4 space-y-1.5 shadow-xl hover:brightness-110 transition"
+          >
+            <p className="text-xs font-black text-[#F3D57C]">
+              🎉 您的終身命盤款項已確認（NT${paidCreditOrder.amount}）
+            </p>
+            <p className="text-[11px] text-zinc-100 leading-relaxed">
+              點擊此處立即免費啟封您的 18 頁終身命盤（無需再付款），完成後將永久保存於此收藏庫！
+            </p>
+            <span className="inline-block text-xs font-black text-[#FFE184] pt-0.5">
+              立即免費啟封我的終身命盤 ›
+            </span>
+          </button>
         )}
 
         {/* Filter Tabs */}

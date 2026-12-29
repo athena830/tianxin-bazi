@@ -65,6 +65,10 @@ export async function createEcpayOrder(
       day: number;
       gender: 'male' | 'female';
     };
+    pendingPayload?: {
+      input: BirthInput;
+      chessLifeChart: ChessLifeChart;
+    };
   }
 ): Promise<CreateEcpayResult> {
   try {
@@ -78,6 +82,7 @@ export async function createEcpayOrder(
         chartId: extra?.chartId || '',
         chartLabel: extra?.chartLabel || '',
         birth: extra?.birth,
+        pendingPayload: extra?.pendingPayload,
       }),
     });
     const data = (await res.json()) as CreateEcpayResult;
@@ -136,5 +141,106 @@ export async function fetchOrderStatus(tradeNo: string): Promise<{
     };
   } catch {
     return { ok: false };
+  }
+}
+
+export interface PendingLifeUnlockItem {
+  merchantTradeNo: string;
+  amount: number;
+  chartId: string;
+  chartLabel: string;
+  paidAt: string;
+  pendingPayload: {
+    input: BirthInput;
+    chessLifeChart: ChessLifeChart;
+  } | null;
+}
+
+export async function fetchPendingLifeUnlocks(): Promise<PendingLifeUnlockItem[]> {
+  try {
+    const res = await fetch('/api/orders/pending-life-unlocks', { credentials: 'include' });
+    if (!res.ok) return [];
+    const data = (await res.json()) as { ok?: boolean; items?: PendingLifeUnlockItem[] };
+    return Array.isArray(data.items) ? data.items : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function markLifeOrderClaimed(
+  merchantTradeNo: string,
+  chartId: string
+): Promise<boolean> {
+  try {
+    const res = await fetch(`/api/orders/${encodeURIComponent(merchantTradeNo)}/mark-claimed`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ chartId }),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+export interface AdminOrderItem {
+  merchantTradeNo: string;
+  userId: string;
+  userName: string;
+  productType: string;
+  amount: number;
+  couponCode: string;
+  chartId: string;
+  chartLabel: string;
+  status: string;
+  fulfilled: boolean;
+  ecpayTradeNo: string;
+  paymentType: string;
+  createdAt: string;
+  paidAt: string;
+  hasReport: boolean;
+  hasSavedDraft: boolean;
+  draftClaimed: boolean;
+}
+
+export async function fetchAdminOrders(): Promise<AdminOrderItem[]> {
+  try {
+    const res = await fetch('/api/admin/orders', { credentials: 'include' });
+    if (!res.ok) return [];
+    const data = (await res.json()) as { ok?: boolean; items?: AdminOrderItem[] };
+    return Array.isArray(data.items) ? data.items : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function adminConfirmOrder(
+  merchantTradeNo: string
+): Promise<{ ok: boolean; error?: string; productType?: string; alreadyFulfilled?: boolean }> {
+  try {
+    const res = await fetch(
+      `/api/admin/orders/${encodeURIComponent(merchantTradeNo)}/confirm`,
+      {
+        method: 'POST',
+        credentials: 'include',
+      }
+    );
+    const data = (await res.json()) as {
+      ok?: boolean;
+      error?: string;
+      productType?: string;
+      alreadyFulfilled?: boolean;
+    };
+    if (!res.ok || !data.ok) {
+      return { ok: false, error: data.error || '手動開通失敗' };
+    }
+    return {
+      ok: true,
+      productType: data.productType,
+      alreadyFulfilled: data.alreadyFulfilled,
+    };
+  } catch {
+    return { ok: false, error: '無法連線伺服器，請稍後再試' };
   }
 }
