@@ -663,7 +663,17 @@ export default {
         }
 
         const tradeNo = params.MerchantTradeNo || '';
-        if (params.RtnCode === '1' && tradeNo) {
+        const rtnCode = (params.RtnCode || '').trim();
+        console.log(
+          JSON.stringify({
+            event: 'ecpay_notify_received',
+            tradeNo,
+            rtnCode,
+            paymentType: params.PaymentType || '',
+            tradeAmt: params.TradeAmt || '',
+          })
+        );
+        if (rtnCode === '1' && tradeNo) {
           const res = await fulfillPaidEcpayOrder(
             env,
             tradeNo,
@@ -674,7 +684,8 @@ export default {
           if (!res.ok) {
             return new Response(`0|${res.reason || 'Fulfill Error'}`, { status: 400 });
           }
-        } else if (tradeNo) {
+        } else if (tradeNo && rtnCode !== '2' && rtnCode !== '10100073') {
+          // RtnCode 2 = ATM 虛擬帳號取號成功、10100073 = 超商代碼/條碼取號成功，均維持 pending 等待實際入帳
           await env.DB.prepare(
             `UPDATE orders SET status = 'failed' WHERE merchant_trade_no = ?1 AND status = 'pending'`
           )
@@ -1731,6 +1742,10 @@ ${body.chessStagesSummary}
             day?: number;
             gender?: string;
           };
+          pendingPayload?: {
+            input?: unknown;
+            chessLifeChart?: unknown;
+          };
         };
         const rawProductType = body.productType;
         if (
@@ -2027,6 +2042,31 @@ ${body.chessStagesSummary}
             now.toISOString()
           )
           .run();
+
+        // Persist life_report draft payload in D1 so ATM/CVS transfer or browser switches never lose the chart
+        if (
+          productType === 'life_report' &&
+          body.pendingPayload &&
+          body.pendingPayload.input &&
+          body.pendingPayload.chessLifeChart
+        ) {
+          try {
+            await env.DB.prepare(
+              `INSERT OR REPLACE INTO order_pending_payloads (merchant_trade_no, user_id, chart_id, payload_json, claimed, created_at)
+               VALUES (?1, ?2, ?3, ?4, 0, ?5)`
+            )
+              .bind(
+                merchantTradeNo,
+                user.id,
+                orderChartId,
+                JSON.stringify(body.pendingPayload),
+                now.toISOString()
+              )
+              .run();
+          } catch {
+            // Safe fallback if migration 0014 not yet applied
+          }
+        }
 
         const params: Record<string, string> = {
           MerchantID: env.ECPAY_MERCHANT_ID.trim(),
@@ -3361,6 +3401,267 @@ ${body.chessStagesSummary}
 
         console.log(JSON.stringify({ event: 'review_submitted', id, userId: user.id, sourceType }));
         return jsonResponse({ ok: true, id, status: 'pending' }, 201);
+      }
+
+      // === USER PENDING PAID LIFE_REPORT AUTO-UNLOCKS (handles ATM/CVS transfers & Admin manual confirmations) ===
+      if (pathname === '/api/orders/pending-life-unlocks' && request.method === 'GET') {
+        try {
+          const paidOrders = await env.DB.prepare(
+            `SELECT merchant_trade_no, amount, chart_id, chart_label, paid_at, created_at
+             FROM orders
+             WHERE user_id = ?1 AND product_type = 'life_report' AND status = 'paid'
+             ORDER BY COALESCE(paid_at, created_at) DESC
+             LIMIT 20`
+          )
+            .bind(user.id)
+            .all<{
+              merchant_trade_no: string;
+              amount: number;
+              chart_id: string;
+              chart_label: string;
+              paid_at: string;
+              created_at: string;
+            }>();
+
+          const userReports = await env.DB.prepare(
+            `SELECT id FROM reports WHERE user_id = ?1`
+          )
+            .bind(user.id)
+            .all<{ id: string }>();
+          const existingReportIds = new Set(userReports.results.map((r) => r.id));
+
+          const payloadMap = new Map<string, { payloadJson: string; claimed: number }>();
+          try {
+            const payloads = await env.DB.prepare(
+              `SELECT merchant_trade_no, payload_json, claimed FROM order_pending_payloads WHERE user_id = ?1`
+            )
+              .bind(user.id)
+              .all<{ merchant_trade_no: string; payload_json: string; claimed: number }>();
+            for (const row of payloads.results) {
+              payloadMap.set(row.merchant_trade_no, {
+                payloadJson: row.payload_json,
+                claimed: row.claimed,
+              });
+            }
+          } catch {
+            // table may not exist yet
+          }
+
+          const items: Array<{
+            merchantTradeNo: string;
+            amount: number;
+            chartId: string;
+            chartLabel: string;
+            paidAt: string;
+            pendingPayload: { input: unknown; chessLifeChart: unknown } | null;
+          }> = [];
+
+          for (const ord of paidOrders.results) {
+            if (ord.chart_id && existingReportIds.has(ord.chart_id)) continue;
+            const saved = payloadMap.get(ord.merchant_trade_no);
+            if (saved && saved.claimed === 1) continue;
+            let parsedPayload: { input: unknown; chessLifeChart: unknown } | null = null;
+            if (saved?.payloadJson) {
+              try {
+                const p = JSON.parse(saved.payloadJson) as { input?: unknown; chessLifeChart?: unknown };
+                if (p?.input && p?.chessLifeChart) {
+                  parsedPayload = { input: p.input, chessLifeChart: p.chessLifeChart };
+                }
+              } catch {
+                // ignore malformed json
+              }
+            }
+            items.push({
+              merchantTradeNo: ord.merchant_trade_no,
+              amount: ord.amount,
+              chartId: ord.chart_id || '',
+              chartLabel: ord.chart_label || '',
+              paidAt: ord.paid_at || ord.created_at,
+              pendingPayload: parsedPayload,
+            });
+          }
+
+          return jsonResponse({ ok: true, items });
+        } catch {
+          return jsonResponse({ ok: true, items: [] });
+        }
+      }
+
+      if (
+        pathname.startsWith('/api/orders/') &&
+        pathname.endsWith('/mark-claimed') &&
+        request.method === 'POST'
+      ) {
+        const tradeNo = decodeURIComponent(
+          pathname.slice('/api/orders/'.length, -'/mark-claimed'.length)
+        ).trim();
+        const body = (await request.json().catch(() => ({}))) as { chartId?: string };
+        const chartId = (body.chartId || '').trim().slice(0, 100);
+        if (!tradeNo) return jsonResponse({ ok: false, error: 'Missing tradeNo' }, 400);
+
+        const ord = await env.DB.prepare(
+          `SELECT merchant_trade_no, user_id, status FROM orders WHERE merchant_trade_no = ?1`
+        )
+          .bind(tradeNo)
+          .first<{ merchant_trade_no: string; user_id: string; status: string }>();
+        if (!ord || ord.user_id !== user.id || ord.status !== 'paid') {
+          return jsonResponse({ ok: false, error: '找不到已付款訂單' }, 404);
+        }
+
+        if (chartId) {
+          await env.DB.prepare(
+            `UPDATE orders SET chart_id = ?1 WHERE merchant_trade_no = ?2 AND user_id = ?3`
+          )
+            .bind(chartId, tradeNo, user.id)
+            .run();
+        }
+        try {
+          await env.DB.prepare(
+            `INSERT INTO order_pending_payloads (merchant_trade_no, user_id, chart_id, payload_json, claimed, created_at)
+             VALUES (?1, ?2, ?3, '{}', 1, ?4)
+             ON CONFLICT(merchant_trade_no) DO UPDATE SET claimed = 1, chart_id = CASE WHEN ?3 != '' THEN ?3 ELSE chart_id END`
+          )
+            .bind(tradeNo, user.id, chartId, new Date().toISOString())
+            .run();
+        } catch {
+          // ignore if table not migrated
+        }
+        return jsonResponse({ ok: true, merchantTradeNo: tradeNo, chartId });
+      }
+
+      // === ADMIN: LIST & MANUALLY CONFIRM ECPAY / BANK TRANSFER ORDERS ===
+      if (pathname === '/api/admin/orders' && request.method === 'GET') {
+        if (!isAdminUser(user.id, env)) {
+          return jsonResponse({ error: 'Admin only' }, 403);
+        }
+        const rows = await env.DB.prepare(
+          `SELECT o.merchant_trade_no, o.user_id, o.product_type, o.amount, o.coupon_code,
+                  o.chart_id, o.chart_label, o.status, o.fulfilled, o.ecpay_trade_no,
+                  o.payment_type, o.created_at, o.paid_at,
+                  u.display_name AS user_name
+           FROM orders o
+           LEFT JOIN users u ON u.line_user_id = o.user_id
+           ORDER BY o.created_at DESC
+           LIMIT 80`
+        ).all<{
+          merchant_trade_no: string;
+          user_id: string;
+          product_type: string;
+          amount: number;
+          coupon_code: string;
+          chart_id: string;
+          chart_label: string;
+          status: string;
+          fulfilled: number;
+          ecpay_trade_no: string;
+          payment_type: string;
+          created_at: string;
+          paid_at: string;
+          user_name: string | null;
+        }>();
+
+        const reportIds = new Set<string>();
+        const repRows = await env.DB.prepare(`SELECT id FROM reports`).all<{ id: string }>();
+        for (const r of repRows.results) reportIds.add(r.id);
+
+        const payloadStatusMap = new Map<string, { hasPayload: boolean; claimed: boolean }>();
+        try {
+          const pRows = await env.DB.prepare(
+            `SELECT merchant_trade_no, payload_json, claimed FROM order_pending_payloads`
+          ).all<{ merchant_trade_no: string; payload_json: string; claimed: number }>();
+          for (const p of pRows.results) {
+            payloadStatusMap.set(p.merchant_trade_no, {
+              hasPayload: Boolean(p.payload_json && p.payload_json.length > 10),
+              claimed: p.claimed === 1,
+            });
+          }
+        } catch {
+          // ignore
+        }
+
+        const items = rows.results.map((r) => {
+          const pInfo = payloadStatusMap.get(r.merchant_trade_no);
+          const hasReport = Boolean(r.chart_id && reportIds.has(r.chart_id));
+          return {
+            merchantTradeNo: r.merchant_trade_no,
+            userId: r.user_id,
+            userName: r.user_name || r.user_id.slice(0, 10),
+            productType: r.product_type,
+            amount: r.amount,
+            couponCode: r.coupon_code || '',
+            chartId: r.chart_id || '',
+            chartLabel: r.chart_label || '',
+            status: r.status,
+            fulfilled: r.fulfilled === 1,
+            ecpayTradeNo: r.ecpay_trade_no || '',
+            paymentType: r.payment_type || '',
+            createdAt: r.created_at,
+            paidAt: r.paid_at || '',
+            hasReport,
+            hasSavedDraft: Boolean(pInfo?.hasPayload),
+            draftClaimed: Boolean(pInfo?.claimed || hasReport),
+          };
+        });
+        return jsonResponse({ ok: true, items });
+      }
+
+      if (
+        pathname.startsWith('/api/admin/orders/') &&
+        pathname.endsWith('/confirm') &&
+        request.method === 'POST'
+      ) {
+        if (!isAdminUser(user.id, env)) {
+          return jsonResponse({ error: 'Admin only' }, 403);
+        }
+        const tradeNo = decodeURIComponent(
+          pathname.slice('/api/admin/orders/'.length, -'/confirm'.length)
+        ).trim();
+        if (!tradeNo) return jsonResponse({ ok: false, error: 'Missing tradeNo' }, 400);
+
+        const order = await env.DB.prepare(
+          `SELECT merchant_trade_no, user_id, product_type, amount, status, fulfilled
+           FROM orders WHERE merchant_trade_no = ?1`
+        )
+          .bind(tradeNo)
+          .first<{
+            merchant_trade_no: string;
+            user_id: string;
+            product_type: string;
+            amount: number;
+            status: string;
+            fulfilled: number;
+          }>();
+        if (!order) {
+          return jsonResponse({ ok: false, error: '找不到此筆訂單' }, 404);
+        }
+
+        const res = await fulfillPaidEcpayOrder(
+          env,
+          tradeNo,
+          `MANUAL_${Date.now()}`,
+          'ADMIN_MANUAL_CONFIRM',
+          String(order.amount)
+        );
+        if (!res.ok) {
+          return jsonResponse({ ok: false, error: res.reason || '開通失敗' }, 400);
+        }
+
+        console.log(
+          JSON.stringify({
+            event: 'admin_order_manually_confirmed',
+            tradeNo,
+            productType: order.product_type,
+            targetUserId: order.user_id,
+            adminUserId: user.id,
+          })
+        );
+
+        return jsonResponse({
+          ok: true,
+          merchantTradeNo: tradeNo,
+          productType: order.product_type,
+          alreadyFulfilled: Boolean(res.alreadyFulfilled),
+        });
       }
 
       // === ADMIN REVIEW MODERATION (Owner LINE ID only) ===

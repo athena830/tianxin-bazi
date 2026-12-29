@@ -46,6 +46,7 @@ interface OnboardingFunnelProps {
   lineUser: LineUser | null;
   initialBirthProfile?: PrefillBirthProfile | null;
   savedBirthProfiles?: PrefillBirthProfile[];
+  paidCreditOrder?: { merchantTradeNo: string; amount: number; chartLabel?: string } | null;
   onOpenExistingReport?: (chartId: string) => void;
   onLineLogin: () => void;
   onCancel: () => void;
@@ -71,6 +72,7 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
   lineUser,
   initialBirthProfile = null,
   savedBirthProfiles = [],
+  paidCreditOrder = null,
   onOpenExistingReport,
   onLineLogin,
   onCancel,
@@ -404,6 +406,12 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
       return;
     }
 
+    // Already paid (e.g., bank transfer / admin-confirmed order without saved draft): unlock directly at NT$0
+    if (paidCreditOrder) {
+      handleSubmitAll();
+      return;
+    }
+
     // Paid tiers (NT$680 / NT$199 / NT$99): require LINE login so order & 18-page report bind cleanly
     if (!lineUser) {
       setPayError('請先登入 LINE 帳號綁定收藏庫，再前往綠界結帳（資料會自動保留，付款後終身命盤永久綁定您的帳號）');
@@ -414,6 +422,7 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
     const targetChartId =
       selectedChartId ||
       `order_tianxin_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    const built = buildOrderPayload(targetChartId);
     const res = await createEcpayOrder('life_report', appliedCoupon?.code, {
       chartId: targetChartId,
       chartLabel: `${name.trim() || '善信'}・終身命盤`,
@@ -424,6 +433,10 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
         day,
         gender: gender ?? 'female',
       },
+      pendingPayload: {
+        input: built.input,
+        chessLifeChart: built.chessLifeChart,
+      },
     });
     if (!res.ok || !res.actionUrl || !res.fields || !res.merchantTradeNo) {
       setPayingEcpay(false);
@@ -431,8 +444,7 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
       return;
     }
 
-    // Persist birth input & 32-piece chart across ECPay redirect
-    const built = buildOrderPayload(targetChartId);
+    // Persist birth input & 32-piece chart across ECPay redirect (localStorage + server D1 backup)
     savePendingLifeOrder({
       merchantTradeNo: res.merchantTradeNo,
       input: built.input,
@@ -1111,7 +1123,17 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
               </p>
             </div>
 
-            {/* Pricing & Coupon Redemption Card */}
+            {paidCreditOrder ? (
+              <div className="rounded-2xl bg-emerald-500/12 border border-emerald-400/50 p-4 space-y-1.5">
+                <p className="text-xs font-black text-emerald-300">
+                  ✓ 您的終身命盤款項已確認（NT${paidCreditOrder.amount}）
+                </p>
+                <p className="text-[11px] text-zinc-200 leading-relaxed">
+                  訂單編號 <span className="font-mono text-[#F3D57C]">{paidCreditOrder.merchantTradeNo}</span> 已完成入帳，無需再付款。點擊下方按鈕即可直接啟封您的 18 頁完整終身命盤並永久存入收藏庫！
+                </p>
+              </div>
+            ) : (
+            /* Pricing & Coupon Redemption Card */
             <div className="rounded-2xl bg-gradient-to-b from-[#23141E] to-[#15111A] border border-[#D4AF37]/45 p-4 space-y-3">
               <div className="flex items-end justify-between gap-2">
                 <div>
@@ -1214,6 +1236,7 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
                 </div>
               )}
             </div>
+            )}
           </div>
         )}
       </div>
@@ -1246,7 +1269,9 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
             className="w-full py-3.5 rounded-xl bg-gradient-to-r from-[#D4AF37] via-[#E5C158] to-[#C81E3A] text-white font-black text-sm shadow-xl hover:brightness-110 disabled:opacity-50 transition flex items-center justify-center gap-2"
           >
             <Sparkles className="w-4 h-4" />
-            {redeeming
+            {paidCreditOrder
+              ? '✓ 已確認付款・立即免費啟封終身命盤'
+              : redeeming
               ? '正在核銷優惠碼並啟封終身命盤…'
               : payingEcpay
               ? '正在前往綠界安全結帳頁…'

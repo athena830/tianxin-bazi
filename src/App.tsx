@@ -22,7 +22,10 @@ import { fetchPublicReviews, type PublicReview } from './lib/reviews';
 import {
   clearPendingLifeOrder,
   fetchOrderStatus,
+  fetchPendingLifeUnlocks,
   loadPendingLifeOrder,
+  markLifeOrderClaimed,
+  type PendingLifeUnlockItem,
 } from './lib/payments';
 import type { BirthInput, GeneratedReport } from './types/bazi';
 import type { ChessLifeChart } from './lib/chessEngine';
@@ -202,6 +205,7 @@ export default function App() {
   const [publicReviews, setPublicReviews] = useState<PublicReview[]>([]);
   const [showAllReviews, setShowAllReviews] = useState(false);
   const [authToast, setAuthToast] = useState<string | null>(null);
+  const [paidCreditOrder, setPaidCreditOrder] = useState<PendingLifeUnlockItem | null>(null);
   const [liveCount, setLiveCount] = useState(36);
   const [heroSlide, setHeroSlide] = useState(0);
   const heroCarouselRef = useRef<HTMLDivElement>(null);
@@ -301,8 +305,40 @@ export default function App() {
         }
 
         const cloudReports = await syncReportsFromCloud();
-        const resolvedReports = cloudReports ?? reports;
+        let resolvedReports = cloudReports ?? reports;
         if (cloudReports) setReports(cloudReports);
+
+        // Auto-unlock any paid life_report orders (handles ATM/CVS bank transfers & Admin manual confirmations)
+        const pendingLifeUnlocks = await fetchPendingLifeUnlocks();
+        if (pendingLifeUnlocks.length > 0) {
+          let unlockedAny = false;
+          let fallbackCredit: PendingLifeUnlockItem | null = null;
+          for (const item of pendingLifeUnlocks) {
+            if (item.pendingPayload?.input && item.pendingPayload?.chessLifeChart) {
+              const bazi = calculateBaziChart(item.pendingPayload.input);
+              const baseRep = generateTianxinReport(
+                item.pendingPayload.input,
+                bazi,
+                item.pendingPayload.chessLifeChart
+              );
+              const finalRep = await enhanceReportWithBackendAI(baseRep);
+              saveReport(finalRep);
+              void pushReportToCloud(finalRep);
+              void markLifeOrderClaimed(item.merchantTradeNo, finalRep.id);
+              resolvedReports = [finalRep, ...resolvedReports.filter((r) => r.id !== finalRep.id)];
+              unlockedAny = true;
+            } else if (!fallbackCredit) {
+              fallbackCredit = item;
+            }
+          }
+          if (unlockedAny) {
+            setReports(resolvedReports);
+            showAuthToast('🎉 您的款項已確認，終身命盤已自動開通並存入收藏庫！');
+          }
+          setPaidCreditOrder(fallbackCredit);
+        } else {
+          setPaidCreditOrder(null);
+        }
 
         const cloudCalProfiles = await fetchCalendarProfiles();
         setCalendarProfiles(cloudCalProfiles);
@@ -383,6 +419,7 @@ export default function App() {
     setReports(loadReports());
     setQuickChessList(loadQuickChessList());
     setHiddenItems(loadHiddenItems());
+    setPaidCreditOrder(null);
     showAuthToast('已登出 LINE 帳號');
   };
 
@@ -393,6 +430,10 @@ export default function App() {
     saveReport(finalReport);
     setReports((prev) => [finalReport, ...prev.filter((r) => r.id !== finalReport.id)]);
     void pushReportToCloud(finalReport);
+    if (paidCreditOrder) {
+      void markLifeOrderClaimed(paidCreditOrder.merchantTradeNo, finalReport.id);
+      setPaidCreditOrder(null);
+    }
     setActiveReport(finalReport);
     setReaderPreviewMode(false);
     setView('reader');
@@ -664,6 +705,7 @@ export default function App() {
           lineUser={lineUser}
           initialBirthProfile={prefillBirthProfile}
           savedBirthProfiles={savedBirthProfiles}
+          paidCreditOrder={paidCreditOrder}
           onOpenExistingReport={(chartId) => {
             const found = reports.find((r) => r.id === chartId);
             if (found) {
@@ -776,6 +818,11 @@ export default function App() {
           authLoading={!authLoaded}
           ticketBalance={ticketBalance}
           isAdmin={isAdmin}
+          paidCreditOrder={paidCreditOrder}
+          onClaimPaidCredit={() => {
+            setPrefillBirthProfile(null);
+            setView('onboarding');
+          }}
           onOpenAdmin={() => setAdminModalOpen(true)}
           onLineLogin={startLineLogin}
           onLineLogout={handleLineLogout}
@@ -899,6 +946,26 @@ export default function App() {
       {authToast && (
         <div className="fixed top-16 left-1/2 -translate-x-1/2 z-50 w-[calc(100%-32px)] max-w-[390px] px-4 py-2.5 rounded-2xl bg-[#1A1522]/95 border border-[#06C755]/60 text-xs text-white text-center shadow-2xl">
           {authToast}
+        </div>
+      )}
+
+      {paidCreditOrder && (
+        <div className="px-4 pt-3">
+          <button
+            type="button"
+            onClick={() => {
+              setPrefillBirthProfile(null);
+              setView('onboarding');
+            }}
+            className="w-full text-left rounded-2xl bg-gradient-to-r from-[#2A1B0E] via-[#261420] to-[#1D1224] border-2 border-[#F3D57C]/75 p-3.5 space-y-1 shadow-xl hover:brightness-110 transition"
+          >
+            <p className="text-xs font-black text-[#F3D57C]">
+              🎉 您的終身命盤款項已確認（NT${paidCreditOrder.amount}）
+            </p>
+            <p className="text-[11px] text-zinc-100 leading-relaxed">
+              點擊立即免費啟封您的 18 頁終身命盤（無需再付款），完成後永久保存於收藏庫 ›
+            </p>
+          </button>
         </div>
       )}
 
