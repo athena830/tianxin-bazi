@@ -1080,40 +1080,40 @@ export const AdminConsultPanel: React.FC<AdminConsultPanelProps> = ({ onToast })
             <p className="text-xs font-black text-[#FFE184]">
               ⚡ 批次建立每週固定時段（自動略過重複）
             </p>
-            <div className="grid grid-cols-2 gap-2 text-[11px]">
-              <div className="rounded-lg bg-black/35 border border-white/10 p-2 space-y-1">
-                <p className="text-[10px] font-bold text-zinc-300">週一～週五（平日）</p>
-                <div className="flex items-center gap-1">
+            <div className="space-y-2 text-[11px]">
+              <div className="rounded-lg bg-black/35 border border-white/10 p-2.5 space-y-1.5">
+                <p className="text-[11px] font-bold text-zinc-200">週一～週五（平日）</p>
+                <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
                   <input
                     type="time"
                     value={weekdayStart}
                     onChange={(e) => setWeekdayStart(e.target.value)}
-                    className="w-full px-1.5 py-1 rounded bg-black/50 border border-white/15 text-xs text-white"
+                    className="w-full min-w-0 px-2.5 py-2 rounded-lg bg-black/50 border border-white/15 text-xs text-white"
                   />
-                  <span className="text-zinc-400">~</span>
+                  <span className="text-zinc-400 font-bold">～</span>
                   <input
                     type="time"
                     value={weekdayEnd}
                     onChange={(e) => setWeekdayEnd(e.target.value)}
-                    className="w-full px-1.5 py-1 rounded bg-black/50 border border-white/15 text-xs text-white"
+                    className="w-full min-w-0 px-2.5 py-2 rounded-lg bg-black/50 border border-white/15 text-xs text-white"
                   />
                 </div>
               </div>
-              <div className="rounded-lg bg-black/35 border border-white/10 p-2 space-y-1">
-                <p className="text-[10px] font-bold text-zinc-300">週六、週日（假日）</p>
-                <div className="flex items-center gap-1">
+              <div className="rounded-lg bg-black/35 border border-white/10 p-2.5 space-y-1.5">
+                <p className="text-[11px] font-bold text-zinc-200">週六、週日（假日）</p>
+                <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
                   <input
                     type="time"
                     value={weekendStart}
                     onChange={(e) => setWeekendStart(e.target.value)}
-                    className="w-full px-1.5 py-1 rounded bg-black/50 border border-white/15 text-xs text-white"
+                    className="w-full min-w-0 px-2.5 py-2 rounded-lg bg-black/50 border border-white/15 text-xs text-white"
                   />
-                  <span className="text-zinc-400">~</span>
+                  <span className="text-zinc-400 font-bold">～</span>
                   <input
                     type="time"
                     value={weekendEnd}
                     onChange={(e) => setWeekendEnd(e.target.value)}
-                    className="w-full px-1.5 py-1 rounded bg-black/50 border border-white/15 text-xs text-white"
+                    className="w-full min-w-0 px-2.5 py-2 rounded-lg bg-black/50 border border-white/15 text-xs text-white"
                   />
                 </div>
               </div>
