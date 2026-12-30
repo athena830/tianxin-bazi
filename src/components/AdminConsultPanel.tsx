@@ -289,14 +289,6 @@ export const AdminConsultPanel: React.FC<AdminConsultPanelProps> = ({ onToast })
                   標記已人工退費
                 </button>
               )}
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => void handleAction(selectedId, 'delete_personal_data')}
-                className="py-2 rounded-xl bg-white/8 hover:bg-rose-500/20 text-zinc-300 hover:text-rose-200 text-[11px] font-bold"
-              >
-                依申請刪除個資
-              </button>
             </div>
 
             {/* Live Messages */}
