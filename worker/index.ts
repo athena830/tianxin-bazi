@@ -1654,10 +1654,10 @@ ${body.chessStagesSummary}
         if (!isAdminUser(user.id, env)) {
           return jsonResponse({ error: 'Forbidden' }, 403);
         }
-        const body = (await request.json()) as { mode?: 'add3' | 'reset0' };
-        if (body.mode === 'add3') {
+        const body = (await request.json()) as { mode?: 'add1' | 'add3' | 'reset0' };
+        if (body.mode === 'add1' || body.mode === 'add3') {
           await env.DB.prepare(
-            `UPDATE users SET quick_chess_tickets = quick_chess_tickets + 3 WHERE line_user_id = ?1`
+            `UPDATE users SET quick_chess_tickets = quick_chess_tickets + 1 WHERE line_user_id = ?1`
           )
             .bind(user.id)
             .run();

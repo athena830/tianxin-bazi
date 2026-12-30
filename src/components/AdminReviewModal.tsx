@@ -194,7 +194,7 @@ export const AdminReviewModal: React.FC<AdminReviewModalProps> = ({
     }
     showMsg(
       mode === 'add3'
-        ? '✓ 已補發 3 張測試單卦券給自己！'
+        ? '✓ 已補發 1 張測試單卦券給自己！'
         : '✓ 已將自己的單卦券歸零（可測試缺券畫面）'
     );
   };
@@ -307,7 +307,7 @@ export const AdminReviewModal: React.FC<AdminReviewModalProps> = ({
                 onClick={() => handleSelfTicket('add3')}
                 className="px-2.5 py-1 rounded-lg bg-[#D4AF37]/20 border border-[#D4AF37]/50 text-[#F3D57C] text-[11px] font-bold hover:bg-[#D4AF37]/30 disabled:opacity-50"
               >
-                ＋3 張測試券
+                ＋1 張測試券
               </button>
               <button
                 type="button"
