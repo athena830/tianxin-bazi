@@ -20,6 +20,9 @@ export interface ConsultEnv {
   LINE_OA_CHANNEL_SECRET?: string;
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;
+  RESEND_API_KEY?: string;
+  RESEND_FROM_EMAIL?: string;
+  ADMIN_NOTIFY_EMAIL?: string;
   ADMIN_LINE_USER_IDS?: string;
 }
 
@@ -185,10 +188,99 @@ async function isUserOaFriend(env: ConsultEnv, lineUserId: string): Promise<bool
 }
 
 /**
+ * Optional Email delivery via Resend REST API (requires RESEND_API_KEY secret).
+ * Never throws; returns ok/error cleanly.
+ */
+async function sendResendEmail(
+  env: ConsultEnv,
+  to: string,
+  subject: string,
+  text: string
+): Promise<{ ok: boolean; error?: string }> {
+  const apiKey = (env.RESEND_API_KEY || '').trim();
+  const recipient = (to || '').trim();
+  if (!apiKey || !recipient) return { ok: false, error: 'RESEND_API_KEY or recipient missing' };
+  const from = (env.RESEND_FROM_EMAIL || '天心仙姑通知 <onboarding@resend.dev>').trim();
+  try {
+    const res = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify({
+        from,
+        to: [recipient],
+        subject,
+        text,
+      }),
+    });
+    if (res.ok) return { ok: true };
+    const errText = await res.text().catch(() => '');
+    return { ok: false, error: `Resend HTTP ${res.status}: ${errText.slice(0, 140)}` };
+  } catch (err) {
+    return { ok: false, error: `Resend Network Error: ${String(err).slice(0, 140)}` };
+  }
+}
+
+/**
+ * Notify site admin by email (with idempotent/cooldown key in consult_notification_logs).
+ * Privacy rule: NEVER includes guest birth data or full private question text.
+ */
+async function notifyAdminByEmail(
+  env: ConsultEnv,
+  bookingId: string,
+  eventType: string,
+  subject: string,
+  shortText: string
+): Promise<void> {
+  const apiKey = (env.RESEND_API_KEY || '').trim();
+  if (!apiKey) return;
+  const adminEmail = (env.ADMIN_NOTIFY_EMAIL || 'yurain9283@gmail.com').trim();
+  if (!adminEmail) return;
+
+  try {
+    const existing = await env.DB.prepare(
+      `SELECT id FROM consult_notification_logs WHERE booking_id = ?1 AND event_type = ?2`
+    )
+      .bind(bookingId, eventType)
+      .first<{ id: string }>();
+    if (existing) return;
+  } catch {
+    return;
+  }
+
+  const res = await sendResendEmail(
+    env,
+    adminEmail,
+    subject,
+    `${shortText}\n\n👉 前往仙姑管理後台查看：https://bazi.yuhuang.site`
+  );
+
+  try {
+    await env.DB.prepare(
+      `INSERT OR IGNORE INTO consult_notification_logs (id, booking_id, event_type, channel, status, error_detail, created_at)
+       VALUES (?1, ?2, ?3, 'admin_email', ?4, ?5, ?6)`
+    )
+      .bind(
+        `ntf_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        bookingId,
+        eventType,
+        res.ok ? 'sent' : 'failed',
+        res.ok ? '' : res.error || '',
+        getTaiwanNowIso()
+      )
+      .run();
+  } catch {
+    // ignore log error
+  }
+}
+
+/**
  * Idempotent notification dispatcher:
  * - Never includes birth info or private question text.
  * - Sends LINE OA Push ONLY when user is verified OA friend + Messaging API token exists.
- * - On failure or non-friend, falls back cleanly to in-app (+ Email flag) and logs reason.
+ * - On failure or non-friend, falls back cleanly to in-app (+ Email via Resend if configured) and logs reason.
  */
 export async function sendConsultNotification(
   env: ConsultEnv,
@@ -257,6 +349,23 @@ export async function sendConsultNotification(
       : 'Messaging API Token 尚未設定，改走站內通知' + (email ? '＋Email 備援' : '');
     channel = email ? 'in_app_email' : 'in_app';
     status = 'fallback';
+  }
+
+  // If LINE push wasn't sent and guest provided email + Resend is configured, deliver fallback email!
+  if (status !== 'sent' && email && (env.RESEND_API_KEY || '').trim()) {
+    const mailRes = await sendResendEmail(
+      env,
+      email,
+      '【天心仙姑一對一諮詢】預約狀態通知',
+      `${shortMessage}\n\n👉 返回天心仙姑一對一諮詢：https://bazi.yuhuang.site/consult`
+    );
+    if (mailRes.ok) {
+      channel = 'in_app_email';
+      status = 'sent';
+      errorDetail = errorDetail ? `${errorDetail}（已成功寄出 Email）` : '已成功寄出 Email';
+    } else if (mailRes.error) {
+      errorDetail = `${errorDetail}；Email 發送失敗：${mailRes.error}`;
+    }
   }
 
   try {
@@ -431,6 +540,15 @@ export async function fulfillConsultPayment(
     isDeposit
       ? '【天心仙姑一對一諮詢】您的預約款項已確認入帳，預約正式成立！您可隨時回站查看排隊序位或補充想問的問題。'
       : '【天心仙姑一對一諮詢】您的真人諮詢費已確認入帳，請於預約時段留意通知，仙姑上線會立刻通知您。'
+  );
+
+  // Notify admin by email when booking payment is confirmed (if RESEND_API_KEY configured)
+  await notifyAdminByEmail(
+    env,
+    bookingId,
+    isDeposit ? 'admin_deposit_confirmed' : 'admin_consult_fee_confirmed',
+    isDeposit ? '【天心仙姑後台】有新的一對一諮詢預約成立' : '【天心仙姑後台】客人已付清真人諮詢費',
+    `預約編號：${bookingId}\n狀態：${isDeposit ? '預約費已入帳（預約成立）' : '諮詢費已入帳（可隨時開始真人諮詢）'}`
   );
 
   // Direction 2: Automatically create Studio Google Calendar event upon confirmed booking (idempotent, non-blocking)
@@ -1439,10 +1557,10 @@ export async function handleConsultAuthRoutes(
     if (!content) return jsonRes({ ok: false, error: '請輸入訊息內容' }, 400);
 
     const booking = await env.DB.prepare(
-      `SELECT id, user_id, status FROM consult_bookings WHERE id = ?1`
+      `SELECT id, user_id, nickname, topic, status FROM consult_bookings WHERE id = ?1`
     )
       .bind(bookingId)
-      .first<{ id: string; user_id: string; status: string }>();
+      .first<{ id: string; user_id: string; nickname: string; topic: string; status: string }>();
     if (!booking || booking.user_id !== user.id) {
       return jsonRes({ ok: false, error: '找不到您的預約紀錄' }, 404);
     }
@@ -1458,6 +1576,16 @@ export async function handleConsultAuthRoutes(
     )
       .bind(userMsgId, bookingId, content, now)
       .run();
+
+    // Notify admin by email (5-minute cooldown bucket per booking so active chat doesn't spam inbox)
+    const cooldownBucket = Math.floor(Date.now() / (5 * 60 * 1000));
+    await notifyAdminByEmail(
+      env,
+      bookingId,
+      `admin_user_msg_${cooldownBucket}`,
+      `【天心仙姑後台】客人「${booking.nickname || '善信'}」傳來新訊息`,
+      `客人暱稱：${booking.nickname || '善信'}\n諮詢主題：${booking.topic || '未分類'}\n預約編號：${bookingId}\n（基於隱私保護，訊息內容請登入後台查看）`
+    );
 
     // STRICT AI HELPER RULE: When not in live session with 天心仙姑, helper NEVER divines or answers — only records!
     let helperReply: { id: string; senderRole: string; content: string; createdAt: string } | null =
@@ -1524,6 +1652,35 @@ export async function handleConsultAuthRoutes(
       for (const n of notifRows.results) {
         const bid = String(n.booking_id);
         if (!notifByBooking.has(bid)) notifByBooking.set(bid, n);
+      }
+
+      // Fetch latest message & user message count per booking for live admin alerts
+      const msgStatsRows = await env.DB.prepare(
+        `SELECT booking_id,
+                COUNT(*) AS total_msgs,
+                SUM(CASE WHEN sender_role = 'user' THEN 1 ELSE 0 END) AS user_msg_count,
+                MAX(CASE WHEN sender_role = 'user' THEN created_at ELSE NULL END) AS last_user_msg_at,
+                MAX(created_at) AS last_msg_at
+         FROM consult_messages
+         GROUP BY booking_id`
+      ).all<{
+        booking_id: string;
+        total_msgs: number;
+        user_msg_count: number;
+        last_user_msg_at: string | null;
+        last_msg_at: string | null;
+      }>();
+      const msgStatsByBooking = new Map<
+        string,
+        { totalMsgs: number; userMsgCount: number; lastUserMsgAt: string; lastMsgAt: string }
+      >();
+      for (const m of msgStatsRows.results) {
+        msgStatsByBooking.set(String(m.booking_id), {
+          totalMsgs: Number(m.total_msgs || 0),
+          userMsgCount: Number(m.user_msg_count || 0),
+          lastUserMsgAt: m.last_user_msg_at || '',
+          lastMsgAt: m.last_msg_at || '',
+        });
       }
 
       // Check Messaging API quota honestly
@@ -1688,6 +1845,10 @@ export async function handleConsultAuthRoutes(
       return jsonRes({
         ok: true,
         oaQuotaStatus,
+        emailAlertStatus: {
+          configured: Boolean((env.RESEND_API_KEY || '').trim()),
+          adminEmail: (env.ADMIN_NOTIFY_EMAIL || 'yurain9283@gmail.com').trim(),
+        },
         gcalStatus: {
           oauthConfigured: Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET),
           connected: gcalConfig.connected === 1,
@@ -1727,6 +1888,7 @@ export async function handleConsultAuthRoutes(
         // Privacy rule: list view NEVER exposes full birth date/time or full question text!
         bookings: bookingRows.results.map((b) => {
           const lastNotif = notifByBooking.get(String(b.id));
+          const msgStat = msgStatsByBooking.get(String(b.id));
           return {
             id: b.id,
             userId: b.user_id,
@@ -1748,6 +1910,8 @@ export async function handleConsultAuthRoutes(
             refundStatus: b.refund_status || '',
             isOaFriend: b.oa_is_friend === 1,
             hasEmail: Boolean(b.email),
+            userMsgCount: msgStat?.userMsgCount ?? 0,
+            lastUserMsgAt: msgStat?.lastUserMsgAt ?? '',
             lastNotification: lastNotif
               ? {
                   eventType: lastNotif.event_type,

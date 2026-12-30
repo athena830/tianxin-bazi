@@ -20,6 +20,9 @@ export interface Env {
   LINE_OA_CHANNEL_SECRET?: string;
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;
+  RESEND_API_KEY?: string;
+  RESEND_FROM_EMAIL?: string;
+  ADMIN_NOTIFY_EMAIL?: string;
   SESSION_SECRET?: string;
   GEMINI_API_KEY?: string;
   ADMIN_LINE_USER_IDS?: string;

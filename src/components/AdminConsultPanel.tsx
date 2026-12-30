@@ -1,5 +1,16 @@
-import React, { useEffect, useState } from 'react';
-import { Calendar, Check, Lock, MessageCircle, Plus, Send, Settings, UserCheck } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Bell, BellOff, Calendar, Check, Lock, Mail, MessageCircle, Plus, Send, Settings, UserCheck } from 'lucide-react';
+import {
+  clearPageTitleFlash,
+  flashPageTitle,
+  getBrowserNotifPermission,
+  getSoundEnabled,
+  playNotifyChime,
+  requestBrowserNotifPermission,
+  sendBrowserNotification,
+  setSoundEnabled,
+  unlockNotifyAudio,
+} from '../lib/notifySound';
 import {
   createAdminConsultSlot,
   disconnectAdminGcal,
@@ -54,11 +65,79 @@ export const AdminConsultPanel: React.FC<AdminConsultPanelProps> = ({ onToast })
   const [replyText, setReplyText] = useState('');
   const [busy, setBusy] = useState(false);
 
-  const loadOverview = async () => {
-    setLoading(true);
+  // Live sound / desktop notification / unread tracking
+  const [soundOn, setSoundOn] = useState<boolean>(() => getSoundEnabled());
+  const [notifPerm, setNotifPerm] = useState<NotificationPermission | 'unsupported'>(() =>
+    getBrowserNotifPermission()
+  );
+  const [unreadBookingIds, setUnreadBookingIds] = useState<Record<string, boolean>>({});
+  const [liveAlertText, setLiveAlertText] = useState<string>('');
+  const prevBookingMapRef = useRef<Map<string, number> | null>(null);
+  const prevDetailMsgCountRef = useRef<number | null>(null);
+  const chatScrollRef = useRef<HTMLDivElement | null>(null);
+
+  const loadOverview = async (silent = false) => {
+    if (!silent) setLoading(true);
     const data = await fetchAdminConsultOverview();
+    if (!data) {
+      if (!silent) setLoading(false);
+      return;
+    }
+
+    // Detect brand new bookings or new customer messages on background polls
+    if (prevBookingMapRef.current) {
+      const prevMap = prevBookingMapRef.current;
+      let hasNewBooking = false;
+      let newMsgNickname = '';
+      const newlyUnread: string[] = [];
+
+      for (const b of data.bookings) {
+        const count = b.userMsgCount ?? 0;
+        if (!prevMap.has(b.id)) {
+          hasNewBooking = true;
+          newlyUnread.push(b.id);
+        } else {
+          const prevCount = prevMap.get(b.id) ?? 0;
+          if (count > prevCount) {
+            newMsgNickname = b.nickname || b.lineName || '善信';
+            if (b.id !== selectedId) newlyUnread.push(b.id);
+          }
+        }
+      }
+
+      if (newlyUnread.length > 0) {
+        setUnreadBookingIds((prev) => {
+          const next = { ...prev };
+          for (const id of newlyUnread) next[id] = true;
+          return next;
+        });
+      }
+
+      if (hasNewBooking) {
+        playNotifyChime('booking');
+        flashPageTitle('【🔔 新預約】');
+        setLiveAlertText('收到新的一對一諮詢預約！');
+        sendBrowserNotification('天心仙姑後台｜新預約', '有客人送出新的一對一諮詢預約，請查看後台。', 'tx-new-booking');
+      } else if (newMsgNickname) {
+        playNotifyChime('message');
+        flashPageTitle('【🔔 新訊息】');
+        setLiveAlertText(`客人「${newMsgNickname}」傳來新訊息！`);
+        sendBrowserNotification(
+          '天心仙姑後台｜客人新訊息',
+          `客人「${newMsgNickname}」剛剛傳了新訊息，請點擊查看回覆。`,
+          'tx-new-msg'
+        );
+      }
+    }
+
+    const nextMap = new Map<string, number>();
+    for (const b of data.bookings) {
+      nextMap.set(b.id, b.userMsgCount ?? 0);
+    }
+    prevBookingMapRef.current = nextMap;
+
     setOverview(data);
-    if (data?.settings) {
+    if (!silent && data.settings) {
       setDepositPrice(String(data.settings.depositPrice));
       setConsultPrice(String(data.settings.consultPrice));
       setOvertimePrice(String(data.settings.overtimePrice));
@@ -66,33 +145,102 @@ export const AdminConsultPanel: React.FC<AdminConsultPanelProps> = ({ onToast })
       setClosedMode(data.settings.closedMode);
       setClosedMessage(data.settings.closedMessage);
     }
-    if (data?.gcalStatus) {
+    if (!silent && data.gcalStatus) {
       setSelectedCalId(data.gcalStatus.calendarId || '');
       setGcalBufferMin(String(data.gcalStatus.bufferMinutes ?? 10));
       setGcalRemDay(String(data.gcalStatus.reminderDayBefore ?? 1440));
       setGcalRemHour(String(data.gcalStatus.reminderHourBefore ?? 60));
     }
-    setLoading(false);
+    if (!silent) setLoading(false);
   };
 
   useEffect(() => {
-    void loadOverview();
+    void loadOverview(false);
+    const t = setInterval(() => void loadOverview(true), 6000);
+    const onFocus = () => clearPageTitleFlash();
+    window.addEventListener('focus', onFocus);
+    return () => {
+      clearInterval(t);
+      window.removeEventListener('focus', onFocus);
+      clearPageTitleFlash();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const loadDetail = async (id: string) => {
-    setSelectedId(id);
+  const loadDetail = async (id: string, isPoll = false) => {
+    if (!isPoll) {
+      setSelectedId(id);
+      prevDetailMsgCountRef.current = null;
+      setUnreadBookingIds((prev) => {
+        if (!prev[id]) return prev;
+        const next = { ...prev };
+        delete next[id];
+        return next;
+      });
+      setLiveAlertText('');
+      clearPageTitleFlash();
+    }
     const res = await fetchAdminConsultBookingDetail(id);
     if (res?.ok && res.booking) {
+      const nextMsgs = res.messages || [];
+      if (isPoll && prevDetailMsgCountRef.current !== null && nextMsgs.length > prevDetailMsgCountRef.current) {
+        const added = nextMsgs.slice(prevDetailMsgCountRef.current);
+        if (added.some((m) => m.senderRole === 'user')) {
+          playNotifyChime('message');
+          flashPageTitle('【🔔 客人新訊息】');
+          const nick = String(res.booking.nickname || '善信');
+          setLiveAlertText(`客人「${nick}」傳來新訊息！`);
+          sendBrowserNotification(
+            '天心仙姑後台｜客人新訊息',
+            `客人「${nick}」剛剛在對話室傳了新訊息。`,
+            `tx-msg-${id}`
+          );
+        }
+      }
+      prevDetailMsgCountRef.current = nextMsgs.length;
       setDetailBooking(res.booking);
-      setDetailMsgs(res.messages || []);
+      setDetailMsgs(nextMsgs);
     }
   };
 
   useEffect(() => {
     if (!selectedId) return;
-    const t = setInterval(() => void loadDetail(selectedId), 5000);
+    const t = setInterval(() => void loadDetail(selectedId, true), 3000);
     return () => clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedId]);
+
+  useEffect(() => {
+    if (chatScrollRef.current) {
+      chatScrollRef.current.scrollTop = chatScrollRef.current.scrollHeight;
+    }
+  }, [detailMsgs.length]);
+
+  const handleToggleSound = () => {
+    unlockNotifyAudio();
+    const next = !soundOn;
+    setSoundOn(next);
+    setSoundEnabled(next);
+    if (next) {
+      playNotifyChime('message', true);
+      onToast('🔔 已開啟新訊息提示音（已播放試聽）');
+    } else {
+      onToast('🔕 已暫時靜音');
+    }
+  };
+
+  const handleEnableBrowserNotif = async () => {
+    unlockNotifyAudio();
+    const perm = await requestBrowserNotifPermission();
+    setNotifPerm(perm);
+    if (perm === 'granted') {
+      playNotifyChime('booking');
+      sendBrowserNotification('天心仙姑後台', '桌面通知已開啟！有新訊息或新預約會立刻彈出提醒。', 'tx-test');
+      onToast('✓ 桌面通知已開啟！');
+    } else if (perm === 'denied') {
+      onToast('瀏覽器已封鎖通知，請從網址列左側鎖頭圖示開啟通知權限');
+    }
+  };
 
   const handleSaveSettings = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -165,7 +313,72 @@ export const AdminConsultPanel: React.FC<AdminConsultPanelProps> = ({ onToast })
   }
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-3" onClick={() => unlockNotifyAudio()}>
+      {/* Live Alert Banner when a new booking/message arrives */}
+      {liveAlertText && (
+        <div className="rounded-xl bg-gradient-to-r from-[#C81E3A] to-[#8F152B] border border-[#FFE184]/60 px-3 py-2 flex items-center justify-between gap-2 animate-pulse">
+          <span className="text-xs font-black text-white flex items-center gap-1.5">
+            <Bell className="w-3.5 h-3.5 text-[#FFE184]" /> {liveAlertText}
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              setLiveAlertText('');
+              clearPageTitleFlash();
+            }}
+            className="text-[10px] px-2 py-0.5 rounded bg-black/30 text-white font-bold"
+          >
+            知道了
+          </button>
+        </div>
+      )}
+
+      {/* Sound / Desktop / Email Alert Control Strip */}
+      <div className="rounded-xl bg-[#191524] border border-white/12 p-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            onClick={handleToggleSound}
+            className={`px-2.5 py-1 rounded-lg font-bold flex items-center gap-1 border transition ${
+              soundOn
+                ? 'bg-emerald-500/20 text-emerald-200 border-emerald-400/35'
+                : 'bg-white/8 text-zinc-400 border-white/10'
+            }`}
+          >
+            {soundOn ? <Bell className="w-3 h-3" /> : <BellOff className="w-3 h-3" />}
+            提示音：{soundOn ? '開' : '關'}
+          </button>
+          {notifPerm !== 'unsupported' && (
+            <button
+              type="button"
+              onClick={() => void handleEnableBrowserNotif()}
+              className={`px-2.5 py-1 rounded-lg font-bold border transition ${
+                notifPerm === 'granted'
+                  ? 'bg-sky-500/20 text-sky-200 border-sky-400/35'
+                  : 'bg-amber-500/15 text-amber-200 border-amber-400/30 hover:bg-amber-500/25'
+              }`}
+            >
+              {notifPerm === 'granted' ? '✓ 桌面通知已開' : '開啟桌面通知'}
+            </button>
+          )}
+        </div>
+        {overview?.emailAlertStatus && (
+          <span
+            className={`px-2 py-0.5 rounded-full text-[10px] font-bold flex items-center gap-1 ${
+              overview.emailAlertStatus.configured
+                ? 'bg-emerald-500/20 text-emerald-300'
+                : 'bg-white/8 text-zinc-400'
+            }`}
+            title={`站長通知信箱：${overview.emailAlertStatus.adminEmail}`}
+          >
+            <Mail className="w-3 h-3" />
+            {overview.emailAlertStatus.configured
+              ? `Email 通知已開`
+              : 'Email 通知未設 (RESEND_API_KEY)'}
+          </span>
+        )}
+      </div>
+
       {/* OA Quota & Status */}
       {overview && (
         <div className="rounded-xl bg-[#191524] border border-white/12 p-3 text-[11px] space-y-1">
@@ -292,7 +505,10 @@ export const AdminConsultPanel: React.FC<AdminConsultPanelProps> = ({ onToast })
             </div>
 
             {/* Live Messages */}
-            <div className="rounded-xl bg-black/40 border border-white/10 p-3 space-y-2 max-h-60 overflow-y-auto">
+            <div
+              ref={chatScrollRef}
+              className="rounded-xl bg-black/40 border border-white/10 p-3 space-y-2 max-h-60 overflow-y-auto"
+            >
               {detailMsgs.map((m) => (
                 <div key={m.id} className="text-xs leading-relaxed">
                   <span
@@ -334,15 +550,26 @@ export const AdminConsultPanel: React.FC<AdminConsultPanelProps> = ({ onToast })
             {!overview?.bookings.length ? (
               <p className="text-center text-xs text-zinc-400 py-8">目前還沒有一對一諮詢預約</p>
             ) : (
-              overview.bookings.map((b) => (
+              overview.bookings.map((b) => {
+                const hasUnread = Boolean(unreadBookingIds[b.id]);
+                return (
                 <button
                   key={b.id}
                   type="button"
                   onClick={() => void loadDetail(b.id)}
-                  className="w-full text-left rounded-xl bg-[#191622] border border-white/12 hover:border-[#D4AF37]/50 p-3 space-y-1 transition"
+                  className={`w-full text-left rounded-xl bg-[#191622] border p-3 space-y-1 transition ${
+                    hasUnread
+                      ? 'border-[#FFE184] bg-[#2A1624] shadow-lg shadow-[#C81E3A]/20'
+                      : 'border-white/12 hover:border-[#D4AF37]/50'
+                  }`}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-bold text-white">
+                    <span className="text-xs font-bold text-white flex items-center gap-1.5">
+                      {hasUnread && (
+                        <span className="px-1.5 py-0.5 rounded bg-[#C81E3A] text-white text-[9px] font-black">
+                          🔔 新訊息
+                        </span>
+                      )}
                       {b.nickname}（LINE：{b.lineName}）· {b.topic}
                     </span>
                     <span className="text-[10px] px-2 py-0.5 rounded-full bg-white/10 text-[#F3D57C] font-bold">
@@ -360,7 +587,8 @@ export const AdminConsultPanel: React.FC<AdminConsultPanelProps> = ({ onToast })
                     </p>
                   )}
                 </button>
-              ))
+                );
+              })
             )}
           </div>
         )

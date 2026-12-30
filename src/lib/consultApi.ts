@@ -103,6 +103,10 @@ export interface AdminConsultOverview {
     monthlyUsed: number | null;
     note: string;
   };
+  emailAlertStatus?: {
+    configured: boolean;
+    adminEmail: string;
+  };
   gcalStatus?: {
     oauthConfigured: boolean;
     connected: boolean;
@@ -174,6 +178,8 @@ export interface AdminConsultOverview {
     refundStatus: string;
     isOaFriend: boolean;
     hasEmail: boolean;
+    userMsgCount?: number;
+    lastUserMsgAt?: string;
     lastNotification: {
       eventType: string;
       channel: string;

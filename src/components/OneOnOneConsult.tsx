@@ -2,6 +2,8 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowLeft,
+  Bell,
+  BellOff,
   Calendar,
   CheckCircle2,
   Clock,
@@ -12,6 +14,15 @@ import {
   Sparkles,
   UserCheck,
 } from 'lucide-react';
+import {
+  clearPageTitleFlash,
+  flashPageTitle,
+  getSoundEnabled,
+  playNotifyChime,
+  sendBrowserNotification,
+  setSoundEnabled,
+  unlockNotifyAudio,
+} from '../lib/notifySound';
 import type { LineUser } from '../lib/auth';
 import type { GeneratedReport } from '../types/bazi';
 import {
@@ -191,22 +202,44 @@ export const OneOnOneConsult: React.FC<OneOnOneConsultProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lineUser?.id, initialBookingId]);
 
-  // Poll live status & messages every 5s in waiting/session room
+  const [soundOn, setSoundOn] = useState<boolean>(() => getSoundEnabled());
+  const prevMsgCountRef = useRef<number | null>(null);
+
+  // Poll live status & messages every 3s in waiting/session room
   useEffect(() => {
     if (step !== 'room' || !activeBookingId || !lineUser) return;
     let active = true;
-    const poll = async () => {
+    prevMsgCountRef.current = null;
+    const poll = async (isInitial: boolean) => {
       const detail = await fetchConsultBookingDetail(activeBookingId);
       if (!active || !detail?.ok || !detail.booking) return;
+      const nextMsgs = detail.messages || [];
+      if (!isInitial && prevMsgCountRef.current !== null && nextMsgs.length > prevMsgCountRef.current) {
+        const added = nextMsgs.slice(prevMsgCountRef.current);
+        if (added.some((m) => m.senderRole === 'xiangu' || m.senderRole === 'system')) {
+          playNotifyChime('message');
+          flashPageTitle('【✨ 仙姑回覆】');
+          sendBrowserNotification(
+            '天心仙姑一對一諮詢',
+            '天心仙姑剛剛傳來新訊息，快回到對話室查看！',
+            `tx-guest-${activeBookingId}`
+          );
+        }
+      }
+      prevMsgCountRef.current = nextMsgs.length;
       setActiveBooking(detail.booking);
-      setMessages(detail.messages || []);
+      setMessages(nextMsgs);
       if (typeof detail.queuePosition === 'number') setQueuePosition(detail.queuePosition);
     };
-    void poll();
-    const timer = setInterval(() => void poll(), 5000);
+    void poll(true);
+    const timer = setInterval(() => void poll(false), 3000);
+    const onFocus = () => clearPageTitleFlash();
+    window.addEventListener('focus', onFocus);
     return () => {
       active = false;
       clearInterval(timer);
+      window.removeEventListener('focus', onFocus);
+      clearPageTitleFlash();
     };
   }, [step, activeBookingId, lineUser]);
 
@@ -1001,7 +1034,28 @@ export const OneOnOneConsult: React.FC<OneOnOneConsultProps> = ({
           </div>
         ) : (
           /* STEP 4: WAITING ROOM & LIVE TEXT CHAT WITH 天心仙姑本人 */
-          <div className="space-y-4">
+          <div className="space-y-4" onClick={() => unlockNotifyAudio()}>
+            {/* Sound toggle bar for guest */}
+            <div className="flex items-center justify-end">
+              <button
+                type="button"
+                onClick={() => {
+                  unlockNotifyAudio();
+                  const next = !soundOn;
+                  setSoundOn(next);
+                  setSoundEnabled(next);
+                  if (next) playNotifyChime('message', true);
+                }}
+                className={`text-[11px] px-2.5 py-1 rounded-full font-bold flex items-center gap-1 border transition ${
+                  soundOn
+                    ? 'bg-emerald-500/15 text-emerald-200 border-emerald-400/35'
+                    : 'bg-white/8 text-zinc-400 border-white/10'
+                }`}
+              >
+                {soundOn ? <Bell className="w-3 h-3" /> : <BellOff className="w-3 h-3" />}
+                新訊息提示音：{soundOn ? '開' : '關'}
+              </button>
+            </div>
             {/* Live Mode Banner */}
             {activeBooking?.status === 'in_session' ? (
               <div className="rounded-2xl bg-gradient-to-r from-[#5A1123] via-[#3A101E] to-[#261224] border-2 border-[#F3D57C] p-4 flex items-center justify-between gap-2 shadow-xl">
