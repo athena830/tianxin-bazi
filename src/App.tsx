@@ -8,6 +8,7 @@ import {
   Flame,
   Heart,
   Home,
+  MessageCircle,
   Sparkles,
   Star,
   UserCheck,
@@ -1332,45 +1333,6 @@ export default function App() {
         </div>
       </section>
 
-      {/* One-on-One Consultation Entry Card (No unapproved prices displayed!) */}
-      <section className="px-4 pt-5">
-        <button
-          type="button"
-          onClick={() => {
-            setActiveConsultBookingId(null);
-            setView('consult');
-          }}
-          className="w-full text-left rounded-2xl bg-gradient-to-r from-[#231420] via-[#1B1325] to-[#17121E] border border-[#D4AF37]/45 hover:border-[#F3D57C] p-4 space-y-2 shadow-xl transition"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <span className="font-serif-tc text-sm font-black text-[#F3D57C]">
-              🕯️ 專人一對一諮詢（天心仙姑本人親回）
-            </span>
-            <span
-              className={`text-[10px] px-2 py-0.5 rounded-full font-bold border shrink-0 ${
-                consultPublic?.availability === 'closed'
-                  ? 'bg-zinc-700/60 text-zinc-200 border-zinc-500/40'
-                  : consultPublic?.availability === 'full'
-                  ? 'bg-amber-500/20 text-amber-200 border-amber-400/40'
-                  : 'bg-emerald-500/20 text-emerald-200 border-emerald-400/40'
-              }`}
-            >
-              {consultPublic?.availability === 'closed'
-                ? '仙姑閉關中'
-                : consultPublic?.availability === 'full'
-                ? '今日額滿・可候補'
-                : '名額有限・先搶先贏'}
-            </span>
-          </div>
-          <p className="text-xs text-zinc-200 leading-relaxed">
-            AI 小幫手先在門口幫你登記問題與排時段，等天心仙姑本人有空即切換真人一對一文字回覆。
-          </p>
-          <p className="text-[11px] text-[#FF9BB0] font-bold">
-            進入小幫手接待廳 ›
-          </p>
-        </button>
-      </section>
-
       {/* 4 Chapters Feature Strip */}
       <section className="px-4 pt-7 space-y-3">
         <div className="flex items-center justify-between">
@@ -1568,16 +1530,57 @@ export default function App() {
         <SiteFooter onNavigateLegal={handleNavigateLegal} hasBottomNav />
       </div>
 
-      {/* Floating Temple Worship Shortcut Widget */}
-      <a
-        href="https://yuhuang.site"
-        target="_blank"
-        rel="noreferrer"
-        title="前往 玉皇宮 yuhuang.site"
-        className="fixed bottom-24 right-4 sm:right-[calc(50%-200px)] z-30 flex items-center gap-1.5 px-3.5 py-2.5 rounded-full bg-gradient-to-r from-[#C81E3A] to-[#8C1025] border border-[#D4AF37]/50 text-white text-xs font-bold shadow-[0_0_24px_rgba(200,30,58,0.6)] hover:scale-105 transition"
-      >
-        <span>🏮</span> 今日參拜・玉皇宮
-      </a>
+      {/* Floating Right-Bottom Widgets: 1-on-1 Consult Chat Bubble (top) + Temple Worship (bottom) */}
+      <div className="fixed bottom-24 right-4 sm:right-[calc(50%-200px)] z-30 flex flex-col items-end gap-2.5">
+        <button
+          type="button"
+          onClick={() => {
+            setActiveConsultBookingId(null);
+            setView('consult');
+          }}
+          title="專人一對一諮詢（天心仙姑本人親回）"
+          className="group relative min-w-[126px] flex items-center gap-2 pl-2.5 pr-3.5 py-2 rounded-full bg-gradient-to-r from-[#2A1424] to-[#1A1328] border border-[#F3D57C]/65 text-white shadow-[0_0_24px_rgba(212,175,55,0.45)] hover:scale-105 active:scale-95 transition"
+        >
+          <span className="relative flex items-center justify-center w-7 h-7 rounded-full bg-gradient-to-br from-[#F3D57C] to-[#C89B2B] text-[#190D10] shadow-inner shrink-0">
+            <MessageCircle className="w-4 h-4 fill-[#190D10]/15" />
+            <span
+              className={`absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 border-[#1F1322] ${
+                consultPublic?.availability === 'closed'
+                  ? 'bg-zinc-400'
+                  : consultPublic?.availability === 'full'
+                  ? 'bg-amber-400'
+                  : 'bg-emerald-400 animate-pulse'
+              }`}
+            />
+          </span>
+          <div className="text-left leading-tight">
+            <span className="block text-xs font-black text-[#F3D57C]">專人諮詢</span>
+            <span className="block text-[9px] text-zinc-300">
+              {consultPublic?.availability === 'closed'
+                ? '閉關中'
+                : consultPublic?.availability === 'full'
+                ? '可候補'
+                : '仙姑親回'}
+            </span>
+          </div>
+        </button>
+
+        <a
+          href="https://yuhuang.site"
+          target="_blank"
+          rel="noreferrer"
+          title="前往 玉皇宮 yuhuang.site"
+          className="min-w-[126px] flex items-center gap-2 pl-2.5 pr-3.5 py-2 rounded-full bg-gradient-to-r from-[#C81E3A] to-[#8C1025] border border-[#D4AF37]/55 text-white shadow-[0_0_24px_rgba(200,30,58,0.6)] hover:scale-105 active:scale-95 transition"
+        >
+          <span className="flex items-center justify-center w-7 h-7 rounded-full bg-black/25 border border-[#F3D57C]/40 text-sm shrink-0">
+            🏮
+          </span>
+          <div className="text-left leading-tight">
+            <span className="block text-xs font-black text-white">今日參拜</span>
+            <span className="block text-[9px] text-[#FFE184]">玉皇宮</span>
+          </div>
+        </a>
+      </div>
 
       {/* Floating Bottom Pill Navigation */}
       <BottomNav
