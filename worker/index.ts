@@ -4,12 +4,20 @@ import {
   LOVE_PRODUCT_PRICING,
   QUICK_CHESS_TICKET_PRICING,
 } from '../src/lib/pricing';
+import {
+  fulfillConsultPayment,
+  getConsultSettings,
+  handleConsultAuthRoutes,
+  handleConsultPublicRoutes,
+} from './consultRoutes';
 
 export interface Env {
   DB: D1Database;
   ASSETS: Fetcher;
   LINE_CHANNEL_ID?: string;
   LINE_CHANNEL_SECRET?: string;
+  LINE_OA_CHANNEL_ACCESS_TOKEN?: string;
+  LINE_OA_CHANNEL_SECRET?: string;
   SESSION_SECRET?: string;
   GEMINI_API_KEY?: string;
   ADMIN_LINE_USER_IDS?: string;
@@ -484,6 +492,12 @@ async function fulfillPaidEcpayOrder(
   // Single SQLite transaction: if any statement fails, order.fulfilled rolls back to 0 so retry succeeds
   const results = await env.DB.batch(stmts);
   if ((results[0]?.meta?.changes ?? 0) === 1) {
+    if (
+      (order.product_type === 'consult_deposit' || order.product_type === 'consult_fee') &&
+      order.chart_id
+    ) {
+      await fulfillConsultPayment(env, order.product_type, order.chart_id, paymentType);
+    }
     console.log(
       JSON.stringify({
         event: 'ecpay_order_fulfilled',
@@ -527,6 +541,7 @@ const ALLOWED_RETURN_PATHS = new Set([
   '/library',
   '/calendar',
   '/love',
+  '/consult',
   '/pricing',
   '/terms',
   '/privacy',
@@ -1317,6 +1332,10 @@ ${body.chessStagesSummary}
         return new Response(null, { status: 302, headers });
       }
 
+      // === PUBLIC 1-ON-1 CONSULTATION ROUTES & LINE OA WEBHOOK ===
+      const publicConsultRes = await handleConsultPublicRoutes(request, env, pathname);
+      if (publicConsultRes) return publicConsultRes;
+
       if (pathname === '/api/auth/logout' && request.method === 'POST') {
         return jsonResponse(
           { ok: true },
@@ -1332,6 +1351,16 @@ ${body.chessStagesSummary}
       if (!user) {
         return jsonResponse({ error: 'Unauthorized', requireLogin: true, items: [] }, 401);
       }
+
+      // === AUTHENTICATED & ADMIN 1-ON-1 CONSULTATION ROUTES ===
+      const authConsultRes = await handleConsultAuthRoutes(
+        request,
+        env,
+        pathname,
+        user,
+        isAdminUser(user.id, env)
+      );
+      if (authConsultRes) return authConsultRes;
 
       // === REPORTS (Scoped strictly to user.id) ===
       if (pathname === '/api/reports' && request.method === 'GET') {
@@ -1682,6 +1711,44 @@ ${body.chessStagesSummary}
           orderChartLabel = (body.chartLabel || '').trim().slice(0, 60);
           amount = LOVE_PRODUCT_PRICING.CURRENT_PRICE;
           itemName = '天心仙姑感情正緣解盤';
+        } else if (productType === 'consult_deposit' || productType === 'consult_fee') {
+          const cSettings = await getConsultSettings(env);
+          if (cSettings.prices_approved !== 1) {
+            return jsonResponse(
+              { ok: false, error: '專人一對一諮詢費用待站長核准定價後開放付款' },
+              403
+            );
+          }
+          const bookingId = (body.chartId || '').trim().slice(0, 100);
+          if (!bookingId) {
+            return jsonResponse({ ok: false, error: '缺少預約編號' }, 400);
+          }
+          const bk = await env.DB.prepare(
+            `SELECT id, user_id, nickname, deposit_amount, consult_amount FROM consult_bookings WHERE id = ?1`
+          )
+            .bind(bookingId)
+            .first<{
+              id: string;
+              user_id: string;
+              nickname: string;
+              deposit_amount: number;
+              consult_amount: number;
+            }>();
+          if (!bk || bk.user_id !== user.id) {
+            return jsonResponse({ ok: false, error: '找不到屬於您的預約紀錄' }, 404);
+          }
+          orderChartId = bookingId;
+          orderChartLabel =
+            (body.chartLabel || '').trim().slice(0, 60) ||
+            `${bk.nickname}・${productType === 'consult_fee' ? '一對一諮詢費' : '一對一預約費'}`;
+          amount =
+            productType === 'consult_fee'
+              ? bk.consult_amount || cSettings.consult_price
+              : bk.deposit_amount || cSettings.deposit_price;
+          itemName =
+            productType === 'consult_fee'
+              ? '天心仙姑專人一對一諮詢費'
+              : '天心仙姑專人一對一預約費';
         } else {
           return jsonResponse({ error: 'Invalid mode' }, 400);
         }
@@ -1799,7 +1866,9 @@ ${body.chessStagesSummary}
             | 'calendar_2027'
             | 'quick_chess_2pack'
             | 'quick_chess_3pack'
-            | 'love_report';
+            | 'love_report'
+            | 'consult_deposit'
+            | 'consult_fee';
           couponCode?: string;
           chartId?: string;
           chartLabel?: string;
@@ -1822,7 +1891,9 @@ ${body.chessStagesSummary}
           rawProductType !== 'calendar_2027' &&
           rawProductType !== 'quick_chess_2pack' &&
           rawProductType !== 'quick_chess_3pack' &&
-          rawProductType !== 'love_report'
+          rawProductType !== 'love_report' &&
+          rawProductType !== 'consult_deposit' &&
+          rawProductType !== 'consult_fee'
         ) {
           return jsonResponse({ ok: false, error: '無效的商品項目' }, 400);
         }
@@ -2086,6 +2157,44 @@ ${body.chessStagesSummary}
           orderChartLabel = (body.chartLabel || '').trim().slice(0, 60);
           amount = LOVE_PRODUCT_PRICING.CURRENT_PRICE;
           itemName = '天心仙姑感情正緣解盤';
+        } else if (productType === 'consult_deposit' || productType === 'consult_fee') {
+          const cSettings = await getConsultSettings(env);
+          if (cSettings.prices_approved !== 1) {
+            return jsonResponse(
+              { ok: false, error: '專人一對一諮詢費用待站長核准定價後開放付款' },
+              403
+            );
+          }
+          const bookingId = (body.chartId || '').trim().slice(0, 100);
+          if (!bookingId) {
+            return jsonResponse({ ok: false, error: '缺少預約編號' }, 400);
+          }
+          const bk = await env.DB.prepare(
+            `SELECT id, user_id, nickname, deposit_amount, consult_amount FROM consult_bookings WHERE id = ?1`
+          )
+            .bind(bookingId)
+            .first<{
+              id: string;
+              user_id: string;
+              nickname: string;
+              deposit_amount: number;
+              consult_amount: number;
+            }>();
+          if (!bk || bk.user_id !== user.id) {
+            return jsonResponse({ ok: false, error: '找不到屬於您的預約紀錄' }, 404);
+          }
+          orderChartId = bookingId;
+          orderChartLabel =
+            (body.chartLabel || '').trim().slice(0, 60) ||
+            `${bk.nickname}・${productType === 'consult_fee' ? '一對一諮詢費' : '一對一預約費'}`;
+          amount =
+            productType === 'consult_fee'
+              ? bk.consult_amount || cSettings.consult_price
+              : bk.deposit_amount || cSettings.deposit_price;
+          itemName =
+            productType === 'consult_fee'
+              ? '天心仙姑專人一對一諮詢費'
+              : '天心仙姑專人一對一預約費';
         } else {
           amount = QUICK_CHESS_TICKET_PRICING.PACK_PRICE;
           itemName = QUICK_CHESS_TICKET_PRICING.ITEM_NAME;
@@ -2327,6 +2436,44 @@ ${body.chessStagesSummary}
           orderChartLabel = (body.chartLabel || '').trim().slice(0, 60);
           amount = LOVE_PRODUCT_PRICING.CURRENT_PRICE;
           itemName = '天心仙姑感情正緣解盤';
+        } else if (productType === 'consult_deposit' || productType === 'consult_fee') {
+          const cSettings = await getConsultSettings(env);
+          if (cSettings.prices_approved !== 1) {
+            return jsonResponse(
+              { ok: false, error: '專人一對一諮詢費用待站長核准定價後開放付款' },
+              403
+            );
+          }
+          const bookingId = (body.chartId || '').trim().slice(0, 100);
+          if (!bookingId) {
+            return jsonResponse({ ok: false, error: '缺少預約編號' }, 400);
+          }
+          const bk = await env.DB.prepare(
+            `SELECT id, user_id, nickname, deposit_amount, consult_amount FROM consult_bookings WHERE id = ?1`
+          )
+            .bind(bookingId)
+            .first<{
+              id: string;
+              user_id: string;
+              nickname: string;
+              deposit_amount: number;
+              consult_amount: number;
+            }>();
+          if (!bk || bk.user_id !== user.id) {
+            return jsonResponse({ ok: false, error: '找不到屬於您的預約紀錄' }, 404);
+          }
+          orderChartId = bookingId;
+          orderChartLabel =
+            (body.chartLabel || '').trim().slice(0, 60) ||
+            `${bk.nickname}・${productType === 'consult_fee' ? '一對一諮詢費' : '一對一預約費'}`;
+          amount =
+            productType === 'consult_fee'
+              ? bk.consult_amount || cSettings.consult_price
+              : bk.deposit_amount || cSettings.deposit_price;
+          itemName =
+            productType === 'consult_fee'
+              ? '天心仙姑專人一對一諮詢費'
+              : '天心仙姑專人一對一預約費';
         } else {
             const match = /^annual_(\d{4})$/.exec(o.product_type);
             if (match) {
@@ -3863,6 +4010,44 @@ ${body.chessStagesSummary}
           orderChartLabel = (body.chartLabel || '').trim().slice(0, 60);
           amount = LOVE_PRODUCT_PRICING.CURRENT_PRICE;
           itemName = '天心仙姑感情正緣解盤';
+        } else if (productType === 'consult_deposit' || productType === 'consult_fee') {
+          const cSettings = await getConsultSettings(env);
+          if (cSettings.prices_approved !== 1) {
+            return jsonResponse(
+              { ok: false, error: '專人一對一諮詢費用待站長核准定價後開放付款' },
+              403
+            );
+          }
+          const bookingId = (body.chartId || '').trim().slice(0, 100);
+          if (!bookingId) {
+            return jsonResponse({ ok: false, error: '缺少預約編號' }, 400);
+          }
+          const bk = await env.DB.prepare(
+            `SELECT id, user_id, nickname, deposit_amount, consult_amount FROM consult_bookings WHERE id = ?1`
+          )
+            .bind(bookingId)
+            .first<{
+              id: string;
+              user_id: string;
+              nickname: string;
+              deposit_amount: number;
+              consult_amount: number;
+            }>();
+          if (!bk || bk.user_id !== user.id) {
+            return jsonResponse({ ok: false, error: '找不到屬於您的預約紀錄' }, 404);
+          }
+          orderChartId = bookingId;
+          orderChartLabel =
+            (body.chartLabel || '').trim().slice(0, 60) ||
+            `${bk.nickname}・${productType === 'consult_fee' ? '一對一諮詢費' : '一對一預約費'}`;
+          amount =
+            productType === 'consult_fee'
+              ? bk.consult_amount || cSettings.consult_price
+              : bk.deposit_amount || cSettings.deposit_price;
+          itemName =
+            productType === 'consult_fee'
+              ? '天心仙姑專人一對一諮詢費'
+              : '天心仙姑專人一對一預約費';
         } else {
             await env.DB.prepare(
               `UPDATE reviews SET status = 'approved', reviewed_at = ?1 WHERE id = ?2`
@@ -3919,6 +4104,44 @@ ${body.chessStagesSummary}
           orderChartLabel = (body.chartLabel || '').trim().slice(0, 60);
           amount = LOVE_PRODUCT_PRICING.CURRENT_PRICE;
           itemName = '天心仙姑感情正緣解盤';
+        } else if (productType === 'consult_deposit' || productType === 'consult_fee') {
+          const cSettings = await getConsultSettings(env);
+          if (cSettings.prices_approved !== 1) {
+            return jsonResponse(
+              { ok: false, error: '專人一對一諮詢費用待站長核准定價後開放付款' },
+              403
+            );
+          }
+          const bookingId = (body.chartId || '').trim().slice(0, 100);
+          if (!bookingId) {
+            return jsonResponse({ ok: false, error: '缺少預約編號' }, 400);
+          }
+          const bk = await env.DB.prepare(
+            `SELECT id, user_id, nickname, deposit_amount, consult_amount FROM consult_bookings WHERE id = ?1`
+          )
+            .bind(bookingId)
+            .first<{
+              id: string;
+              user_id: string;
+              nickname: string;
+              deposit_amount: number;
+              consult_amount: number;
+            }>();
+          if (!bk || bk.user_id !== user.id) {
+            return jsonResponse({ ok: false, error: '找不到屬於您的預約紀錄' }, 404);
+          }
+          orderChartId = bookingId;
+          orderChartLabel =
+            (body.chartLabel || '').trim().slice(0, 60) ||
+            `${bk.nickname}・${productType === 'consult_fee' ? '一對一諮詢費' : '一對一預約費'}`;
+          amount =
+            productType === 'consult_fee'
+              ? bk.consult_amount || cSettings.consult_price
+              : bk.deposit_amount || cSettings.deposit_price;
+          itemName =
+            productType === 'consult_fee'
+              ? '天心仙姑專人一對一諮詢費'
+              : '天心仙姑專人一對一預約費';
         } else {
           await env.DB.prepare(
             `UPDATE reviews SET status = 'rejected', reviewed_at = ?1 WHERE id = ?2`

@@ -72,6 +72,13 @@ import type { CalendarBirthFormValue } from './components/CalendarBirthModal';
 import { SafeImage } from './components/SafeImage';
 import { SiteFooter, type LegalRoute } from './components/SiteFooter';
 import { LegalPages } from './components/LegalPages';
+import { OneOnOneConsult } from './components/OneOnOneConsult';
+import {
+  fetchConsultMe,
+  fetchConsultPublicStatus,
+  type ConsultBookingItem,
+  type ConsultPublicStatus,
+} from './lib/consultApi';
 
 const POST_LOGIN_INTENT_KEY = 'tianxin_post_login_intent_v1';
 
@@ -82,6 +89,7 @@ type ViewMode =
   | 'library'
   | 'calendar'
   | 'love'
+  | 'consult'
   | 'terms'
   | 'privacy'
   | 'pricing';
@@ -140,6 +148,7 @@ export default function App() {
     if (legalFromUrl) return legalFromUrl;
     if (path === '/onboarding') return 'onboarding';
     if (path === '/library') return 'library';
+    if (path === '/consult') return 'consult';
     try {
       if (
         sessionStorage.getItem(ONBOARDING_DRAFT_KEY) ||
@@ -163,13 +172,16 @@ export default function App() {
         setView('onboarding');
       } else if (path === '/library') {
         setView('library');
+      } else if (path === '/consult') {
+        setView('consult');
       } else {
         setView((prev) =>
           prev === 'terms' ||
           prev === 'privacy' ||
           prev === 'pricing' ||
           prev === 'onboarding' ||
-          prev === 'library'
+          prev === 'library' ||
+          prev === 'consult'
             ? 'home'
             : prev
         );
@@ -187,6 +199,8 @@ export default function App() {
         window.history.pushState({}, '', '/onboarding');
       } else if (view === 'library' && curPath !== '/library') {
         window.history.pushState({}, '', '/library');
+      } else if (view === 'consult' && curPath !== '/consult') {
+        window.history.pushState({}, '', '/consult');
       } else if (view === 'home' && curPath !== '/') {
         window.history.pushState({}, '', '/');
       }
@@ -242,6 +256,9 @@ export default function App() {
   const [showAllReviews, setShowAllReviews] = useState(false);
   const [authToast, setAuthToast] = useState<string | null>(null);
   const [paidCreditOrder, setPaidCreditOrder] = useState<PendingLifeUnlockItem | null>(null);
+  const [consultPublic, setConsultPublic] = useState<ConsultPublicStatus | null>(null);
+  const [consultBookings, setConsultBookings] = useState<ConsultBookingItem[]>([]);
+  const [activeConsultBookingId, setActiveConsultBookingId] = useState<string | null>(null);
   const [liveCount, setLiveCount] = useState(36);
   const [heroSlide, setHeroSlide] = useState(0);
   const heroCarouselRef = useRef<HTMLDivElement>(null);
@@ -320,6 +337,7 @@ export default function App() {
     }
 
     void refreshPublicReviews();
+    void fetchConsultPublicStatus().then((st) => setConsultPublic(st));
 
     fetchAuthState().then(async (state) => {
       setLineUser(state.user);
@@ -439,6 +457,10 @@ export default function App() {
         const cloudHidden = await syncHiddenItemsFromCloud();
         if (cloudHidden) {
           setHiddenItems(cloudHidden);
+        }
+        const consultMe = await fetchConsultMe();
+        if (consultMe?.bookings) {
+          setConsultBookings(consultMe.bookings);
         }
       }
     }).finally(() => {
@@ -765,6 +787,28 @@ export default function App() {
     );
   }
 
+  if (view === 'consult') {
+    return (
+      <>
+        <OneOnOneConsult
+          lineUser={lineUser}
+          savedCharts={allCalendarCharts}
+          initialBookingId={activeConsultBookingId}
+          onLineLogin={() => startLineLogin('/consult')}
+          onBackHome={() => {
+            setActiveConsultBookingId(null);
+            setView('home');
+          }}
+          onOpenLibrary={() => {
+            setActiveConsultBookingId(null);
+            setView('library');
+          }}
+        />
+        <SiteFooter onNavigateLegal={handleNavigateLegal} />
+      </>
+    );
+  }
+
   if (view === 'love' && loveChart) {
     const hasFullReport = reports.some((r) => r.id === loveChart.id);
     return (
@@ -855,6 +899,11 @@ export default function App() {
           authLoading={!authLoaded}
           ticketBalance={ticketBalance}
           isAdmin={isAdmin}
+          consultBookings={consultBookings}
+          onOpenConsult={(bid) => {
+            setActiveConsultBookingId(bid || null);
+            setView('consult');
+          }}
           paidCreditOrder={paidCreditOrder}
           onClaimPaidCredit={() => {
             setPrefillBirthProfile(null);
@@ -912,6 +961,7 @@ export default function App() {
           onClose={() => setAdminModalOpen(false)}
           onApprovedChanged={() => {
             void refreshPublicReviews();
+    void fetchConsultPublicStatus().then((st) => setConsultPublic(st));
             void fetchAuthState().then((s) => setTicketBalance(s.tickets));
           }}
         />
@@ -1282,6 +1332,45 @@ export default function App() {
         </div>
       </section>
 
+      {/* One-on-One Consultation Entry Card (No unapproved prices displayed!) */}
+      <section className="px-4 pt-5">
+        <button
+          type="button"
+          onClick={() => {
+            setActiveConsultBookingId(null);
+            setView('consult');
+          }}
+          className="w-full text-left rounded-2xl bg-gradient-to-r from-[#231420] via-[#1B1325] to-[#17121E] border border-[#D4AF37]/45 hover:border-[#F3D57C] p-4 space-y-2 shadow-xl transition"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-serif-tc text-sm font-black text-[#F3D57C]">
+              🕯️ 專人一對一諮詢（天心仙姑本人親回）
+            </span>
+            <span
+              className={`text-[10px] px-2 py-0.5 rounded-full font-bold border shrink-0 ${
+                consultPublic?.availability === 'closed'
+                  ? 'bg-zinc-700/60 text-zinc-200 border-zinc-500/40'
+                  : consultPublic?.availability === 'full'
+                  ? 'bg-amber-500/20 text-amber-200 border-amber-400/40'
+                  : 'bg-emerald-500/20 text-emerald-200 border-emerald-400/40'
+              }`}
+            >
+              {consultPublic?.availability === 'closed'
+                ? '仙姑閉關中'
+                : consultPublic?.availability === 'full'
+                ? '今日額滿・可候補'
+                : '名額有限・先搶先贏'}
+            </span>
+          </div>
+          <p className="text-xs text-zinc-200 leading-relaxed">
+            AI 小幫手先在門口幫你登記問題與排時段，等天心仙姑本人有空即切換真人一對一文字回覆。
+          </p>
+          <p className="text-[11px] text-[#FF9BB0] font-bold">
+            進入小幫手接待廳 ›
+          </p>
+        </button>
+      </section>
+
       {/* 4 Chapters Feature Strip */}
       <section className="px-4 pt-7 space-y-3">
         <div className="flex items-center justify-between">
@@ -1525,6 +1614,7 @@ export default function App() {
         onClose={() => setAdminModalOpen(false)}
         onApprovedChanged={() => {
           void refreshPublicReviews();
+    void fetchConsultPublicStatus().then((st) => setConsultPublic(st));
           void fetchAuthState().then((s) => setTicketBalance(s.tickets));
         }}
       />

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Calendar, Check, Copy, CreditCard, Heart, Plus, RefreshCw, Shield, Star, Tag, Ticket, X } from 'lucide-react';
+import { Calendar, Check, Copy, CreditCard, Heart, MessageCircle, Plus, RefreshCw, Shield, Star, Tag, Ticket, X } from 'lucide-react';
+import { AdminConsultPanel } from './AdminConsultPanel';
 import {
   createAdminCalendarCode,
   fetchAdminCalendarCodes,
@@ -35,7 +36,7 @@ interface AdminReviewModalProps {
   onApprovedChanged?: () => void;
 }
 
-type MainSection = 'orders' | 'reviews' | 'coupons' | 'calendar' | 'love';
+type MainSection = 'orders' | 'consult' | 'reviews' | 'coupons' | 'calendar' | 'love';
 type AdminTab = 'pending' | 'approved' | 'rejected';
 type OrderFilterTab = 'pending' | 'paid' | 'all';
 
@@ -45,6 +46,8 @@ function getProductLabel(productType: string): string {
   if (productType === 'calendar_annual' || productType === 'calendar_2027') return '行動月曆（一年）';
   if (productType === 'quick_chess_2pack') return '象棋單卦券（2 張組）';
   if (productType === 'quick_chess_3pack') return '象棋單卦券';
+  if (productType === 'consult_deposit') return '一對一諮詢・預約費';
+  if (productType === 'consult_fee') return '一對一諮詢・諮詢費';
   return productType;
 }
 
@@ -318,7 +321,7 @@ export const AdminReviewModal: React.FC<AdminReviewModalProps> = ({
           </div>
 
           {/* Main Section Switcher */}
-          <div className="grid grid-cols-5 gap-1 p-1 rounded-xl bg-white/[0.05] border border-white/10">
+          <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-white/[0.05] border border-white/10">
             <button
               type="button"
               onClick={() => setSection('orders')}
@@ -327,6 +330,15 @@ export const AdminReviewModal: React.FC<AdminReviewModalProps> = ({
               }`}
             >
               <CreditCard className="w-3 h-3 shrink-0" /> 訂單 ({orders.filter((o) => o.status !== 'paid').length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setSection('consult')}
+              className={`py-2 rounded-lg text-[10px] font-bold transition flex items-center justify-center gap-0.5 ${
+                section === 'consult' ? 'bg-purple-600 text-white' : 'text-zinc-300 hover:text-white'
+              }`}
+            >
+              <MessageCircle className="w-3 h-3 shrink-0" /> 一對一諮詢
             </button>
             <button
               type="button"
@@ -375,7 +387,9 @@ export const AdminReviewModal: React.FC<AdminReviewModalProps> = ({
 
         {/* Body */}
         <div className="flex-1 overflow-y-auto p-4 space-y-3">
-          {section === 'orders' ? (
+          {section === 'consult' ? (
+            <AdminConsultPanel onToast={showMsg} />
+          ) : section === 'orders' ? (
             <>
               <div className="rounded-xl bg-sky-500/10 border border-sky-400/30 p-3 text-[11px] text-sky-100 leading-relaxed">
                 若客人使用綠界 ATM 轉帳或超商代碼，您已於綠界後台／帳戶確認收到款項但尚未自動開通，可在此點擊「<strong>確認收款並開通</strong>」立即幫客人開通權益。
