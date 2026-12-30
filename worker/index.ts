@@ -18,6 +18,8 @@ export interface Env {
   LINE_CHANNEL_SECRET?: string;
   LINE_OA_CHANNEL_ACCESS_TOKEN?: string;
   LINE_OA_CHANNEL_SECRET?: string;
+  GOOGLE_CLIENT_ID?: string;
+  GOOGLE_CLIENT_SECRET?: string;
   SESSION_SECRET?: string;
   GEMINI_API_KEY?: string;
   ADMIN_LINE_USER_IDS?: string;

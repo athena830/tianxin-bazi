@@ -1,10 +1,25 @@
 // ==================== 專人一對一諮詢 Worker Routes (feature/one-on-one-consult) ====================
 // AI 小幫手只負責接待、引導、記問題、等待安撫，絕不解盤；解盤與回覆一律由天心仙姑本人進行。
 
+import {
+  buildTaipeiIso,
+  deleteBookingCalendarEvent,
+  fetchStudioCalendarBusyIntervals,
+  GCAL_MINIMAL_SCOPES,
+  GCAL_STATE_COOKIE,
+  getGcalConfig,
+  getOwnGcalEventIds,
+  isSlotBlockedByCalendar,
+  listGoogleCalendarsForAdmin,
+  syncBookingToStudioCalendar,
+} from './googleCalendar';
+
 export interface ConsultEnv {
   DB: D1Database;
   LINE_OA_CHANNEL_ACCESS_TOKEN?: string;
   LINE_OA_CHANNEL_SECRET?: string;
+  GOOGLE_CLIENT_ID?: string;
+  GOOGLE_CLIENT_SECRET?: string;
   ADMIN_LINE_USER_IDS?: string;
 }
 
@@ -417,6 +432,37 @@ export async function fulfillConsultPayment(
       ? '【天心仙姑一對一諮詢】您的預約款項已確認入帳，預約正式成立！您可隨時回站查看排隊序位或補充想問的問題。'
       : '【天心仙姑一對一諮詢】您的真人諮詢費已確認入帳，請於預約時段留意通知，仙姑上線會立刻通知您。'
   );
+
+  // Direction 2: Automatically create Studio Google Calendar event upon confirmed booking (idempotent, non-blocking)
+  if (isDeposit) {
+    const full = await env.DB.prepare(
+      `SELECT b.id, b.slot_id, b.nickname, b.topic, s.slot_date, s.start_time, s.duration_min
+       FROM consult_bookings b
+       LEFT JOIN consult_slots s ON s.id = b.slot_id
+       WHERE b.id = ?1`
+    )
+      .bind(bookingId)
+      .first<{
+        id: string;
+        slot_id: string;
+        nickname: string;
+        topic: string;
+        slot_date: string | null;
+        start_time: string | null;
+        duration_min: number | null;
+      }>();
+    if (full?.slot_date && full?.start_time) {
+      await syncBookingToStudioCalendar(env, {
+        id: full.id,
+        slotId: full.slot_id || '',
+        slotDate: full.slot_date,
+        startTime: full.start_time,
+        durationMin: full.duration_min || 30,
+        nickname: full.nickname || '善信',
+        topic: full.topic || '諮詢',
+      });
+    }
+  }
 }
 
 /**
@@ -434,27 +480,68 @@ export async function handleConsultPublicRoutes(
     const settings = await getConsultSettings(env);
     const today = getTaiwanTodayYmd();
     let openSlotsCount = 0;
+    let gcalUnavailable = false;
     try {
-      const res = await env.DB.prepare(
-        `SELECT COUNT(*) AS cnt FROM consult_slots
-         WHERE status = 'open' AND slot_date >= ?1 AND booked_count < capacity`
+      const slotRows = await env.DB.prepare(
+        `SELECT id, slot_date, start_time, duration_min, capacity, booked_count
+         FROM consult_slots
+         WHERE status = 'open' AND slot_date >= ?1 AND booked_count < capacity
+         ORDER BY slot_date ASC, start_time ASC
+         LIMIT 60`
       )
         .bind(today)
-        .first<{ cnt: number }>();
-      openSlotsCount = res?.cnt ?? 0;
+        .all<{
+          id: string;
+          slot_date: string;
+          start_time: string;
+          duration_min: number;
+          capacity: number;
+          booked_count: number;
+        }>();
+
+      if (slotRows.results.length > 0) {
+        const minDate = slotRows.results[0].slot_date;
+        const maxDate = slotRows.results[slotRows.results.length - 1].slot_date;
+        const gcalCheck = await fetchStudioCalendarBusyIntervals(
+          env,
+          buildTaipeiIso(minDate, '00:00', -60),
+          buildTaipeiIso(maxDate, '23:59', 60)
+        );
+        if (gcalCheck.unavailable) {
+          gcalUnavailable = true;
+          openSlotsCount = 0;
+        } else if (gcalCheck.connected) {
+          const ownIds = await getOwnGcalEventIds(env);
+          openSlotsCount = slotRows.results.filter(
+            (s) =>
+              !isSlotBlockedByCalendar(
+                s.slot_date,
+                s.start_time,
+                s.duration_min,
+                gcalCheck.bufferMinutes,
+                gcalCheck.intervals,
+                ownIds
+              )
+          ).length;
+        } else {
+          openSlotsCount = slotRows.results.length;
+        }
+      }
     } catch {
       openSlotsCount = 0;
     }
 
-    const availability =
-      settings.closed_mode === 1 ? 'closed' : openSlotsCount > 0 ? 'open' : 'full';
+    const effectiveClosed = settings.closed_mode === 1 || gcalUnavailable;
+    const availability = effectiveClosed ? 'closed' : openSlotsCount > 0 ? 'open' : 'full';
     const pricesApproved = settings.prices_approved === 1;
 
     return jsonRes({
       ok: true,
       availability,
-      closedMode: settings.closed_mode === 1,
-      closedMessage: settings.closed_message,
+      closedMode: effectiveClosed,
+      closedMessage: gcalUnavailable
+        ? '目前預約時段暫時調整中，請稍後再試（已成立之預約不受影響）。'
+        : settings.closed_message,
       openSlotsCount,
       pricesApproved,
       // Strict rule: never expose unapproved suggested prices on public endpoints
@@ -570,13 +657,44 @@ export async function handleConsultAuthRoutes(
       .bind(user.id)
       .all<Record<string, unknown>>();
 
+    let filteredSlots = slotsRows.results;
+    let gcalUnavailable = false;
+    if (slotsRows.results.length > 0) {
+      const minDate = slotsRows.results[0].slot_date;
+      const maxDate = slotsRows.results[slotsRows.results.length - 1].slot_date;
+      const gcalCheck = await fetchStudioCalendarBusyIntervals(
+        env,
+        buildTaipeiIso(minDate, '00:00', -60),
+        buildTaipeiIso(maxDate, '23:59', 60)
+      );
+      if (gcalCheck.unavailable) {
+        gcalUnavailable = true;
+        filteredSlots = [];
+      } else if (gcalCheck.connected) {
+        const ownIds = await getOwnGcalEventIds(env);
+        filteredSlots = slotsRows.results.filter(
+          (s) =>
+            !isSlotBlockedByCalendar(
+              s.slot_date,
+              s.start_time,
+              s.duration_min,
+              gcalCheck.bufferMinutes,
+              gcalCheck.intervals,
+              ownIds
+            )
+        );
+      }
+    }
+
     const pricesApproved = settings.prices_approved === 1;
     return jsonRes({
       ok: true,
       isOaFriend,
       oaUrl: OA_URL,
-      closedMode: settings.closed_mode === 1,
-      closedMessage: settings.closed_message,
+      closedMode: settings.closed_mode === 1 || gcalUnavailable,
+      closedMessage: gcalUnavailable
+        ? '目前預約時段暫時調整中，請稍後再試（已成立之預約不受影響）。'
+        : settings.closed_message,
       pricesApproved,
       pricing: pricesApproved
         ? {
@@ -586,7 +704,7 @@ export async function handleConsultAuthRoutes(
           }
         : null,
       waitingQuotes: parseWaitingQuotes(settings.waiting_quotes_json),
-      slots: slotsRows.results.map((s) => ({
+      slots: filteredSlots.map((s) => ({
         id: s.id,
         slotDate: s.slot_date,
         startTime: s.start_time,
@@ -839,6 +957,46 @@ export async function handleConsultAuthRoutes(
       return jsonRes({ ok: false, error: '找不到您的預約草稿' }, 404);
     }
 
+    // Real-time Studio Google Calendar availability check right before locking slot!
+    const targetSlot = await env.DB.prepare(
+      `SELECT id, slot_date, start_time, duration_min, status FROM consult_slots WHERE id = ?1`
+    )
+      .bind(slotId)
+      .first<{ id: string; slot_date: string; start_time: string; duration_min: number; status: string }>();
+    if (!targetSlot || targetSlot.status !== 'open') {
+      return jsonRes({ ok: false, slotFull: true, error: '此時段目前已額滿或未開放，請改選其他時段。' }, 409);
+    }
+    const gcalRealtime = await fetchStudioCalendarBusyIntervals(
+      env,
+      buildTaipeiIso(targetSlot.slot_date, '00:00', -60),
+      buildTaipeiIso(targetSlot.slot_date, '23:59', 60)
+    );
+    if (gcalRealtime.unavailable) {
+      return jsonRes({ ok: false, error: '目前預約時段暫時調整中，請稍後再試。' }, 503);
+    }
+    if (gcalRealtime.connected) {
+      const ownIds = await getOwnGcalEventIds(env);
+      if (
+        isSlotBlockedByCalendar(
+          targetSlot.slot_date,
+          targetSlot.start_time,
+          targetSlot.duration_min,
+          gcalRealtime.bufferMinutes,
+          gcalRealtime.intervals,
+          ownIds
+        )
+      ) {
+        return jsonRes(
+          {
+            ok: false,
+            slotFull: true,
+            error: '此時段目前已無法預約，請改選其他時段或免費登記候補（不收費）。',
+          },
+          409
+        );
+      }
+    }
+
     // If holding a different slot already, release previous slot first
     if (booking.slot_id && booking.slot_id !== slotId && booking.status === 'pending_payment') {
       await env.DB.prepare(
@@ -1048,6 +1206,8 @@ export async function handleConsultAuthRoutes(
       );
     }
     await env.DB.batch(stmts);
+    // Sync deletion to Studio Google Calendar (non-blocking; never prevents cancel/refund!)
+    await deleteBookingCalendarEvent(env, bookingId);
     if (booking.slot_id) {
       await notifyNextWaitlistUser(env, booking.slot_id);
     }
@@ -1103,6 +1263,39 @@ export async function handleConsultAuthRoutes(
       }
     }
 
+    // Real-time check Studio Google Calendar on new slot before swapping!
+    const newSlotRow = await env.DB.prepare(
+      `SELECT id, slot_date, start_time, duration_min, status FROM consult_slots WHERE id = ?1`
+    )
+      .bind(newSlotId)
+      .first<{ id: string; slot_date: string; start_time: string; duration_min: number; status: string }>();
+    if (!newSlotRow || newSlotRow.status !== 'open') {
+      return jsonRes({ ok: false, error: '新時段目前已無法預約，請改選其他時段' }, 409);
+    }
+    const gcalResched = await fetchStudioCalendarBusyIntervals(
+      env,
+      buildTaipeiIso(newSlotRow.slot_date, '00:00', -60),
+      buildTaipeiIso(newSlotRow.slot_date, '23:59', 60)
+    );
+    if (gcalResched.unavailable) {
+      return jsonRes({ ok: false, error: '目前行事曆暫時無法驗證空檔，請稍後再試改期' }, 503);
+    }
+    if (gcalResched.connected) {
+      const ownIds = await getOwnGcalEventIds(env);
+      if (
+        isSlotBlockedByCalendar(
+          newSlotRow.slot_date,
+          newSlotRow.start_time,
+          newSlotRow.duration_min,
+          gcalResched.bufferMinutes,
+          gcalResched.intervals,
+          ownIds
+        )
+      ) {
+        return jsonRes({ ok: false, error: '新時段目前已無法預約，請改選其他時段' }, 409);
+      }
+    }
+
     const reserve = await env.DB.prepare(
       `UPDATE consult_slots SET booked_count = booked_count + 1
        WHERE id = ?1 AND status = 'open' AND booked_count < capacity`
@@ -1127,6 +1320,33 @@ export async function handleConsultAuthRoutes(
       );
     }
     await env.DB.batch(stmts);
+
+    // Sync reschedule to Studio Google Calendar: delete old event & create new event
+    const bkInfo = await env.DB.prepare(
+      `SELECT nickname, topic, user_id, email, deposit_paid FROM consult_bookings WHERE id = ?1`
+    )
+      .bind(bookingId)
+      .first<{ nickname: string; topic: string; user_id: string; email: string; deposit_paid: number }>();
+    if (bkInfo?.deposit_paid === 1) {
+      await deleteBookingCalendarEvent(env, bookingId);
+      await syncBookingToStudioCalendar(env, {
+        id: bookingId,
+        slotId: newSlotId,
+        slotDate: newSlotRow.slot_date,
+        startTime: newSlotRow.start_time,
+        durationMin: newSlotRow.duration_min || 30,
+        nickname: bkInfo.nickname || '善信',
+        topic: bkInfo.topic || '諮詢',
+      });
+      await sendConsultNotification(
+        env,
+        bookingId,
+        bkInfo.user_id,
+        bkInfo.email,
+        `rescheduled_${newSlotId}`,
+        `【天心仙姑一對一諮詢】您的預約已成功改期至 ${newSlotRow.slot_date} ${newSlotRow.start_time}，請準時留意通知。`
+      );
+    }
     return jsonRes({ ok: true, bookingId, newSlotId });
   }
 
@@ -1349,9 +1569,141 @@ export async function handleConsultAuthRoutes(
         }
       }
 
+      // Google Calendar status, blocked slots, failed syncs & conflict/drift warnings (Admin only)
+      const gcalConfig = await getGcalConfig(env);
+      const calendarBlockedSlotIds: string[] = [];
+      const syncFailedEvents: Array<{
+        bookingId: string;
+        syncStatus: string;
+        lastError: string;
+        updatedAt: string;
+      }> = [];
+      const conflictWarnings: Array<{ bookingId: string; nickname: string; slotDate: string; startTime: string }> = [];
+      const driftWarnings: Array<{ bookingId: string; nickname: string; reason: string }> = [];
+
+      try {
+        const failRows = await env.DB.prepare(
+          `SELECT booking_id, sync_status, last_error, updated_at FROM consult_gcal_events WHERE sync_status IN ('failed','delete_failed')`
+        ).all<{ booking_id: string; sync_status: string; last_error: string; updated_at: string }>();
+        for (const r of failRows.results) {
+          syncFailedEvents.push({
+            bookingId: r.booking_id,
+            syncStatus: r.sync_status,
+            lastError: r.last_error,
+            updatedAt: r.updated_at,
+          });
+        }
+      } catch {
+        // ignore if table not migrated
+      }
+
+      if (gcalConfig.connected === 1 && gcalConfig.calendar_id) {
+        const today = getTaiwanTodayYmd();
+        const futureEnd = buildTaipeiIso(today, '23:59', 30 * 24 * 60);
+        const gcalCheck = await fetchStudioCalendarBusyIntervals(
+          env,
+          buildTaipeiIso(today, '00:00', -60),
+          futureEnd
+        );
+        if (gcalCheck.ok) {
+          const ownIds = await getOwnGcalEventIds(env);
+          const liveEventIds = new Set(gcalCheck.intervals.map((i) => i.eventId));
+          for (const s of slotsRows.results) {
+            if (
+              s.status === 'open' &&
+              String(s.slot_date) >= today &&
+              isSlotBlockedByCalendar(
+                String(s.slot_date),
+                String(s.start_time),
+                Number(s.duration_min || 30),
+                gcalCheck.bufferMinutes,
+                gcalCheck.intervals,
+                ownIds
+              )
+            ) {
+              calendarBlockedSlotIds.push(String(s.id));
+            }
+          }
+          // Detect manual calendar events colliding with confirmed bookings & manually deleted synced events
+          for (const b of bookingRows.results) {
+            if (
+              (b.status === 'confirmed' || b.status === 'waiting') &&
+              b.slot_date &&
+              b.start_time &&
+              String(b.slot_date) >= today
+            ) {
+              if (
+                isSlotBlockedByCalendar(
+                  String(b.slot_date),
+                  String(b.start_time),
+                  Number(b.duration_min || 30),
+                  gcalCheck.bufferMinutes,
+                  gcalCheck.intervals,
+                  ownIds
+                )
+              ) {
+                conflictWarnings.push({
+                  bookingId: String(b.id),
+                  nickname: String(b.nickname || ''),
+                  slotDate: String(b.slot_date),
+                  startTime: String(b.start_time),
+                });
+              }
+            }
+          }
+          try {
+            const syncedRows = await env.DB.prepare(
+              `SELECT e.booking_id, e.google_event_id, e.event_start, b.nickname, b.status
+               FROM consult_gcal_events e
+               LEFT JOIN consult_bookings b ON b.id = e.booking_id
+               WHERE e.sync_status = 'synced' AND e.event_start >= ?1`
+            )
+              .bind(buildTaipeiIso(today, '00:00', 0))
+              .all<{
+                booking_id: string;
+                google_event_id: string;
+                event_start: string;
+                nickname: string | null;
+                status: string | null;
+              }>();
+            for (const sr of syncedRows.results) {
+              if (
+                (sr.status === 'confirmed' || sr.status === 'waiting') &&
+                sr.google_event_id &&
+                !liveEventIds.has(sr.google_event_id)
+              ) {
+                driftWarnings.push({
+                  bookingId: sr.booking_id,
+                  nickname: sr.nickname || '',
+                  reason: '工作室行事曆上已找不到對應事件（可能被手動刪除或移動，請站長確認，系統未自動取消客人預約）',
+                });
+              }
+            }
+          } catch {
+            // ignore
+          }
+        }
+      }
+
       return jsonRes({
         ok: true,
         oaQuotaStatus,
+        gcalStatus: {
+          oauthConfigured: Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET),
+          connected: gcalConfig.connected === 1,
+          authStatus: gcalConfig.auth_status,
+          calendarId: gcalConfig.calendar_id,
+          calendarSummary: gcalConfig.calendar_summary,
+          bufferMinutes: gcalConfig.buffer_minutes,
+          reminderDayBefore: gcalConfig.reminder_day_before,
+          reminderHourBefore: gcalConfig.reminder_hour_before,
+          lastError: gcalConfig.last_error,
+          minimalScopes: GCAL_MINIMAL_SCOPES,
+          calendarBlockedSlotIds,
+          syncFailedEvents,
+          conflictWarnings,
+          driftWarnings,
+        },
         settings: {
           depositPrice: settings.deposit_price,
           consultPrice: settings.consult_price,
@@ -1410,6 +1762,197 @@ export async function handleConsultAuthRoutes(
           };
         }),
       });
+    }
+
+    // === ADMIN GOOGLE CALENDAR OAUTH & STUDIO CALENDAR MANAGEMENT ===
+    if (pathname === '/api/admin/consult/gcal/connect' && request.method === 'GET') {
+      const url = new URL(request.url);
+      const isLocal = url.hostname === 'localhost' || url.hostname === '127.0.0.1';
+      const canonicalOrigin = isLocal ? url.origin : 'https://bazi.yuhuang.site';
+      if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET) {
+        return jsonRes(
+          { ok: false, error: '尚未設定 GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET（Workers Secret）' },
+          503
+        );
+      }
+      const stateBytes = new Uint8Array(16);
+      crypto.getRandomValues(stateBytes);
+      const state = btoa(String.fromCharCode(...stateBytes))
+        .replace(/\+/g, '-')
+        .replace(/\//g, '_')
+        .replace(/=+$/, '');
+      const redirectUri = `${canonicalOrigin}/api/admin/consult/gcal/callback`;
+      const authUrl = new URL('https://accounts.google.com/o/oauth2/v2/auth');
+      authUrl.searchParams.set('client_id', env.GOOGLE_CLIENT_ID.trim());
+      authUrl.searchParams.set('redirect_uri', redirectUri);
+      authUrl.searchParams.set('response_type', 'code');
+      authUrl.searchParams.set('scope', GCAL_MINIMAL_SCOPES);
+      authUrl.searchParams.set('access_type', 'offline');
+      authUrl.searchParams.set('prompt', 'consent');
+      authUrl.searchParams.set('state', state);
+
+      const headers = new Headers();
+      headers.set('Location', authUrl.toString());
+      headers.append(
+        'Set-Cookie',
+        `${GCAL_STATE_COOKIE}=${encodeURIComponent(state)}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=600`
+      );
+      return new Response(null, { status: 302, headers });
+    }
+
+    if (pathname === '/api/admin/consult/gcal/callback' && request.method === 'GET') {
+      const url = new URL(request.url);
+      const isLocal = url.hostname === 'localhost' || url.hostname === '127.0.0.1';
+      const canonicalOrigin = isLocal ? url.origin : 'https://bazi.yuhuang.site';
+      const code = url.searchParams.get('code') || '';
+      const state = url.searchParams.get('state') || '';
+      const cookieHeader = request.headers.get('Cookie') || '';
+      const stateMatch = cookieHeader.match(new RegExp(`${GCAL_STATE_COOKIE}=([^;]+)`));
+      const cookieState = stateMatch ? decodeURIComponent(stateMatch[1]) : '';
+      if (!code || !state || state !== cookieState || !env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET) {
+        return Response.redirect(`${canonicalOrigin}/library?gcal=error`, 302);
+      }
+      const redirectUri = `${canonicalOrigin}/api/admin/consult/gcal/callback`;
+      const tokRes = await fetch('https://oauth2.googleapis.com/token', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+          code,
+          client_id: env.GOOGLE_CLIENT_ID.trim(),
+          client_secret: env.GOOGLE_CLIENT_SECRET.trim(),
+          redirect_uri: redirectUri,
+          grant_type: 'authorization_code',
+        }),
+      });
+      if (!tokRes.ok) {
+        return Response.redirect(`${canonicalOrigin}/library?gcal=token_error`, 302);
+      }
+      const tokData = (await tokRes.json()) as {
+        access_token?: string;
+        refresh_token?: string;
+        expires_in?: number;
+      };
+      if (!tokData.access_token) {
+        return Response.redirect(`${canonicalOrigin}/library?gcal=token_error`, 302);
+      }
+      const cur = await getGcalConfig(env);
+      const refreshToken = tokData.refresh_token || cur.refresh_token;
+      const expiresAt = new Date(Date.now() + (tokData.expires_in || 3500) * 1000).toISOString();
+      const now = getTaiwanNowIso();
+      await env.DB.prepare(
+        `INSERT INTO consult_gcal_config (id, connected, refresh_token, access_token, access_token_expires_at, auth_status, last_error, updated_at)
+         VALUES ('default', 1, ?1, ?2, ?3, 'connected', '', ?4)
+         ON CONFLICT(id) DO UPDATE SET
+           connected = 1,
+           refresh_token = CASE WHEN ?1 != '' THEN ?1 ELSE refresh_token END,
+           access_token = ?2,
+           access_token_expires_at = ?3,
+           auth_status = 'connected',
+           last_error = '',
+           updated_at = ?4`
+      )
+        .bind(refreshToken, tokData.access_token, expiresAt, now)
+        .run();
+      await writeAuditLog(env, user.id, 'gcal_connected', 'default', {});
+      const headers = new Headers();
+      headers.set('Location', `${canonicalOrigin}/library?gcal=connected`);
+      headers.append(
+        'Set-Cookie',
+        `${GCAL_STATE_COOKIE}=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0`
+      );
+      return new Response(null, { status: 302, headers });
+    }
+
+    if (pathname === '/api/admin/consult/gcal/calendars' && request.method === 'GET') {
+      const list = await listGoogleCalendarsForAdmin(env);
+      return jsonRes(list, list.ok ? 200 : 400);
+    }
+
+    if (pathname === '/api/admin/consult/gcal/select' && request.method === 'POST') {
+      const body = (await request.json()) as {
+        calendarId?: string;
+        calendarSummary?: string;
+        bufferMinutes?: number;
+        reminderDayBefore?: number;
+        reminderHourBefore?: number;
+      };
+      const calendarId = (body.calendarId || '').trim();
+      const calendarSummary = (body.calendarSummary || '').trim().slice(0, 120);
+      if (!calendarId) return jsonRes({ ok: false, error: '請選擇工作室行事曆' }, 400);
+      const bufferMinutes = Math.max(0, Math.min(60, Math.round(Number(body.bufferMinutes ?? 10))));
+      const reminderDayBefore = Math.max(60, Math.min(4320, Math.round(Number(body.reminderDayBefore ?? 1440))));
+      const reminderHourBefore = Math.max(5, Math.min(720, Math.round(Number(body.reminderHourBefore ?? 60))));
+      await env.DB.prepare(
+        `UPDATE consult_gcal_config
+         SET calendar_id = ?1, calendar_summary = ?2, buffer_minutes = ?3,
+             reminder_day_before = ?4, reminder_hour_before = ?5, updated_at = ?6
+         WHERE id = 'default'`
+      )
+        .bind(calendarId, calendarSummary, bufferMinutes, reminderDayBefore, reminderHourBefore, getTaiwanNowIso())
+        .run();
+      await writeAuditLog(env, user.id, 'gcal_select_studio_calendar', calendarId, {
+        calendarSummary,
+        bufferMinutes,
+        reminderDayBefore,
+        reminderHourBefore,
+      });
+      return jsonRes({ ok: true });
+    }
+
+    if (pathname === '/api/admin/consult/gcal/disconnect' && request.method === 'POST') {
+      await env.DB.prepare(
+        `UPDATE consult_gcal_config
+         SET connected = 0, refresh_token = '', access_token = '', access_token_expires_at = '',
+             calendar_id = '', calendar_summary = '', auth_status = 'disconnected', last_error = '', updated_at = ?1
+         WHERE id = 'default'`
+      )
+        .bind(getTaiwanNowIso())
+        .run();
+      await writeAuditLog(env, user.id, 'gcal_disconnected', 'default', {});
+      return jsonRes({ ok: true });
+    }
+
+    if (pathname.startsWith('/api/admin/consult/gcal/retry/') && request.method === 'POST') {
+      const bookingId = decodeURIComponent(
+        pathname.slice('/api/admin/consult/gcal/retry/'.length)
+      ).trim();
+      const evRow = await env.DB.prepare(
+        `SELECT sync_status FROM consult_gcal_events WHERE booking_id = ?1`
+      )
+        .bind(bookingId)
+        .first<{ sync_status: string }>();
+      if (evRow?.sync_status === 'delete_failed') {
+        const r = await deleteBookingCalendarEvent(env, bookingId);
+        return jsonRes(r, r.ok ? 200 : 400);
+      }
+      const full = await env.DB.prepare(
+        `SELECT b.id, b.slot_id, b.nickname, b.topic, s.slot_date, s.start_time, s.duration_min
+         FROM consult_bookings b LEFT JOIN consult_slots s ON s.id = b.slot_id WHERE b.id = ?1`
+      )
+        .bind(bookingId)
+        .first<{
+          id: string;
+          slot_id: string;
+          nickname: string;
+          topic: string;
+          slot_date: string | null;
+          start_time: string | null;
+          duration_min: number | null;
+        }>();
+      if (!full?.slot_date || !full?.start_time) {
+        return jsonRes({ ok: false, error: '找不到對應時段，無法重試同步' }, 400);
+      }
+      const r = await syncBookingToStudioCalendar(env, {
+        id: full.id,
+        slotId: full.slot_id || '',
+        slotDate: full.slot_date,
+        startTime: full.start_time,
+        durationMin: full.duration_min || 30,
+        nickname: full.nickname || '善信',
+        topic: full.topic || '諮詢',
+      });
+      await writeAuditLog(env, user.id, 'gcal_retry_sync', bookingId, { ok: r.ok });
+      return jsonRes(r, r.ok ? 200 : 400);
     }
 
     // B. Update settings (prices, pricesApproved, closedMode, waitingQuotes) + audit log
@@ -1559,6 +2102,7 @@ export async function handleConsultAuthRoutes(
           )
             .bind(refStatus, now, b.id)
             .run();
+          await deleteBookingCalendarEvent(env, b.id);
           await sendConsultNotification(
             env,
             b.id,
