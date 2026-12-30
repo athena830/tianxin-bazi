@@ -618,7 +618,7 @@ export const AdminReviewModal: React.FC<AdminReviewModalProps> = ({
                             className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1 disabled:opacity-50"
                           >
                             <Check className="w-3.5 h-3.5" /> 通過
-                            {rev.sourceType === 'life_report' && !rev.rewardGranted ? '+發3券' : ''}
+                            {rev.sourceType === 'life_report' && !rev.rewardGranted ? '+發2券' : ''}
                           </button>
                         )}
                         {rev.status !== 'rejected' && (
