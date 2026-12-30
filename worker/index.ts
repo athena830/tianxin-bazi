@@ -407,14 +407,22 @@ async function fulfillPaidEcpayOrder(
   const nowDate = new Date();
   const now = nowDate.toISOString();
 
-  // Build ALL fulfillment statements and execute atomically with the order claim in ONE D1 transaction
-  const stmts: D1PreparedStatement[] = [
-    env.DB.prepare(
-      `UPDATE orders
-       SET status = 'paid', fulfilled = 1, ecpay_trade_no = ?1, payment_type = ?2, paid_at = ?3
-       WHERE merchant_trade_no = ?4 AND fulfilled = 0`
-    ).bind(ecpayTradeNo, paymentType, now, merchantTradeNo),
-  ];
+  // Step 1: Atomically claim this order FIRST (prevents concurrent ReturnURL + OrderResultURL double-credit!)
+  const claim = await env.DB.prepare(
+    `UPDATE orders
+     SET status = 'paid', fulfilled = 1, ecpay_trade_no = ?1, payment_type = ?2, paid_at = ?3
+     WHERE merchant_trade_no = ?4 AND fulfilled = 0`
+  )
+    .bind(ecpayTradeNo, paymentType, now, merchantTradeNo)
+    .run();
+
+  if ((claim.meta?.changes ?? 0) !== 1) {
+    // Another concurrent callback already claimed this order -> idempotent no-op
+    return { ok: true, productType: order.product_type, userId: order.user_id };
+  }
+
+  // Step 2: Grant entitlements ONLY after atomic claim succeeded; rollback fulfilled=0 on unexpected failure so ECPay retry succeeds
+  const stmts: D1PreparedStatement[] = [];
 
   if (order.product_type === 'quick_chess_2pack' || order.product_type === 'quick_chess_3pack') {
     const qty =
@@ -494,26 +502,42 @@ async function fulfillPaidEcpayOrder(
     );
   }
 
-  // Single SQLite transaction: if any statement fails, order.fulfilled rolls back to 0 so retry succeeds
-  const results = await env.DB.batch(stmts);
-  if ((results[0]?.meta?.changes ?? 0) === 1) {
+  try {
+    if (stmts.length > 0) {
+      await env.DB.batch(stmts);
+    }
     if (
       (order.product_type === 'consult_deposit' || order.product_type === 'consult_fee') &&
       order.chart_id
     ) {
       await fulfillConsultPayment(env, order.product_type, order.chart_id, paymentType);
     }
-    console.log(
+  } catch (err) {
+    // Roll back claim so ECPay server retry can safely re-fulfill
+    await env.DB.prepare(`UPDATE orders SET fulfilled = 0 WHERE merchant_trade_no = ?1`)
+      .bind(merchantTradeNo)
+      .run()
+      .catch(() => {});
+    console.error(
       JSON.stringify({
-        event: 'ecpay_order_fulfilled',
+        event: 'ecpay_fulfill_rollback',
         merchantTradeNo,
-        productType: order.product_type,
-        chartId: order.chart_id,
-        userId: order.user_id,
-        amount: order.amount,
+        error: String(err).slice(0, 160),
       })
     );
+    return { ok: false, reason: 'fulfill_transaction_error' };
   }
+
+  console.log(
+    JSON.stringify({
+      event: 'ecpay_order_fulfilled',
+      merchantTradeNo,
+      productType: order.product_type,
+      chartId: order.chart_id,
+      userId: order.user_id,
+      amount: order.amount,
+    })
+  );
 
   return { ok: true, productType: order.product_type, userId: order.user_id };
 }
@@ -574,12 +598,31 @@ function sanitizeReturnPath(raw: string | null | undefined): string {
   }
 }
 
+const SECURITY_HEADERS: Record<string, string> = {
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'SAMEORIGIN',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
+};
+
+function timingSafeEqualStr(a: string, b: string): boolean {
+  const aBytes = new TextEncoder().encode(a);
+  const bBytes = new TextEncoder().encode(b);
+  const maxLen = Math.max(aBytes.length, bBytes.length);
+  let diff = aBytes.length ^ bBytes.length;
+  for (let i = 0; i < maxLen; i++) {
+    diff |= (aBytes[i] ?? 0) ^ (bBytes[i] ?? 0);
+  }
+  return diff === 0;
+}
+
 function jsonResponse(data: unknown, status = 200, extraHeaders?: Record<string, string>): Response {
   return new Response(JSON.stringify(data), {
     status,
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
       'Cache-Control': 'no-store',
+      ...SECURITY_HEADERS,
       ...(extraHeaders || {}),
     },
   });
@@ -642,7 +685,7 @@ async function verifySessionToken(token: string, secret: string): Promise<Sessio
     if (parts.length !== 2) return null;
     const [encoded, sig] = parts;
     const expected = await hmacSign(secret, encoded);
-    if (sig !== expected) return null;
+    if (!timingSafeEqualStr(sig, expected)) return null;
     const json = new TextDecoder().decode(fromBase64Url(encoded));
     const parsed = JSON.parse(json) as SessionUser & { exp?: number };
     if (!parsed.id || !parsed.exp || parsed.exp < Math.floor(Date.now() / 1000)) return null;
@@ -656,15 +699,25 @@ async function verifySessionToken(token: string, secret: string): Promise<Sessio
   }
 }
 
-function getSessionSecret(env: Env): string {
-  return env.SESSION_SECRET || env.LINE_CHANNEL_SECRET || 'tianxin-fallback-dev-secret';
+function getSessionSecret(env: Env, hostname?: string): string {
+  const configured = (env.SESSION_SECRET || env.LINE_CHANNEL_SECRET || '').trim();
+  if (configured) return configured;
+  if (hostname === 'localhost' || hostname === '127.0.0.1') {
+    return 'tianxin-local-dev-only-secret';
+  }
+  throw new Error('SESSION_SECRET or LINE_CHANNEL_SECRET must be configured in production');
 }
 
 async function getCurrentUser(request: Request, env: Env): Promise<SessionUser | null> {
   const cookies = parseCookies(request.headers.get('Cookie'));
   const token = cookies[SESSION_COOKIE];
   if (!token) return null;
-  return verifySessionToken(token, getSessionSecret(env));
+  try {
+    const hostname = new URL(request.url).hostname;
+    return verifySessionToken(token, getSessionSecret(env, hostname));
+  } catch {
+    return null;
+  }
 }
 
 export default {
@@ -673,7 +726,16 @@ export default {
     const { pathname } = url;
 
     if (!pathname.startsWith('/api/')) {
-      return env.ASSETS.fetch(request);
+      const assetRes = await env.ASSETS.fetch(request);
+      const secHeaders = new Headers(assetRes.headers);
+      for (const [k, v] of Object.entries(SECURITY_HEADERS)) {
+        if (!secHeaders.has(k)) secHeaders.set(k, v);
+      }
+      return new Response(assetRes.body, {
+        status: assetRes.status,
+        statusText: assetRes.statusText,
+        headers: secHeaders,
+      });
     }
 
     try {
@@ -711,7 +773,7 @@ export default {
           env.ECPAY_HASH_KEY,
           env.ECPAY_HASH_IV
         );
-        if (!receivedMac || receivedMac !== expectedMac) {
+        if (!receivedMac || !timingSafeEqualStr(receivedMac, expectedMac)) {
           console.error(JSON.stringify({ event: 'ecpay_notify_mac_mismatch' }));
           return new Response('0|CheckMacValue Error', { status: 400 });
         }
@@ -772,7 +834,7 @@ export default {
           env.ECPAY_HASH_IV
         );
         const tradeNo = params.MerchantTradeNo || '';
-        if (!receivedMac || receivedMac !== expectedMac) {
+        if (!receivedMac || !timingSafeEqualStr(receivedMac, expectedMac)) {
           return Response.redirect(`${url.origin}/?payment=mac_error`, 303);
         }
 
@@ -799,8 +861,15 @@ export default {
         );
       }
 
-      // === BACKEND GEMINI AI: QUICK CHESS 3-LAYER READING ===
+      // === BACKEND GEMINI AI: QUICK CHESS 3-LAYER READING (Requires valid LINE session) ===
       if (pathname === '/api/ai/quick-chess' && request.method === 'POST') {
+        const sessionUser = await getCurrentUser(request, env);
+        if (!sessionUser) {
+          return jsonResponse(
+            { ok: false, requireLogin: true, error: '請先用 LINE 登入後再進行象棋單卦解盤' },
+            401
+          );
+        }
         if (!env.GEMINI_API_KEY) {
           return jsonResponse({ ok: false, fallback: true, reason: 'unconfigured' }, 200);
         }
@@ -813,14 +882,15 @@ export default {
           formations?: Array<{ name: string; description: string }>;
         };
 
-        const topic = (body.topic || '心中所問之事').trim();
-        const pieces = body.pieces || [];
+        const topic = (body.topic || '心中所問之事').trim().slice(0, 300);
+        const pieces = (body.pieces || []).slice(0, 5);
         const pieceDesc =
           pieces.length >= 5
             ? `中（自己）：${pieces[0].isRed ? '紅' : '黑'}${pieces[0].character}、左：${pieces[1].isRed ? '紅' : '黑'}${pieces[1].character}、右：${pieces[2].isRed ? '紅' : '黑'}${pieces[2].character}、上：${pieces[3].isRed ? '紅' : '黑'}${pieces[3].character}、下：${pieces[4].isRed ? '紅' : '黑'}${pieces[4].character}`
             : '';
         const formationRules = (body.formations || [])
-          .map((f) => `- ${f.name}：${f.description}`)
+          .slice(0, 12)
+          .map((f) => `- ${String(f.name || '').slice(0, 40)}：${String(f.description || '').slice(0, 160)}`)
           .join('\n');
 
         const prompt = `你是「天心仙姑」（玉盈），台灣暗黑宮廟美學風格的象棋卜卦與八字命理師。你的核心理念是「看見因，走出局；以棋問道，以心觀象」。
@@ -1311,7 +1381,7 @@ ${body.chessStagesSummary}
           displayName: profile.displayName || 'LINE 善信',
           pictureUrl: profile.pictureUrl || '',
         };
-        const sessionToken = await createSessionToken(sessionUser, getSessionSecret(env));
+        const sessionToken = await createSessionToken(sessionUser, getSessionSecret(env, url.hostname));
 
         const successDest = new URL(returnTo, canonicalOrigin);
         successDest.searchParams.set('login', 'success');

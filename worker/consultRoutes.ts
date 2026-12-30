@@ -680,24 +680,32 @@ export async function handleConsultPublicRoutes(
     });
   }
 
-  // LINE Messaging API Webhook (follow / unfollow friend tracking)
+  // LINE Messaging API Webhook (follow / unfollow friend tracking — strict fail-closed HMAC verification)
   if (pathname === '/api/line/webhook' && request.method === 'POST') {
     const channelSecret = (env.LINE_OA_CHANNEL_SECRET || '').trim();
+    if (!channelSecret) {
+      return jsonRes({ error: 'LINE Webhook secret unconfigured' }, 503);
+    }
     const rawBody = await request.text();
-    if (channelSecret) {
-      const sig = (request.headers.get('x-line-signature') || '').trim();
-      const key = await crypto.subtle.importKey(
-        'raw',
-        new TextEncoder().encode(channelSecret),
-        { name: 'HMAC', hash: 'SHA-256' },
-        false,
-        ['sign']
-      );
-      const mac = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(rawBody));
-      const expected = btoa(String.fromCharCode(...new Uint8Array(mac)));
-      if (!sig || sig !== expected) {
-        return jsonRes({ error: 'Invalid LINE signature' }, 401);
-      }
+    const sig = (request.headers.get('x-line-signature') || '').trim();
+    const key = await crypto.subtle.importKey(
+      'raw',
+      new TextEncoder().encode(channelSecret),
+      { name: 'HMAC', hash: 'SHA-256' },
+      false,
+      ['sign']
+    );
+    const mac = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(rawBody));
+    const expected = btoa(String.fromCharCode(...new Uint8Array(mac)));
+    const aBytes = new TextEncoder().encode(sig);
+    const bBytes = new TextEncoder().encode(expected);
+    const maxLen = Math.max(aBytes.length, bBytes.length);
+    let diff = aBytes.length ^ bBytes.length;
+    for (let i = 0; i < maxLen; i++) {
+      diff |= (aBytes[i] ?? 0) ^ (bBytes[i] ?? 0);
+    }
+    if (!sig || diff !== 0) {
+      return jsonRes({ error: 'Invalid LINE signature' }, 401);
     }
 
     let parsed: { events?: Array<{ type?: string; source?: { userId?: string } }> } = {};
