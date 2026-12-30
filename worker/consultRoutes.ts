@@ -2342,7 +2342,7 @@ export async function handleConsultAuthRoutes(
         const targetChartId = String(booking.chart_id || '').trim();
         let matchedRow = targetChartId
           ? userChartsRows.results.find((r) => r.id === targetChartId) || null
-          : null;
+          : userChartsRows.results[0] || null;
 
         if (!matchedRow && targetChartId) {
           matchedRow = await env.DB.prepare(
@@ -2367,6 +2367,7 @@ export async function handleConsultAuthRoutes(
               dayMaster: matchedRow.day_master,
               chart: parsed.chart || null,
               chessLifeChart: parsed.chessLifeChart || null,
+              chapters: Array.isArray(parsed.chapters) ? parsed.chapters : null,
             };
           } catch {
             // ignore corrupt JSON

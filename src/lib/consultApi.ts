@@ -458,25 +458,64 @@ export async function updateAdminConsultSlot(
   }
 }
 
+export interface AdminLinkedChessPiece {
+  index?: number;
+  character?: string;
+  isRed?: boolean;
+  name?: string;
+  color?: string;
+}
+
+export interface AdminLinkedReport {
+  id: string;
+  ownerName: string;
+  dayMaster: string;
+  chart?: unknown;
+  chessLifeChart?: {
+    ownerName?: string;
+    stages?: Array<{
+      stageIndex: number;
+      shortLabel: string;
+      title: string;
+      ageRange: string;
+      domain: string;
+      analysis: {
+        pieces: AdminLinkedChessPiece[];
+        formations: Array<{ name: string; description?: string }>;
+      };
+    }>;
+    allFormationNames?: string[];
+  } | null;
+  chapters?: Array<{
+    chapterNum: number;
+    badge: string;
+    title: string;
+    hook?: string;
+    sections: Array<{
+      id: string;
+      chapterNum: number;
+      sectionNum: number;
+      title: string;
+      speechBubble?: string;
+      subBubble?: string;
+      blocks: Array<{
+        type: string;
+        text?: string;
+        label?: string;
+        tone?: string;
+        caption?: string;
+        headers?: string[];
+        rows?: string[][];
+      }>;
+    }>;
+  }> | null;
+}
+
 export async function fetchAdminConsultBookingDetail(bookingId: string): Promise<{
   ok: boolean;
   booking?: Record<string, unknown>;
-  linkedReport?: {
-    id: string;
-    ownerName: string;
-    dayMaster: string;
-    chart?: unknown;
-    chessLifeChart?: {
-      zones?: Array<{
-        id?: string;
-        name?: string;
-        ageRange?: string;
-        pieces?: Array<{ name: string; color: 'red' | 'black' }>;
-      }>;
-      patterns?: Array<{ name: string; zoneName?: string }>;
-    } | null;
-  } | null;
-  peachPieces?: Array<{ name?: string; color?: string }> | null;
+  linkedReport?: AdminLinkedReport | null;
+  peachPieces?: AdminLinkedChessPiece[] | null;
   userSavedCharts?: Array<{ id: string; ownerName: string; dayMaster: string; createdAt: string }>;
   messages?: ConsultMessage[];
 } | null> {

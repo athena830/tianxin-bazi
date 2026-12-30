@@ -26,6 +26,8 @@ import {
   sendAdminConsultReply,
   updateAdminConsultSlot,
   type AdminConsultOverview,
+  type AdminLinkedChessPiece,
+  type AdminLinkedReport,
   type ConsultMessage,
 } from '../lib/consultApi';
 
@@ -63,29 +65,20 @@ export const AdminConsultPanel: React.FC<AdminConsultPanelProps> = ({ onToast })
   // Selected booking live chat & detail
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [detailBooking, setDetailBooking] = useState<Record<string, unknown> | null>(null);
-  const [detailLinkedReport, setDetailLinkedReport] = useState<{
-    id: string;
-    ownerName: string;
-    dayMaster: string;
-    chart?: unknown;
-    chessLifeChart?: {
-      zones?: Array<{
-        id?: string;
-        name?: string;
-        ageRange?: string;
-        pieces?: Array<{ name: string; color: 'red' | 'black' }>;
-      }>;
-      patterns?: Array<{ name: string; zoneName?: string }>;
-    } | null;
-  } | null>(null);
-  const [detailPeachPieces, setDetailPeachPieces] = useState<Array<{ name?: string; color?: string }> | null>(null);
+  const [detailLinkedReport, setDetailLinkedReport] = useState<AdminLinkedReport | null>(null);
+  const [detailPeachPieces, setDetailPeachPieces] = useState<AdminLinkedChessPiece[] | null>(null);
   const [detailUserCharts, setDetailUserCharts] = useState<
     Array<{ id: string; ownerName: string; dayMaster: string; createdAt: string }>
   >([]);
   const [showChartPanel, setShowChartPanel] = useState(true);
+  const [expandedSectionIds, setExpandedSectionIds] = useState<Record<string, boolean>>({});
   const [detailMsgs, setDetailMsgs] = useState<ConsultMessage[]>([]);
   const [replyText, setReplyText] = useState('');
   const [busy, setBusy] = useState(false);
+
+  const toggleReportSection = (secId: string) => {
+    setExpandedSectionIds((prev) => ({ ...prev, [secId]: !prev[secId] }));
+  };
 
   // Instant Bazi chart computed from guest's booking birth data (or linked report chart)
   const computedBaziChart: BaziChart | null = useMemo(() => {
@@ -263,6 +256,7 @@ export const AdminConsultPanel: React.FC<AdminConsultPanelProps> = ({ onToast })
         setDetailLinkedReport(res.linkedReport || null);
         setDetailPeachPieces(res.peachPieces || null);
         setDetailUserCharts(res.userSavedCharts || []);
+        setExpandedSectionIds({});
       }
       setDetailMsgs(nextMsgs);
     }
@@ -662,68 +656,202 @@ export const AdminConsultPanel: React.FC<AdminConsultPanelProps> = ({ onToast })
                       </>
                     )}
 
-                    {/* Linked 32-Piece Chess Life Chart */}
-                    {detailLinkedReport?.chessLifeChart?.zones &&
-                      detailLinkedReport.chessLifeChart.zones.length > 0 && (
+                    {/* Linked 32-Piece Chess Life Chart (8 Stages) */}
+                    {detailLinkedReport?.chessLifeChart?.stages &&
+                      detailLinkedReport.chessLifeChart.stages.length > 0 && (
                         <div className="rounded-lg bg-black/35 border border-white/10 p-2 space-y-1.5">
                           <p className="text-[10px] font-bold text-[#FF9BB0]">
-                            ♟️ 已封印象棋命盤（{detailLinkedReport.ownerName}）
+                            ♟️ 已封印象棋八宮格命盤（{detailLinkedReport.ownerName}）
                           </p>
                           <div className="grid grid-cols-2 gap-1.5">
-                            {detailLinkedReport.chessLifeChart.zones.map((z, idx) => (
-                              <div key={z.id || idx} className="rounded bg-white/5 p-1.5 border border-white/8">
+                            {detailLinkedReport.chessLifeChart.stages.map((st, idx) => (
+                              <div key={st.stageIndex ?? idx} className="rounded bg-white/5 p-1.5 border border-white/8">
                                 <p className="text-[10px] font-bold text-zinc-200 mb-1">
-                                  {z.name} {z.ageRange ? `(${z.ageRange})` : ''}
+                                  {st.shortLabel} {st.ageRange ? `(${st.ageRange})` : ''}
                                 </p>
                                 <div className="flex flex-wrap gap-1">
-                                  {(z.pieces || []).map((pc, pi) => (
-                                    <span
-                                      key={pi}
-                                      className={`text-[10px] font-black px-1.5 py-0.5 rounded border ${
-                                        pc.color === 'red'
-                                          ? 'bg-rose-950/70 text-rose-200 border-rose-400/40'
-                                          : 'bg-zinc-900 text-zinc-200 border-zinc-500/40'
-                                      }`}
-                                    >
-                                      {pc.name}
-                                    </span>
-                                  ))}
+                                  {(st.analysis?.pieces || []).map((pc, pi) => {
+                                    const charText = pc.character || pc.name || '?';
+                                    const isRedPiece =
+                                      typeof pc.isRed === 'boolean' ? pc.isRed : pc.color === 'red';
+                                    return (
+                                      <span
+                                        key={pi}
+                                        className={`text-[10px] font-black px-1.5 py-0.5 rounded border ${
+                                          isRedPiece
+                                            ? 'bg-rose-950/70 text-rose-200 border-rose-400/40'
+                                            : 'bg-zinc-900 text-zinc-200 border-zinc-500/40'
+                                        }`}
+                                      >
+                                        {charText}
+                                      </span>
+                                    );
+                                  })}
                                 </div>
+                                {st.analysis?.formations && st.analysis.formations.length > 0 && (
+                                  <p className="text-[9px] text-amber-200/90 mt-1">
+                                    {st.analysis.formations.map((f) => f.name).join('、')}
+                                  </p>
+                                )}
                               </div>
                             ))}
                           </div>
-                          {detailLinkedReport.chessLifeChart.patterns &&
-                            detailLinkedReport.chessLifeChart.patterns.length > 0 && (
+                          {detailLinkedReport.chessLifeChart.allFormationNames &&
+                            detailLinkedReport.chessLifeChart.allFormationNames.length > 0 && (
                               <p className="text-[10px] text-amber-200">
-                                命中格局：
-                                {detailLinkedReport.chessLifeChart.patterns.map((pt) => pt.name).join('、')}
+                                全盤命中格局：
+                                {detailLinkedReport.chessLifeChart.allFormationNames.join('、')}
                               </p>
                             )}
                         </div>
                       )}
 
-                    {/* Locked Peach Blossom 5 Pieces (if no full 32-piece chart) */}
-                    {!detailLinkedReport?.chessLifeChart?.zones?.length &&
-                      detailPeachPieces &&
-                      detailPeachPieces.length > 0 && (
-                        <div className="rounded-lg bg-black/35 border border-rose-400/25 p-2 space-y-1">
-                          <p className="text-[10px] font-bold text-[#FF9BB0]">🌸 客人已鎖定桃花格五隻棋</p>
-                          <div className="flex flex-wrap gap-1.5">
-                            {detailPeachPieces.map((pc, idx) => (
+                    {/* Locked Peach Blossom 5 Pieces */}
+                    {detailPeachPieces && detailPeachPieces.length > 0 && (
+                      <div className="rounded-lg bg-black/35 border border-rose-400/25 p-2 space-y-1.5">
+                        <p className="text-[10px] font-bold text-[#FF9BB0]">🌸 客人已鎖定桃花格五隻棋</p>
+                        <div className="flex flex-wrap gap-1.5">
+                          {detailPeachPieces.map((pc, idx) => {
+                            const charText = pc.character || pc.name || '?';
+                            const isRedPiece =
+                              typeof pc.isRed === 'boolean' ? pc.isRed : pc.color === 'red';
+                            const posLabel = ['中', '左', '右', '上', '下'][idx] || '';
+                            return (
                               <span
                                 key={idx}
-                                className={`text-[11px] font-black px-2 py-0.5 rounded border ${
-                                  pc.color === 'red'
+                                className={`text-[11px] font-black px-2 py-0.5 rounded border inline-flex items-center gap-1 ${
+                                  isRedPiece
                                     ? 'bg-rose-950/70 text-rose-200 border-rose-400/40'
                                     : 'bg-zinc-900 text-zinc-200 border-zinc-500/40'
                                 }`}
                               >
-                                {pc.name || '?'}
+                                {posLabel && (
+                                  <span className="text-[9px] opacity-70 font-normal">{posLabel}</span>
+                                )}
+                                {charText}
                               </span>
-                            ))}
-                          </div>
+                            );
+                          })}
                         </div>
-                      )}
+                      </div>
+                    )}
+
+                    {/* Full Report Chapters / Pages Accordion (Collapsed by default, click to expand each page) */}
+                    {detailLinkedReport?.chapters && detailLinkedReport.chapters.length > 0 && (
+                      <div className="rounded-lg bg-black/35 border border-[#D4AF37]/30 p-2 space-y-1.5">
+                        <p className="text-[10px] font-black text-[#FFE184]">
+                          📖 客人命盤報告各頁內容（點擊展開／收合）
+                        </p>
+                        <div className="space-y-1">
+                          {detailLinkedReport.chapters.map((ch) =>
+                            (ch.sections || []).map((sec) => {
+                              const secKey = sec.id || `${ch.chapterNum}-${sec.sectionNum}`;
+                              const isOpen = Boolean(expandedSectionIds[secKey]);
+                              return (
+                                <div
+                                  key={secKey}
+                                  className="rounded-lg bg-white/[0.04] border border-white/10 overflow-hidden"
+                                >
+                                  <button
+                                    type="button"
+                                    onClick={() => toggleReportSection(secKey)}
+                                    className="w-full px-2.5 py-2 text-left flex items-center justify-between gap-2 hover:bg-white/[0.06] transition"
+                                  >
+                                    <span className="text-[11px] font-bold text-zinc-100 leading-snug">
+                                      {ch.chapterNum}-{sec.sectionNum}. {sec.title}
+                                    </span>
+                                    {isOpen ? (
+                                      <ChevronUp className="w-3.5 h-3.5 text-[#F3D57C] shrink-0" />
+                                    ) : (
+                                      <ChevronDown className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+                                    )}
+                                  </button>
+                                  {isOpen && (
+                                    <div className="px-2.5 pb-2.5 pt-1 border-t border-white/10 space-y-2 text-[11px] text-zinc-200 leading-relaxed max-h-80 overflow-y-auto">
+                                      {sec.speechBubble && (
+                                        <p className="italic text-[#FFE184] bg-[#C81E3A]/15 border border-[#F3D57C]/25 rounded-lg p-2">
+                                          「{sec.speechBubble}」
+                                        </p>
+                                      )}
+                                      {sec.subBubble && (
+                                        <p className="text-zinc-300 text-[10px]">{sec.subBubble}</p>
+                                      )}
+                                      {(sec.blocks || []).map((blk, bi) => {
+                                        if (blk.type === 'heading' && blk.text) {
+                                          return (
+                                            <p key={bi} className="font-black text-[#F3D57C] pt-1">
+                                              {blk.text}
+                                            </p>
+                                          );
+                                        }
+                                        if (blk.type === 'paragraph' && blk.text) {
+                                          return (
+                                            <p key={bi} className="whitespace-pre-line text-zinc-200">
+                                              {blk.text}
+                                            </p>
+                                          );
+                                        }
+                                        if (blk.type === 'callout' && blk.text) {
+                                          return (
+                                            <div
+                                              key={bi}
+                                              className="rounded-lg bg-black/40 border border-white/12 p-2 space-y-0.5"
+                                            >
+                                              {blk.label && (
+                                                <p className="text-[10px] font-black text-[#FF9BB0]">
+                                                  {blk.label}
+                                                </p>
+                                              )}
+                                              <p className="whitespace-pre-line text-zinc-200">
+                                                {blk.text}
+                                              </p>
+                                            </div>
+                                          );
+                                        }
+                                        if (blk.type === 'table' && blk.headers && blk.rows) {
+                                          return (
+                                            <div key={bi} className="overflow-x-auto">
+                                              {blk.caption && (
+                                                <p className="text-[10px] font-bold text-zinc-400 mb-1">
+                                                  {blk.caption}
+                                                </p>
+                                              )}
+                                              <table className="w-full text-[10px] border-collapse">
+                                                <thead>
+                                                  <tr className="bg-white/10 text-[#F3D57C]">
+                                                    {blk.headers.map((h, hi) => (
+                                                      <th key={hi} className="px-1.5 py-1 text-left border border-white/10">
+                                                        {h}
+                                                      </th>
+                                                    ))}
+                                                  </tr>
+                                                </thead>
+                                                <tbody>
+                                                  {blk.rows.map((row, ri) => (
+                                                    <tr key={ri} className="border-b border-white/8">
+                                                      {row.map((cell, ci) => (
+                                                        <td key={ci} className="px-1.5 py-1 border border-white/10 text-zinc-200">
+                                                          {cell}
+                                                        </td>
+                                                      ))}
+                                                    </tr>
+                                                  ))}
+                                                </tbody>
+                                              </table>
+                                            </div>
+                                          );
+                                        }
+                                        return null;
+                                      })}
+                                    </div>
+                                  )}
+                                </div>
+                              );
+                            })
+                          )}
+                        </div>
+                      </div>
+                    )}
 
                     {detailUserCharts.length > 0 && !detailLinkedReport && (
                       <p className="text-[10px] text-zinc-400">
