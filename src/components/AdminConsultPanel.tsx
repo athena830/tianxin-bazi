@@ -656,85 +656,116 @@ export const AdminConsultPanel: React.FC<AdminConsultPanelProps> = ({ onToast })
                       </>
                     )}
 
-                    {/* Linked 32-Piece Chess Life Chart (8 Stages) */}
+                    {/* Linked 32-Piece Chess Life Chart (8 Stages — Cross Layout) */}
                     {detailLinkedReport?.chessLifeChart?.stages &&
-                      detailLinkedReport.chessLifeChart.stages.length > 0 && (
-                        <div className="rounded-lg bg-black/35 border border-white/10 p-2 space-y-1.5">
-                          <p className="text-[10px] font-bold text-[#FF9BB0]">
-                            ♟️ 已封印象棋八宮格命盤（{detailLinkedReport.ownerName}）
-                          </p>
-                          <div className="grid grid-cols-2 gap-1.5">
-                            {detailLinkedReport.chessLifeChart.stages.map((st, idx) => (
-                              <div key={st.stageIndex ?? idx} className="rounded bg-white/5 p-1.5 border border-white/8">
-                                <p className="text-[10px] font-bold text-zinc-200 mb-1">
-                                  {st.shortLabel} {st.ageRange ? `(${st.ageRange})` : ''}
-                                </p>
-                                <div className="flex flex-wrap gap-1">
-                                  {(st.analysis?.pieces || []).map((pc, pi) => {
-                                    const charText = pc.character || pc.name || '?';
-                                    const isRedPiece =
-                                      typeof pc.isRed === 'boolean' ? pc.isRed : pc.color === 'red';
-                                    return (
-                                      <span
-                                        key={pi}
-                                        className={`text-[10px] font-black px-1.5 py-0.5 rounded border ${
-                                          isRedPiece
-                                            ? 'bg-rose-950/70 text-rose-200 border-rose-400/40'
-                                            : 'bg-zinc-900 text-zinc-200 border-zinc-500/40'
-                                        }`}
-                                      >
-                                        {charText}
-                                      </span>
-                                    );
-                                  })}
-                                </div>
-                                {st.analysis?.formations && st.analysis.formations.length > 0 && (
-                                  <p className="text-[9px] text-amber-200/90 mt-1">
-                                    {st.analysis.formations.map((f) => f.name).join('、')}
-                                  </p>
-                                )}
-                              </div>
-                            ))}
-                          </div>
-                          {detailLinkedReport.chessLifeChart.allFormationNames &&
-                            detailLinkedReport.chessLifeChart.allFormationNames.length > 0 && (
-                              <p className="text-[10px] text-amber-200">
-                                全盤命中格局：
-                                {detailLinkedReport.chessLifeChart.allFormationNames.join('、')}
-                              </p>
-                            )}
-                        </div>
-                      )}
-
-                    {/* Locked Peach Blossom 5 Pieces */}
-                    {detailPeachPieces && detailPeachPieces.length > 0 && (
-                      <div className="rounded-lg bg-black/35 border border-rose-400/25 p-2 space-y-1.5">
-                        <p className="text-[10px] font-bold text-[#FF9BB0]">🌸 客人已鎖定桃花格五隻棋</p>
-                        <div className="flex flex-wrap gap-1.5">
-                          {detailPeachPieces.map((pc, idx) => {
+                      detailLinkedReport.chessLifeChart.stages.length > 0 && (() => {
+                        const renderCross5 = (pieces: AdminLinkedChessPiece[], size: 'sm' | 'md' = 'sm') => {
+                          const renderPiece = (pc: AdminLinkedChessPiece | undefined, isCenter = false) => {
+                            if (!pc) return <span className={size === 'md' ? 'w-8 h-8' : 'w-6 h-6'} />;
                             const charText = pc.character || pc.name || '?';
                             const isRedPiece =
                               typeof pc.isRed === 'boolean' ? pc.isRed : pc.color === 'red';
-                            const posLabel = ['中', '左', '右', '上', '下'][idx] || '';
                             return (
                               <span
-                                key={idx}
-                                className={`text-[11px] font-black px-2 py-0.5 rounded border inline-flex items-center gap-1 ${
+                                className={`${
+                                  size === 'md' ? 'w-8 h-8 text-sm' : 'w-6 h-6 text-[11px]'
+                                } rounded-full font-serif-tc font-black inline-flex items-center justify-center border-2 shadow-sm ${
                                   isRedPiece
-                                    ? 'bg-rose-950/70 text-rose-200 border-rose-400/40'
-                                    : 'bg-zinc-900 text-zinc-200 border-zinc-500/40'
-                                }`}
+                                    ? 'bg-[#2B1016] text-rose-200 border-rose-400/70'
+                                    : 'bg-[#12131A] text-zinc-100 border-zinc-400/70'
+                                } ${isCenter ? 'ring-2 ring-[#FFE184]/70' : ''}`}
                               >
-                                {posLabel && (
-                                  <span className="text-[9px] opacity-70 font-normal">{posLabel}</span>
-                                )}
                                 {charText}
                               </span>
                             );
-                          })}
+                          };
+                          // Fixed order: [0:中, 1:左, 2:右, 3:上, 4:下]
+                          return (
+                            <div className="inline-grid grid-cols-3 gap-1 place-items-center mx-auto py-1">
+                              <span />
+                              {renderPiece(pieces[3])}
+                              <span />
+                              {renderPiece(pieces[1])}
+                              {renderPiece(pieces[0], true)}
+                              {renderPiece(pieces[2])}
+                              <span />
+                              {renderPiece(pieces[4])}
+                              <span />
+                            </div>
+                          );
+                        };
+                        return (
+                          <div className="rounded-lg bg-black/35 border border-white/10 p-2 space-y-1.5">
+                            <p className="text-[10px] font-bold text-[#FF9BB0]">
+                              ♟️ 已封印象棋八宮格命盤（{detailLinkedReport.ownerName}）
+                            </p>
+                            <div className="grid grid-cols-2 gap-1.5">
+                              {detailLinkedReport.chessLifeChart.stages.map((st, idx) => (
+                                <div
+                                  key={st.stageIndex ?? idx}
+                                  className="rounded bg-white/5 p-2 border border-white/8 flex flex-col items-center text-center"
+                                >
+                                  <p className="text-[10px] font-bold text-zinc-200 mb-0.5">
+                                    {st.shortLabel} {st.ageRange ? `(${st.ageRange})` : ''}
+                                  </p>
+                                  {renderCross5(st.analysis?.pieces || [], 'sm')}
+                                  {st.analysis?.formations && st.analysis.formations.length > 0 && (
+                                    <p className="text-[9px] text-amber-200/90 mt-1 leading-snug">
+                                      {st.analysis.formations.map((f) => f.name).join('、')}
+                                    </p>
+                                  )}
+                                </div>
+                              ))}
+                            </div>
+                            {detailLinkedReport.chessLifeChart.allFormationNames &&
+                              detailLinkedReport.chessLifeChart.allFormationNames.length > 0 && (
+                                <p className="text-[10px] text-amber-200">
+                                  全盤命中格局：
+                                  {detailLinkedReport.chessLifeChart.allFormationNames.join('、')}
+                                </p>
+                              )}
+                          </div>
+                        );
+                      })()}
+
+                    {/* Locked Peach Blossom 5 Pieces (Cross Layout) */}
+                    {detailPeachPieces && detailPeachPieces.length > 0 && (() => {
+                      const renderPeach = (pc: AdminLinkedChessPiece | undefined, isCenter = false) => {
+                        if (!pc) return <span className="w-8 h-8" />;
+                        const charText = pc.character || pc.name || '?';
+                        const isRedPiece =
+                          typeof pc.isRed === 'boolean' ? pc.isRed : pc.color === 'red';
+                        return (
+                          <span
+                            className={`w-8 h-8 text-sm rounded-full font-serif-tc font-black inline-flex items-center justify-center border-2 shadow-sm ${
+                              isRedPiece
+                                ? 'bg-[#2B1016] text-rose-200 border-rose-400/70'
+                                : 'bg-[#12131A] text-zinc-100 border-zinc-400/70'
+                            } ${isCenter ? 'ring-2 ring-[#FFE184]/80' : ''}`}
+                          >
+                            {charText}
+                          </span>
+                        );
+                      };
+                      return (
+                        <div className="rounded-lg bg-black/35 border border-rose-400/25 p-2.5 flex flex-col items-center space-y-1">
+                          <p className="text-[10px] font-bold text-[#FF9BB0] self-start">
+                            🌸 客人已鎖定桃花格五隻棋
+                          </p>
+                          <div className="inline-grid grid-cols-3 gap-1.5 place-items-center py-1">
+                            <span />
+                            {renderPeach(detailPeachPieces[3])}
+                            <span />
+                            {renderPeach(detailPeachPieces[1])}
+                            {renderPeach(detailPeachPieces[0], true)}
+                            {renderPeach(detailPeachPieces[2])}
+                            <span />
+                            {renderPeach(detailPeachPieces[4])}
+                            <span />
+                          </div>
                         </div>
-                      </div>
-                    )}
+                      );
+                    })()}
 
                     {/* Full Report Chapters / Pages Accordion (Collapsed by default, click to expand each page) */}
                     {detailLinkedReport?.chapters && detailLinkedReport.chapters.length > 0 && (
