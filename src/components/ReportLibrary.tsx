@@ -385,32 +385,51 @@ export const ReportLibrary: React.FC<ReportLibraryProps> = ({
               </button>
             </div>
             <div className="space-y-1.5">
-              {consultBookings.slice(0, 5).map((b) => (
-                <button
-                  key={b.id}
-                  type="button"
-                  onClick={() => onOpenConsult(b.id)}
-                  className="w-full text-left rounded-xl bg-black/35 border border-white/10 hover:border-[#D4AF37]/50 px-3 py-2 flex items-center justify-between gap-2 transition"
-                >
-                  <div className="min-w-0">
-                    <p className="text-xs font-bold text-white truncate">
-                      {b.nickname || '一對一諮詢'} · {b.topic || '尚未選主題'}
-                    </p>
-                    <p className="text-[10px] text-zinc-400">
-                      {b.slotDate ? `${b.slotDate} ${b.startTime}` : '尚未選時段／候補'}
-                    </p>
-                  </div>
-                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-white/10 text-[#F3D57C] font-bold shrink-0">
-                    {b.status === 'in_session'
-                      ? '諮詢中'
-                      : b.status === 'completed'
-                      ? '回看對話'
-                      : b.status === 'waitlist'
-                      ? '候補中'
-                      : '查看'}
-                  </span>
-                </button>
-              ))}
+              {consultBookings.slice(0, 5).map((b) => {
+                const statusBadge =
+                  b.status === 'cancelled'
+                    ? { label: '目前已取消', cls: 'bg-zinc-800/90 text-zinc-400 border border-white/10' }
+                    : b.status === 'in_session'
+                    ? { label: '諮詢中', cls: 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/30' }
+                    : b.status === 'completed'
+                    ? { label: '已完成・回看對話', cls: 'bg-white/10 text-[#F3D57C] border border-[#D4AF37]/25' }
+                    : b.status === 'confirmed' || b.status === 'waiting'
+                    ? { label: '預約成立・等待中', cls: 'bg-[#D4AF37]/20 text-[#FFE184] border border-[#D4AF37]/30' }
+                    : b.status === 'payment_review'
+                    ? { label: '付款確認中', cls: 'bg-amber-500/20 text-amber-200 border border-amber-400/30' }
+                    : b.status === 'pending_payment'
+                    ? { label: '待付款', cls: 'bg-amber-500/15 text-amber-300 border border-amber-400/25' }
+                    : b.status === 'waitlist'
+                    ? { label: '候補中', cls: 'bg-purple-500/20 text-purple-200 border border-purple-400/30' }
+                    : b.status === 'draft'
+                    ? { label: '草稿・繼續填寫', cls: 'bg-white/10 text-zinc-300 border border-white/10' }
+                    : { label: '查看', cls: 'bg-white/10 text-[#F3D57C] border border-white/10' };
+
+                return (
+                  <button
+                    key={b.id}
+                    type="button"
+                    onClick={() => onOpenConsult(b.id)}
+                    className={`w-full text-left rounded-xl bg-black/35 border px-3 py-2 flex items-center justify-between gap-2 transition ${
+                      b.status === 'cancelled'
+                        ? 'border-white/5 opacity-75 hover:opacity-100 hover:border-white/20'
+                        : 'border-white/10 hover:border-[#D4AF37]/50'
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <p className={`text-xs font-bold truncate ${b.status === 'cancelled' ? 'text-zinc-300' : 'text-white'}`}>
+                        {b.nickname || '一對一諮詢'} · {b.topic || '尚未選主題'}
+                      </p>
+                      <p className="text-[10px] text-zinc-400">
+                        {b.slotDate ? `${b.slotDate} ${b.startTime}` : '尚未選時段／候補'}
+                      </p>
+                    </div>
+                    <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold shrink-0 ${statusBadge.cls}`}>
+                      {statusBadge.label}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           </div>
         )}
