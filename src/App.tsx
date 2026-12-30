@@ -8,6 +8,7 @@ import {
   Flame,
   Heart,
   Home,
+  MessageCircle,
   Sparkles,
   Star,
   UserCheck,
@@ -72,6 +73,13 @@ import type { CalendarBirthFormValue } from './components/CalendarBirthModal';
 import { SafeImage } from './components/SafeImage';
 import { SiteFooter, type LegalRoute } from './components/SiteFooter';
 import { LegalPages } from './components/LegalPages';
+import { OneOnOneConsult } from './components/OneOnOneConsult';
+import {
+  fetchConsultMe,
+  fetchConsultPublicStatus,
+  type ConsultBookingItem,
+  type ConsultPublicStatus,
+} from './lib/consultApi';
 
 const POST_LOGIN_INTENT_KEY = 'tianxin_post_login_intent_v1';
 
@@ -82,6 +90,7 @@ type ViewMode =
   | 'library'
   | 'calendar'
   | 'love'
+  | 'consult'
   | 'terms'
   | 'privacy'
   | 'pricing';
@@ -140,6 +149,7 @@ export default function App() {
     if (legalFromUrl) return legalFromUrl;
     if (path === '/onboarding') return 'onboarding';
     if (path === '/library') return 'library';
+    if (path === '/consult') return 'consult';
     try {
       if (
         sessionStorage.getItem(ONBOARDING_DRAFT_KEY) ||
@@ -163,13 +173,16 @@ export default function App() {
         setView('onboarding');
       } else if (path === '/library') {
         setView('library');
+      } else if (path === '/consult') {
+        setView('consult');
       } else {
         setView((prev) =>
           prev === 'terms' ||
           prev === 'privacy' ||
           prev === 'pricing' ||
           prev === 'onboarding' ||
-          prev === 'library'
+          prev === 'library' ||
+          prev === 'consult'
             ? 'home'
             : prev
         );
@@ -187,6 +200,8 @@ export default function App() {
         window.history.pushState({}, '', '/onboarding');
       } else if (view === 'library' && curPath !== '/library') {
         window.history.pushState({}, '', '/library');
+      } else if (view === 'consult' && curPath !== '/consult') {
+        window.history.pushState({}, '', '/consult');
       } else if (view === 'home' && curPath !== '/') {
         window.history.pushState({}, '', '/');
       }
@@ -242,6 +257,9 @@ export default function App() {
   const [showAllReviews, setShowAllReviews] = useState(false);
   const [authToast, setAuthToast] = useState<string | null>(null);
   const [paidCreditOrder, setPaidCreditOrder] = useState<PendingLifeUnlockItem | null>(null);
+  const [consultPublic, setConsultPublic] = useState<ConsultPublicStatus | null>(null);
+  const [consultBookings, setConsultBookings] = useState<ConsultBookingItem[]>([]);
+  const [activeConsultBookingId, setActiveConsultBookingId] = useState<string | null>(null);
   const [liveCount, setLiveCount] = useState(36);
   const [heroSlide, setHeroSlide] = useState(0);
   const heroCarouselRef = useRef<HTMLDivElement>(null);
@@ -320,6 +338,7 @@ export default function App() {
     }
 
     void refreshPublicReviews();
+    void fetchConsultPublicStatus().then((st) => setConsultPublic(st));
 
     fetchAuthState().then(async (state) => {
       setLineUser(state.user);
@@ -439,6 +458,10 @@ export default function App() {
         const cloudHidden = await syncHiddenItemsFromCloud();
         if (cloudHidden) {
           setHiddenItems(cloudHidden);
+        }
+        const consultMe = await fetchConsultMe();
+        if (consultMe?.bookings) {
+          setConsultBookings(consultMe.bookings);
         }
       }
     }).finally(() => {
@@ -765,6 +788,28 @@ export default function App() {
     );
   }
 
+  if (view === 'consult') {
+    return (
+      <>
+        <OneOnOneConsult
+          lineUser={lineUser}
+          savedCharts={allCalendarCharts}
+          initialBookingId={activeConsultBookingId}
+          onLineLogin={() => startLineLogin('/consult')}
+          onBackHome={() => {
+            setActiveConsultBookingId(null);
+            setView('home');
+          }}
+          onOpenLibrary={() => {
+            setActiveConsultBookingId(null);
+            setView('library');
+          }}
+        />
+        <SiteFooter onNavigateLegal={handleNavigateLegal} />
+      </>
+    );
+  }
+
   if (view === 'love' && loveChart) {
     const hasFullReport = reports.some((r) => r.id === loveChart.id);
     return (
@@ -855,6 +900,11 @@ export default function App() {
           authLoading={!authLoaded}
           ticketBalance={ticketBalance}
           isAdmin={isAdmin}
+          consultBookings={consultBookings}
+          onOpenConsult={(bid) => {
+            setActiveConsultBookingId(bid || null);
+            setView('consult');
+          }}
           paidCreditOrder={paidCreditOrder}
           onClaimPaidCredit={() => {
             setPrefillBirthProfile(null);
@@ -912,6 +962,7 @@ export default function App() {
           onClose={() => setAdminModalOpen(false)}
           onApprovedChanged={() => {
             void refreshPublicReviews();
+    void fetchConsultPublicStatus().then((st) => setConsultPublic(st));
             void fetchAuthState().then((s) => setTicketBalance(s.tickets));
           }}
         />
@@ -1479,16 +1530,57 @@ export default function App() {
         <SiteFooter onNavigateLegal={handleNavigateLegal} hasBottomNav />
       </div>
 
-      {/* Floating Temple Worship Shortcut Widget */}
-      <a
-        href="https://yuhuang.site"
-        target="_blank"
-        rel="noreferrer"
-        title="前往 玉皇宮 yuhuang.site"
-        className="fixed bottom-24 right-4 sm:right-[calc(50%-200px)] z-30 flex items-center gap-1.5 px-3.5 py-2.5 rounded-full bg-gradient-to-r from-[#C81E3A] to-[#8C1025] border border-[#D4AF37]/50 text-white text-xs font-bold shadow-[0_0_24px_rgba(200,30,58,0.6)] hover:scale-105 transition"
-      >
-        <span>🏮</span> 今日參拜・玉皇宮
-      </a>
+      {/* Floating Right-Bottom Widgets: 1-on-1 Consult Chat Bubble (top) + Temple Worship (bottom) */}
+      <div className="fixed bottom-24 right-4 sm:right-[calc(50%-200px)] z-30 flex flex-col items-end gap-2.5">
+        <button
+          type="button"
+          onClick={() => {
+            setActiveConsultBookingId(null);
+            setView('consult');
+          }}
+          title="專人一對一諮詢（天心仙姑本人親回）"
+          className="group relative min-w-[126px] flex items-center gap-2 pl-2.5 pr-3.5 py-2 rounded-full bg-gradient-to-r from-[#2A1424] to-[#1A1328] border border-[#F3D57C]/65 text-white shadow-[0_0_24px_rgba(212,175,55,0.45)] hover:scale-105 active:scale-95 transition"
+        >
+          <span className="relative flex items-center justify-center w-7 h-7 rounded-full bg-gradient-to-br from-[#F3D57C] to-[#C89B2B] text-[#190D10] shadow-inner shrink-0">
+            <MessageCircle className="w-4 h-4 fill-[#190D10]/15" />
+            <span
+              className={`absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 border-[#1F1322] ${
+                consultPublic?.availability === 'closed'
+                  ? 'bg-zinc-400'
+                  : consultPublic?.availability === 'full'
+                  ? 'bg-amber-400'
+                  : 'bg-emerald-400 animate-pulse'
+              }`}
+            />
+          </span>
+          <div className="text-left leading-tight">
+            <span className="block text-xs font-black text-[#F3D57C]">專人諮詢</span>
+            <span className="block text-[9px] text-zinc-300">
+              {consultPublic?.availability === 'closed'
+                ? '閉關中'
+                : consultPublic?.availability === 'full'
+                ? '可候補'
+                : '仙姑親回'}
+            </span>
+          </div>
+        </button>
+
+        <a
+          href="https://yuhuang.site"
+          target="_blank"
+          rel="noreferrer"
+          title="前往 玉皇宮 yuhuang.site"
+          className="min-w-[126px] flex items-center gap-2 pl-2.5 pr-3.5 py-2 rounded-full bg-gradient-to-r from-[#C81E3A] to-[#8C1025] border border-[#D4AF37]/55 text-white shadow-[0_0_24px_rgba(200,30,58,0.6)] hover:scale-105 active:scale-95 transition"
+        >
+          <span className="flex items-center justify-center w-7 h-7 rounded-full bg-black/25 border border-[#F3D57C]/40 text-sm shrink-0">
+            🏮
+          </span>
+          <div className="text-left leading-tight">
+            <span className="block text-xs font-black text-white">今日參拜</span>
+            <span className="block text-[9px] text-[#FFE184]">玉皇宮</span>
+          </div>
+        </a>
+      </div>
 
       {/* Floating Bottom Pill Navigation */}
       <BottomNav
@@ -1525,6 +1617,7 @@ export default function App() {
         onClose={() => setAdminModalOpen(false)}
         onApprovedChanged={() => {
           void refreshPublicReviews();
+    void fetchConsultPublicStatus().then((st) => setConsultPublic(st));
           void fetchAuthState().then((s) => setTicketBalance(s.tickets));
         }}
       />

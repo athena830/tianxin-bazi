@@ -32,6 +32,7 @@ import {
 } from '../lib/collectionApi';
 import { ConfirmDeleteModal } from './ConfirmDeleteModal';
 import { normalizeFormationName } from '../lib/xiangqiGuide';
+import type { ConsultBookingItem } from '../lib/consultApi';
 
 interface ReportLibraryProps {
   /** Unified list of all charts owned by the user (終身命盤 + standalone Action Calendar profiles) */
@@ -45,6 +46,8 @@ interface ReportLibraryProps {
   authLoading?: boolean;
   ticketBalance?: number;
   isAdmin?: boolean;
+  consultBookings?: ConsultBookingItem[];
+  onOpenConsult?: (bookingId?: string) => void;
   paidCreditOrder?: { merchantTradeNo: string; amount: number; chartLabel?: string } | null;
   onClaimPaidCredit?: () => void;
   onOpenAdmin?: () => void;
@@ -112,6 +115,8 @@ export const ReportLibrary: React.FC<ReportLibraryProps> = ({
   authLoading = false,
   ticketBalance = 0,
   isAdmin = false,
+  consultBookings = [],
+  onOpenConsult,
   paidCreditOrder = null,
   onClaimPaidCredit,
   onOpenAdmin,
@@ -362,6 +367,52 @@ export const ReportLibrary: React.FC<ReportLibraryProps> = ({
               立即免費啟封我的終身命盤 ›
             </span>
           </button>
+        )}
+
+        {/* One-on-One Consultation Section in Collection */}
+        {onOpenConsult && consultBookings.length > 0 && (
+          <div className="rounded-2xl bg-[#15121E] border border-[#D4AF37]/30 p-3.5 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-black text-[#F3D57C]">
+                🕯️ 專人一對一諮詢紀錄（{consultBookings.length}）
+              </p>
+              <button
+                type="button"
+                onClick={() => onOpenConsult()}
+                className="text-[11px] text-[#FF9BB0] font-bold hover:underline"
+              >
+                前往預約 ›
+              </button>
+            </div>
+            <div className="space-y-1.5">
+              {consultBookings.slice(0, 5).map((b) => (
+                <button
+                  key={b.id}
+                  type="button"
+                  onClick={() => onOpenConsult(b.id)}
+                  className="w-full text-left rounded-xl bg-black/35 border border-white/10 hover:border-[#D4AF37]/50 px-3 py-2 flex items-center justify-between gap-2 transition"
+                >
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-white truncate">
+                      {b.nickname || '一對一諮詢'} · {b.topic || '尚未選主題'}
+                    </p>
+                    <p className="text-[10px] text-zinc-400">
+                      {b.slotDate ? `${b.slotDate} ${b.startTime}` : '尚未選時段／候補'}
+                    </p>
+                  </div>
+                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-white/10 text-[#F3D57C] font-bold shrink-0">
+                    {b.status === 'in_session'
+                      ? '諮詢中'
+                      : b.status === 'completed'
+                      ? '回看對話'
+                      : b.status === 'waitlist'
+                      ? '候補中'
+                      : '查看'}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
         )}
 
         {/* Filter Tabs */}
