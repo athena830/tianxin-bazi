@@ -1746,10 +1746,18 @@ ${body.chessStagesSummary}
           orderChartLabel =
             (body.chartLabel || '').trim().slice(0, 60) ||
             `${bk.nickname}・${productType === 'consult_fee' ? '一對一諮詢費' : '一對一預約費'}`;
-          amount =
-            productType === 'consult_fee'
-              ? bk.consult_amount || cSettings.consult_price
-              : bk.deposit_amount || cSettings.deposit_price;
+          const resolvedAmount =
+            productType === 'consult_fee' ? cSettings.consult_price : cSettings.deposit_price;
+          if (!Number.isFinite(resolvedAmount) || resolvedAmount <= 0) {
+            return jsonResponse(
+              {
+                ok: false,
+                error: '此項目目前為 NT$0（免付費），無需前往綠界結帳，請直接使用頁面上的免費確認按鈕。',
+              },
+              400
+            );
+          }
+          amount = resolvedAmount;
           itemName =
             productType === 'consult_fee'
               ? '天心仙姑專人一對一諮詢費'
@@ -2192,10 +2200,18 @@ ${body.chessStagesSummary}
           orderChartLabel =
             (body.chartLabel || '').trim().slice(0, 60) ||
             `${bk.nickname}・${productType === 'consult_fee' ? '一對一諮詢費' : '一對一預約費'}`;
-          amount =
-            productType === 'consult_fee'
-              ? bk.consult_amount || cSettings.consult_price
-              : bk.deposit_amount || cSettings.deposit_price;
+          const resolvedAmount =
+            productType === 'consult_fee' ? cSettings.consult_price : cSettings.deposit_price;
+          if (!Number.isFinite(resolvedAmount) || resolvedAmount <= 0) {
+            return jsonResponse(
+              {
+                ok: false,
+                error: '此項目目前為 NT$0（免付費），無需前往綠界結帳，請直接使用頁面上的免費確認按鈕。',
+              },
+              400
+            );
+          }
+          amount = resolvedAmount;
           itemName =
             productType === 'consult_fee'
               ? '天心仙姑專人一對一諮詢費'
@@ -2471,10 +2487,18 @@ ${body.chessStagesSummary}
           orderChartLabel =
             (body.chartLabel || '').trim().slice(0, 60) ||
             `${bk.nickname}・${productType === 'consult_fee' ? '一對一諮詢費' : '一對一預約費'}`;
-          amount =
-            productType === 'consult_fee'
-              ? bk.consult_amount || cSettings.consult_price
-              : bk.deposit_amount || cSettings.deposit_price;
+          const resolvedAmount =
+            productType === 'consult_fee' ? cSettings.consult_price : cSettings.deposit_price;
+          if (!Number.isFinite(resolvedAmount) || resolvedAmount <= 0) {
+            return jsonResponse(
+              {
+                ok: false,
+                error: '此項目目前為 NT$0（免付費），無需前往綠界結帳，請直接使用頁面上的免費確認按鈕。',
+              },
+              400
+            );
+          }
+          amount = resolvedAmount;
           itemName =
             productType === 'consult_fee'
               ? '天心仙姑專人一對一諮詢費'
@@ -4045,10 +4069,18 @@ ${body.chessStagesSummary}
           orderChartLabel =
             (body.chartLabel || '').trim().slice(0, 60) ||
             `${bk.nickname}・${productType === 'consult_fee' ? '一對一諮詢費' : '一對一預約費'}`;
-          amount =
-            productType === 'consult_fee'
-              ? bk.consult_amount || cSettings.consult_price
-              : bk.deposit_amount || cSettings.deposit_price;
+          const resolvedAmount =
+            productType === 'consult_fee' ? cSettings.consult_price : cSettings.deposit_price;
+          if (!Number.isFinite(resolvedAmount) || resolvedAmount <= 0) {
+            return jsonResponse(
+              {
+                ok: false,
+                error: '此項目目前為 NT$0（免付費），無需前往綠界結帳，請直接使用頁面上的免費確認按鈕。',
+              },
+              400
+            );
+          }
+          amount = resolvedAmount;
           itemName =
             productType === 'consult_fee'
               ? '天心仙姑專人一對一諮詢費'
@@ -4139,10 +4171,18 @@ ${body.chessStagesSummary}
           orderChartLabel =
             (body.chartLabel || '').trim().slice(0, 60) ||
             `${bk.nickname}・${productType === 'consult_fee' ? '一對一諮詢費' : '一對一預約費'}`;
-          amount =
-            productType === 'consult_fee'
-              ? bk.consult_amount || cSettings.consult_price
-              : bk.deposit_amount || cSettings.deposit_price;
+          const resolvedAmount =
+            productType === 'consult_fee' ? cSettings.consult_price : cSettings.deposit_price;
+          if (!Number.isFinite(resolvedAmount) || resolvedAmount <= 0) {
+            return jsonResponse(
+              {
+                ok: false,
+                error: '此項目目前為 NT$0（免付費），無需前往綠界結帳，請直接使用頁面上的免費確認按鈕。',
+              },
+              400
+            );
+          }
+          amount = resolvedAmount;
           itemName =
             productType === 'consult_fee'
               ? '天心仙姑專人一對一諮詢費'

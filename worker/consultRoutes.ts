@@ -1177,6 +1177,45 @@ export async function handleConsultAuthRoutes(
     return jsonRes({ ok: true, bookingId, slotId, holdExpiresAt });
   }
 
+  // === 3B. USER: CONFIRM FREE DEPOSIT WHEN ADMIN SET deposit_price = 0 ===
+  if (
+    pathname.startsWith('/api/consult/bookings/') &&
+    pathname.endsWith('/confirm-free-deposit') &&
+    request.method === 'POST'
+  ) {
+    const bookingId = decodeURIComponent(
+      pathname.slice('/api/consult/bookings/'.length, -'/confirm-free-deposit'.length)
+    ).trim();
+    const settings = await getConsultSettings(env);
+    if (settings.prices_approved !== 1) {
+      return jsonRes({ ok: false, error: '專人一對一諮詢尚未開放預約確認' }, 403);
+    }
+    if (settings.deposit_price > 0) {
+      return jsonRes({ ok: false, error: `目前預約費為 NT$${settings.deposit_price}，請完成付款後成立預約` }, 400);
+    }
+
+    const booking = await env.DB.prepare(
+      `SELECT id, user_id, slot_id, status FROM consult_bookings WHERE id = ?1`
+    )
+      .bind(bookingId)
+      .first<{ id: string; user_id: string; slot_id: string; status: string }>();
+    if (!booking || booking.user_id !== user.id) {
+      return jsonRes({ ok: false, error: '找不到預約紀錄' }, 404);
+    }
+    if (!booking.slot_id) {
+      return jsonRes({ ok: false, error: '請先選擇預約時段' }, 400);
+    }
+
+    await env.DB.prepare(
+      `UPDATE consult_bookings SET deposit_amount = 0, consult_amount = ?1, updated_at = ?2 WHERE id = ?3`
+    )
+      .bind(settings.consult_price, getTaiwanNowIso(), bookingId)
+      .run();
+
+    await fulfillConsultPayment(env, 'consult_deposit', bookingId, 'FREE_ZERO_DEPOSIT');
+    return jsonRes({ ok: true, bookingId });
+  }
+
   // === 4. USER: FREE WAITLIST REGISTRATION ===
   if (
     pathname.startsWith('/api/consult/bookings/') &&

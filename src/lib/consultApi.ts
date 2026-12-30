@@ -282,6 +282,20 @@ export async function joinConsultWaitlist(
   }
 }
 
+export async function confirmFreeConsultDeposit(
+  bookingId: string
+): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const res = await fetch(`/api/consult/bookings/${encodeURIComponent(bookingId)}/confirm-free-deposit`, {
+      method: 'POST',
+      credentials: 'include',
+    });
+    return (await res.json()) as { ok: boolean; error?: string };
+  } catch {
+    return { ok: false, error: '確認預約失敗，請稍後再試' };
+  }
+}
+
 export async function submitConsultBankTransfer(
   bookingId: string,
   phase: 'deposit' | 'consult',

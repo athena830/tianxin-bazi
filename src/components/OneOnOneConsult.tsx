@@ -27,6 +27,7 @@ import type { LineUser } from '../lib/auth';
 import type { GeneratedReport } from '../types/bazi';
 import {
   cancelConsultBooking,
+  confirmFreeConsultDeposit,
   fetchConsultBookingDetail,
   fetchConsultMe,
   fetchConsultPublicStatus,
@@ -353,6 +354,22 @@ export const OneOnOneConsult: React.FC<OneOnOneConsultProps> = ({
       return;
     }
     submitEcpayCheckoutForm(res.actionUrl, res.fields);
+  };
+
+  const handleFreeDepositConfirm = async () => {
+    if (!activeBookingId) return;
+    setPaying(true);
+    setPayError('');
+    setPayMsg('');
+    const res = await confirmFreeConsultDeposit(activeBookingId);
+    setPaying(false);
+    if (!res.ok) {
+      setPayError(res.error || '確認預約失敗');
+      return;
+    }
+    setPayMsg('✓ 預約已成立！已為您登記時段，請於等待室稍候仙姑通知。');
+    await refreshAll();
+    setStep('room');
   };
 
   const handleBankTransfer = async (phase: 'deposit' | 'consult') => {
@@ -996,39 +1013,52 @@ export const OneOnOneConsult: React.FC<OneOnOneConsultProps> = ({
                     </div>
                   </div>
 
-                  <button
-                    type="button"
-                    disabled={paying}
-                    onClick={() => void handleEcpayConsult('deposit')}
-                    className="w-full py-3 rounded-xl bg-gradient-to-r from-[#C81E3A] to-[#9E142C] text-white text-xs font-black disabled:opacity-50"
-                  >
-                    {paying ? '前往綠界結帳頁…' : `綠界安全付款（信用卡／ATM）NT$${pricing.depositPrice}`}
-                  </button>
-
-                  <div className="rounded-xl bg-white/[0.04] border border-white/12 p-3 space-y-2">
-                    <p className="text-xs font-bold text-white">已透過綠界 ATM 轉帳？站內回報末五碼（免另行私訊）</p>
-                    <p className="text-[11px] text-zinc-300 leading-relaxed">
-                      請先點上方「綠界安全付款（信用卡／ATM）」取得虛擬帳號並完成轉帳；轉帳完成後可在此回填轉出帳號末五碼，站長於後台核對入帳後系統將自動通知您並成立預約。
-                    </p>
-                    <div className="flex gap-2">
-                      <input
-                        type="text"
-                        maxLength={10}
-                        value={bankLast5}
-                        onChange={(e) => setBankLast5(e.target.value)}
-                        placeholder="綠界轉帳帳號末五碼"
-                        className="flex-1 px-3 py-2 rounded-lg bg-black/50 border border-white/15 text-xs text-white"
-                      />
+                  {pricing.depositPrice === 0 ? (
+                    <button
+                      type="button"
+                      disabled={paying}
+                      onClick={() => void handleFreeDepositConfirm()}
+                      className="w-full py-3 rounded-xl bg-gradient-to-r from-emerald-600 to-emerald-500 text-white text-xs font-black disabled:opacity-50 shadow-lg"
+                    >
+                      {paying ? '確認預約中…' : '✓ 本次免預約費（NT$0），立即確認預約'}
+                    </button>
+                  ) : (
+                    <>
                       <button
                         type="button"
                         disabled={paying}
-                        onClick={() => void handleBankTransfer('deposit')}
-                        className="px-3.5 py-2 rounded-lg bg-[#D4AF37] text-[#170C10] text-xs font-black shrink-0"
+                        onClick={() => void handleEcpayConsult('deposit')}
+                        className="w-full py-3 rounded-xl bg-gradient-to-r from-[#C81E3A] to-[#9E142C] text-white text-xs font-black disabled:opacity-50"
                       >
-                        回報已轉帳
+                        {paying ? '前往綠界結帳頁…' : `綠界安全付款（信用卡／ATM）NT$${pricing.depositPrice}`}
                       </button>
-                    </div>
-                  </div>
+
+                      <div className="rounded-xl bg-white/[0.04] border border-white/12 p-3 space-y-2">
+                        <p className="text-xs font-bold text-white">已透過綠界 ATM 轉帳？站內回報末五碼（免另行私訊）</p>
+                        <p className="text-[11px] text-zinc-300 leading-relaxed">
+                          請先點上方「綠界安全付款（信用卡／ATM）」取得虛擬帳號並完成轉帳；轉帳完成後可在此回填轉出帳號末五碼，站長於後台核對入帳後系統將自動通知您並成立預約。
+                        </p>
+                        <div className="flex gap-2">
+                          <input
+                            type="text"
+                            maxLength={10}
+                            value={bankLast5}
+                            onChange={(e) => setBankLast5(e.target.value)}
+                            placeholder="綠界轉帳帳號末五碼"
+                            className="flex-1 px-3 py-2 rounded-lg bg-black/50 border border-white/15 text-xs text-white"
+                          />
+                          <button
+                            type="button"
+                            disabled={paying}
+                            onClick={() => void handleBankTransfer('deposit')}
+                            className="px-3.5 py-2 rounded-lg bg-[#D4AF37] text-[#170C10] text-xs font-black shrink-0"
+                          >
+                            回報已轉帳
+                          </button>
+                        </div>
+                      </div>
+                    </>
+                  )}
                 </div>
               )}
 
