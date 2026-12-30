@@ -14,6 +14,7 @@ import {
   unlockNotifyAudio,
 } from '../lib/notifySound';
 import {
+  batchCreateAdminConsultSlots,
   createAdminConsultSlot,
   disconnectAdminGcal,
   fetchAdminConsultBookingDetail,
@@ -48,11 +49,21 @@ export const AdminConsultPanel: React.FC<AdminConsultPanelProps> = ({ onToast })
   const [gcalRemHour, setGcalRemHour] = useState('60');
   const [loadingGcalList, setLoadingGcalList] = useState(false);
 
-  // New slot form
+  // New slot form (default 50 min)
   const [slotDate, setSlotDate] = useState('');
-  const [startTime, setStartTime] = useState('20:00');
-  const [durationMin, setDurationMin] = useState('30');
+  const [startTime, setStartTime] = useState('18:00');
+  const [durationMin, setDurationMin] = useState('50');
   const [capacity, setCapacity] = useState('1');
+
+  // Weekly batch schedule form (pre-filled with 站長 standard schedule)
+  const [batchDays, setBatchDays] = useState(14);
+  const [weekdayStart, setWeekdayStart] = useState('18:00');
+  const [weekdayEnd, setWeekdayEnd] = useState('21:00');
+  const [weekendStart, setWeekendStart] = useState('09:00');
+  const [weekendEnd, setWeekendEnd] = useState('21:00');
+  const [batchDur, setBatchDur] = useState('50');
+  const [batchBreak, setBatchBreak] = useState('10');
+  const [batchCap, setBatchCap] = useState('1');
 
   // Settings form
   const [depositPrice, setDepositPrice] = useState('199');
@@ -315,6 +326,50 @@ export const AdminConsultPanel: React.FC<AdminConsultPanelProps> = ({ onToast })
     setBusy(false);
     onToast(res.ok ? '✓ 已儲存一對一諮詢設定並寫入稽核紀錄' : res.error || '儲存失敗');
     await loadOverview();
+  };
+
+  const formatEndTime = (st: string, dur: number): string => {
+    const m = /^(\d{2}):(\d{2})$/.exec(st);
+    if (!m) return '';
+    const total = Number(m[1]) * 60 + Number(m[2]) + (Number(dur) || 50);
+    const hh = String(Math.floor(total / 60) % 24).padStart(2, '0');
+    const mm = String(total % 60).padStart(2, '0');
+    return `${hh}:${mm}`;
+  };
+
+  const handleBatchCreateSlots = async () => {
+    setBusy(true);
+    const dur = Math.max(15, Number(batchDur) || 50);
+    const brk = Math.max(0, Number(batchBreak) || 10);
+    const cap = Math.max(1, Number(batchCap) || 1);
+    const res = await batchCreateAdminConsultSlots({
+      daysAhead: batchDays,
+      rules: [
+        {
+          weekdays: [1, 2, 3, 4, 5],
+          startTime: weekdayStart,
+          endTime: weekdayEnd,
+          durationMin: dur,
+          breakMin: brk,
+          capacity: cap,
+        },
+        {
+          weekdays: [0, 6],
+          startTime: weekendStart,
+          endTime: weekendEnd,
+          durationMin: dur,
+          breakMin: brk,
+          capacity: cap,
+        },
+      ],
+    });
+    setBusy(false);
+    if (res.ok) {
+      onToast(`✓ 已批次建立 ${res.createdCount ?? 0} 個時段（略過重複 ${res.skippedCount ?? 0} 個）`);
+      await loadOverview(false);
+    } else {
+      onToast(res.error || '批次建立失敗');
+    }
   };
 
   const handleAddSlot = async (e: React.FormEvent) => {
@@ -1020,9 +1075,113 @@ export const AdminConsultPanel: React.FC<AdminConsultPanelProps> = ({ onToast })
       ) : subTab === 'slots' ? (
         /* ON-CALL SLOTS MANAGER */
         <div className="space-y-3">
+          {/* Weekly Batch Generator (Pre-filled with 站長 standard schedule) */}
+          <div className="rounded-xl bg-[#1F172A] border border-[#D4AF37]/45 p-3 space-y-2.5">
+            <p className="text-xs font-black text-[#FFE184]">
+              ⚡ 批次建立每週固定時段（自動略過重複）
+            </p>
+            <div className="grid grid-cols-2 gap-2 text-[11px]">
+              <div className="rounded-lg bg-black/35 border border-white/10 p-2 space-y-1">
+                <p className="text-[10px] font-bold text-zinc-300">週一～週五（平日）</p>
+                <div className="flex items-center gap-1">
+                  <input
+                    type="time"
+                    value={weekdayStart}
+                    onChange={(e) => setWeekdayStart(e.target.value)}
+                    className="w-full px-1.5 py-1 rounded bg-black/50 border border-white/15 text-xs text-white"
+                  />
+                  <span className="text-zinc-400">~</span>
+                  <input
+                    type="time"
+                    value={weekdayEnd}
+                    onChange={(e) => setWeekdayEnd(e.target.value)}
+                    className="w-full px-1.5 py-1 rounded bg-black/50 border border-white/15 text-xs text-white"
+                  />
+                </div>
+              </div>
+              <div className="rounded-lg bg-black/35 border border-white/10 p-2 space-y-1">
+                <p className="text-[10px] font-bold text-zinc-300">週六、週日（假日）</p>
+                <div className="flex items-center gap-1">
+                  <input
+                    type="time"
+                    value={weekendStart}
+                    onChange={(e) => setWeekendStart(e.target.value)}
+                    className="w-full px-1.5 py-1 rounded bg-black/50 border border-white/15 text-xs text-white"
+                  />
+                  <span className="text-zinc-400">~</span>
+                  <input
+                    type="time"
+                    value={weekendEnd}
+                    onChange={(e) => setWeekendEnd(e.target.value)}
+                    className="w-full px-1.5 py-1 rounded bg-black/50 border border-white/15 text-xs text-white"
+                  />
+                </div>
+              </div>
+            </div>
+            <div className="grid grid-cols-3 gap-2 text-[11px]">
+              <label className="space-y-0.5">
+                <span className="text-[10px] text-zinc-400">每場時長(分)</span>
+                <input
+                  type="number"
+                  value={batchDur}
+                  onChange={(e) => setBatchDur(e.target.value)}
+                  className="w-full px-2 py-1.5 rounded-lg bg-black/40 border border-white/15 text-xs text-white"
+                />
+              </label>
+              <label className="space-y-0.5">
+                <span className="text-[10px] text-zinc-400">場間休息(分)</span>
+                <input
+                  type="number"
+                  value={batchBreak}
+                  onChange={(e) => setBatchBreak(e.target.value)}
+                  className="w-full px-2 py-1.5 rounded-lg bg-black/40 border border-white/15 text-xs text-white"
+                />
+              </label>
+              <label className="space-y-0.5">
+                <span className="text-[10px] text-zinc-400">每場名額</span>
+                <input
+                  type="number"
+                  value={batchCap}
+                  onChange={(e) => setBatchCap(e.target.value)}
+                  className="w-full px-2 py-1.5 rounded-lg bg-black/40 border border-white/15 text-xs text-white"
+                />
+              </label>
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[10px] text-zinc-300">產生範圍：</span>
+              <div className="flex gap-1.5">
+                {[7, 14, 30].map((d) => (
+                  <button
+                    key={d}
+                    type="button"
+                    onClick={() => setBatchDays(d)}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition ${
+                      batchDays === d
+                        ? 'bg-[#D4AF37]/25 border-[#FFE184] text-[#FFE184]'
+                        : 'bg-white/5 border-white/10 text-zinc-300'
+                    }`}
+                  >
+                    未來 {d} 天
+                  </button>
+                ))}
+              </div>
+            </div>
+            <p className="text-[10px] text-zinc-400">
+              範例場次：18:00–18:50、19:00–19:50、20:00–20:50（Google 工作室行事曆有行程的時段會自動隱藏）
+            </p>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void handleBatchCreateSlots()}
+              className="w-full py-2.5 rounded-lg bg-gradient-to-r from-[#D4AF37] to-[#F3D57C] text-[#170C10] text-xs font-black disabled:opacity-50"
+            >
+              ⚡ 一鍵產生未來 {batchDays} 天固定時段
+            </button>
+          </div>
+
           <form onSubmit={handleAddSlot} className="rounded-xl bg-[#191622] border border-white/12 p-3 space-y-2.5">
             <p className="text-xs font-bold text-[#F3D57C] flex items-center gap-1">
-              <Plus className="w-3.5 h-3.5" /> 新增可預約 On Call 時段
+              <Plus className="w-3.5 h-3.5" /> 單筆新增臨時時段
             </p>
             <div className="grid grid-cols-2 gap-2">
               <input
@@ -1069,8 +1228,8 @@ export const AdminConsultPanel: React.FC<AdminConsultPanelProps> = ({ onToast })
               >
                 <div className="text-xs">
                   <p className="font-bold text-white flex items-center gap-1">
-                    <Calendar className="w-3.5 h-3.5 text-[#F3D57C]" /> {s.slotDate} {s.startTime}（
-                    {s.durationMin} 分）
+                    <Calendar className="w-3.5 h-3.5 text-[#F3D57C]" /> {s.slotDate} {s.startTime}–
+                    {formatEndTime(s.startTime, s.durationMin)}（{s.durationMin} 分）
                   </p>
                   <p className="text-[11px] text-zinc-400">
                     已預約 {s.bookedCount} / {s.capacity} · 狀態：{s.status}

@@ -930,6 +930,12 @@ export const OneOnOneConsult: React.FC<OneOnOneConsultProps> = ({
                         <p className="text-sm font-black text-white flex items-center gap-1.5">
                           <Calendar className="w-4 h-4 text-[#F3D57C]" />
                           {s.slotDate} · {s.startTime}
+                          {(() => {
+                            const m = /^(\d{2}):(\d{2})$/.exec(s.startTime);
+                            if (!m) return '';
+                            const t = Number(m[1]) * 60 + Number(m[2]) + (s.durationMin || 50);
+                            return `–${String(Math.floor(t / 60) % 24).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
+                          })()}
                         </p>
                         <p className="text-[11px] text-zinc-400">時長 {s.durationMin} 分鐘（真人文字諮詢）</p>
                       </div>
@@ -1178,7 +1184,15 @@ export const OneOnOneConsult: React.FC<OneOnOneConsultProps> = ({
                             onClick={() => void handleReschedule(s.id)}
                             className="w-full py-2 px-3 rounded-lg bg-white/8 hover:bg-[#D4AF37]/20 text-left text-xs text-white flex justify-between"
                           >
-                            <span>{s.slotDate} {s.startTime}</span>
+                            <span>
+                              {s.slotDate} {s.startTime}
+                              {(() => {
+                                const m = /^(\d{2}):(\d{2})$/.exec(s.startTime);
+                                if (!m) return '';
+                                const t = Number(m[1]) * 60 + Number(m[2]) + (s.durationMin || 50);
+                                return `–${String(Math.floor(t / 60) % 24).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
+                              })()}
+                            </span>
                             <span className="text-emerald-300">剩 {s.remaining} 位</span>
                           </button>
                         ))

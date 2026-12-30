@@ -605,7 +605,7 @@ export async function handleConsultPublicRoutes(
          FROM consult_slots
          WHERE status = 'open' AND slot_date >= ?1 AND booked_count < capacity
          ORDER BY slot_date ASC, start_time ASC
-         LIMIT 60`
+         LIMIT 160`
       )
         .bind(today)
         .all<{
@@ -617,9 +617,14 @@ export async function handleConsultPublicRoutes(
           booked_count: number;
         }>();
 
-      if (slotRows.results.length > 0) {
-        const minDate = slotRows.results[0].slot_date;
-        const maxDate = slotRows.results[slotRows.results.length - 1].slot_date;
+      const cutoffMs = Date.now() + 15 * 60 * 1000;
+      const upcomingSlotRows = slotRows.results.filter(
+        (s) => Date.parse(`${s.slot_date}T${s.start_time}:00+08:00`) > cutoffMs
+      );
+
+      if (upcomingSlotRows.length > 0) {
+        const minDate = upcomingSlotRows[0].slot_date;
+        const maxDate = upcomingSlotRows[upcomingSlotRows.length - 1].slot_date;
         const gcalCheck = await fetchStudioCalendarBusyIntervals(
           env,
           buildTaipeiIso(minDate, '00:00', -60),
@@ -630,7 +635,7 @@ export async function handleConsultPublicRoutes(
           openSlotsCount = 0;
         } else if (gcalCheck.connected) {
           const ownIds = await getOwnGcalEventIds(env);
-          openSlotsCount = slotRows.results.filter(
+          openSlotsCount = upcomingSlotRows.filter(
             (s) =>
               !isSlotBlockedByCalendar(
                 s.slot_date,
@@ -642,7 +647,7 @@ export async function handleConsultPublicRoutes(
               )
           ).length;
         } else {
-          openSlotsCount = slotRows.results.length;
+          openSlotsCount = upcomingSlotRows.length;
         }
       }
     } catch {
@@ -751,7 +756,7 @@ export async function handleConsultAuthRoutes(
        FROM consult_slots
        WHERE status = 'open' AND slot_date >= ?1
        ORDER BY slot_date ASC, start_time ASC
-       LIMIT 60`
+       LIMIT 160`
     )
       .bind(today)
       .all<{
@@ -764,6 +769,11 @@ export async function handleConsultAuthRoutes(
         status: string;
       }>();
 
+    const meCutoffMs = Date.now() + 15 * 60 * 1000;
+    const upcomingMeSlots = slotsRows.results.filter(
+      (s) => Date.parse(`${s.slot_date}T${s.start_time}:00+08:00`) > meCutoffMs
+    );
+
     const bookingRows = await env.DB.prepare(
       `SELECT b.*, s.slot_date, s.start_time, s.duration_min
        FROM consult_bookings b
@@ -775,11 +785,11 @@ export async function handleConsultAuthRoutes(
       .bind(user.id)
       .all<Record<string, unknown>>();
 
-    let filteredSlots = slotsRows.results;
+    let filteredSlots = upcomingMeSlots;
     let gcalUnavailable = false;
-    if (slotsRows.results.length > 0) {
-      const minDate = slotsRows.results[0].slot_date;
-      const maxDate = slotsRows.results[slotsRows.results.length - 1].slot_date;
+    if (upcomingMeSlots.length > 0) {
+      const minDate = upcomingMeSlots[0].slot_date;
+      const maxDate = upcomingMeSlots[upcomingMeSlots.length - 1].slot_date;
       const gcalCheck = await fetchStudioCalendarBusyIntervals(
         env,
         buildTaipeiIso(minDate, '00:00', -60),
@@ -790,7 +800,7 @@ export async function handleConsultAuthRoutes(
         filteredSlots = [];
       } else if (gcalCheck.connected) {
         const ownIds = await getOwnGcalEventIds(env);
-        filteredSlots = slotsRows.results.filter(
+        filteredSlots = upcomingMeSlots.filter(
           (s) =>
             !isSlotBlockedByCalendar(
               s.slot_date,
@@ -1623,9 +1633,12 @@ export async function handleConsultAuthRoutes(
       await releaseExpiredHoldsAndPromoteWaitlist(env);
       const settings = await getConsultSettings(env);
 
+      const todayYmd = getTaiwanTodayYmd();
       const slotsRows = await env.DB.prepare(
-        `SELECT * FROM consult_slots ORDER BY slot_date DESC, start_time ASC LIMIT 80`
-      ).all<Record<string, unknown>>();
+        `SELECT * FROM consult_slots WHERE slot_date >= ?1 ORDER BY slot_date ASC, start_time ASC LIMIT 250`
+      )
+        .bind(todayYmd)
+        .all<Record<string, unknown>>();
 
       const bookingRows = await env.DB.prepare(
         `SELECT b.id, b.user_id, b.slot_id, b.chart_id, b.nickname, b.gender, b.topic,
@@ -2189,6 +2202,115 @@ export async function handleConsultAuthRoutes(
       });
 
       return jsonRes({ ok: true });
+    }
+
+    // C0. Batch Create Weekly Recurring On Call Slots (skips existing date+time)
+    if (pathname === '/api/admin/consult/slots/batch' && request.method === 'POST') {
+      const body = (await request.json()) as {
+        daysAhead?: number;
+        rules?: Array<{
+          weekdays: number[];
+          startTime: string;
+          endTime: string;
+          durationMin: number;
+          breakMin: number;
+          capacity: number;
+        }>;
+      };
+      const daysAhead = Math.max(1, Math.min(60, Math.round(Number(body.daysAhead || 14))));
+      const rules = Array.isArray(body.rules) ? body.rules : [];
+      if (rules.length === 0) {
+        return jsonRes({ ok: false, error: '請至少提供一組班表規則' }, 400);
+      }
+
+      const parseHm = (hm: string): number | null => {
+        const m = /^(\d{2}):(\d{2})$/.exec((hm || '').trim());
+        if (!m) return null;
+        const hh = Number(m[1]);
+        const mm = Number(m[2]);
+        if (hh < 0 || hh > 23 || mm < 0 || mm > 59) return null;
+        return hh * 60 + mm;
+      };
+      const fmtHm = (mins: number): string => {
+        const hh = String(Math.floor(mins / 60)).padStart(2, '0');
+        const mm = String(mins % 60).padStart(2, '0');
+        return `${hh}:${mm}`;
+      };
+
+      const todayYmd = getTaiwanTodayYmd();
+      const baseMs = Date.parse(`${todayYmd}T12:00:00+08:00`);
+
+      const existingRows = await env.DB.prepare(
+        `SELECT slot_date, start_time FROM consult_slots WHERE slot_date >= ?1`
+      )
+        .bind(todayYmd)
+        .all<{ slot_date: string; start_time: string }>();
+      const existingSet = new Set(existingRows.results.map((r) => `${r.slot_date}|${r.start_time}`));
+
+      const toInsert: Array<{
+        id: string;
+        slotDate: string;
+        startTime: string;
+        durationMin: number;
+        capacity: number;
+      }> = [];
+      let skippedCount = 0;
+
+      for (let d = 0; d < daysAhead; d++) {
+        const dayDate = new Date(baseMs + d * 86400000);
+        // Compute YYYY-MM-DD and weekday in Asia/Taipei
+        const taipeiMs = dayDate.getTime() + 8 * 3600 * 1000;
+        const taipeiUtc = new Date(taipeiMs);
+        const ymd = `${taipeiUtc.getUTCFullYear()}-${String(taipeiUtc.getUTCMonth() + 1).padStart(2, '0')}-${String(taipeiUtc.getUTCDate()).padStart(2, '0')}`;
+        const weekday = taipeiUtc.getUTCDay(); // 0=Sun..6=Sat
+
+        for (const rule of rules) {
+          if (!Array.isArray(rule.weekdays) || !rule.weekdays.includes(weekday)) continue;
+          const startMin = parseHm(rule.startTime);
+          const endMin = parseHm(rule.endTime);
+          const dur = Math.max(15, Math.min(180, Math.round(Number(rule.durationMin || 50))));
+          const brk = Math.max(0, Math.min(60, Math.round(Number(rule.breakMin ?? 10))));
+          const cap = Math.max(1, Math.min(20, Math.round(Number(rule.capacity || 1))));
+          if (startMin === null || endMin === null || endMin <= startMin) continue;
+
+          for (let cur = startMin; cur + dur <= endMin; cur += dur + brk) {
+            const st = fmtHm(cur);
+            const key = `${ymd}|${st}`;
+            if (existingSet.has(key)) {
+              skippedCount++;
+              continue;
+            }
+            existingSet.add(key);
+            toInsert.push({
+              id: `slt_${Date.now()}_${d}_${cur}_${Math.random().toString(36).slice(2, 5)}`,
+              slotDate: ymd,
+              startTime: st,
+              durationMin: dur,
+              capacity: cap,
+            });
+          }
+        }
+      }
+
+      const now = getTaiwanNowIso();
+      for (let i = 0; i < toInsert.length; i += 40) {
+        const chunk = toInsert.slice(i, i + 40);
+        await env.DB.batch(
+          chunk.map((item) =>
+            env.DB.prepare(
+              `INSERT INTO consult_slots (id, slot_date, start_time, duration_min, capacity, booked_count, status, note, created_at)
+               VALUES (?1, ?2, ?3, ?4, ?5, 0, 'open', '每週固定班表', ?6)`
+            ).bind(item.id, item.slotDate, item.startTime, item.durationMin, item.capacity, now)
+          )
+        );
+      }
+
+      await writeAuditLog(env, user.id, 'batch_create_slots', `${daysAhead}d`, {
+        createdCount: toInsert.length,
+        skippedCount,
+      });
+
+      return jsonRes({ ok: true, createdCount: toInsert.length, skippedCount });
     }
 
     // C. Create On Call Slot(s)

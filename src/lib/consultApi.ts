@@ -441,6 +441,35 @@ export async function createAdminConsultSlot(payload: {
   }
 }
 
+export async function batchCreateAdminConsultSlots(payload: {
+  daysAhead: number;
+  rules: Array<{
+    weekdays: number[];
+    startTime: string;
+    endTime: string;
+    durationMin: number;
+    breakMin: number;
+    capacity: number;
+  }>;
+}): Promise<{ ok: boolean; createdCount?: number; skippedCount?: number; error?: string }> {
+  try {
+    const res = await fetch('/api/admin/consult/slots/batch', {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    return (await res.json()) as {
+      ok: boolean;
+      createdCount?: number;
+      skippedCount?: number;
+      error?: string;
+    };
+  } catch {
+    return { ok: false, error: '批次新增時段失敗' };
+  }
+}
+
 export async function updateAdminConsultSlot(
   slotId: string,
   payload: { action?: 'close' | 'open' | 'cancel_slot'; capacity?: number }
