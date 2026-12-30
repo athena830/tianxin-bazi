@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /library
+Disallow: /consult
+Disallow: /admin
+
+Sitemap: https://bazi.yuhuang.site/sitemap.xml
