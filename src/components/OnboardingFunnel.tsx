@@ -724,7 +724,7 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
               ) : (
                 <div className="rounded-2xl bg-[#16131E] border border-[#06C755]/40 p-4 space-y-2.5">
                   <p className="text-xs font-bold text-white flex items-center gap-1.5">
-                    <ShieldCheck className="w-4 h-4 text-[#06C755]" /> 推薦：用 LINE 登入永久保存
+                    <ShieldCheck className="w-4 h-4 text-[#06C755]" /> 用 LINE 登入永久保存
                   </p>
                   <p className="text-[11px] text-zinc-400 leading-relaxed">
                     登入後系統會帶入你已封印的命盤資料（生日等），象棋盤會對應同一份命盤，啟封後也會自動隔離保存在你的個人雲端收藏庫。
@@ -1285,43 +1285,27 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
       </div>
 
       {/* Bottom Action */}
-      <div className="p-5 border-t border-white/10 bg-[#0D0C11] space-y-2.5">
+      <div className="p-5 border-t border-white/10 bg-[#0D0C11]">
         {step < totalSteps - 1 ? (
-          <>
-            <button
-              type="button"
-              disabled={!canGoNext}
-              onClick={handleStepNext}
-              className="w-full py-3.5 rounded-xl bg-gradient-to-r from-[#C81E3A] to-[#9E142C] text-white font-bold text-sm crimson-glow disabled:opacity-35 disabled:grayscale disabled:shadow-none disabled:cursor-not-allowed hover:brightness-110 transition flex items-center justify-center gap-1"
-            >
-              {step === 0
-                ? authLoading
-                  ? '正在確認登入狀態…'
-                  : selectedSavedProfile?.hasLifeReport
-                  ? '直接查看此份終身命盤'
-                  : selectedChartSealedChess
-                  ? '已定盤，直接前往第 8 步啟封結帳'
-                  : selectedSavedProfile
-                  ? '我已了解守則，依序確認生辰並抽棋'
-                  : '我已了解守則開始排盤'
-                : '下一步'}{' '}
-              <ChevronRight className="w-4 h-4" />
-            </button>
-            {!authLoading && !lineUser && (
-              <div className="rounded-xl bg-[#16131E] border border-[#06C755]/40 px-3.5 py-2.5 flex items-center justify-between gap-2.5">
-                <p className="text-[11px] text-zinc-200 leading-relaxed">
-                  請先用 LINE 登入，登入後就可以開始排盤，你的命盤會存在你的帳號裡。
-                </p>
-                <button
-                  type="button"
-                  onClick={() => handleLineLoginFromOnboarding(step)}
-                  className="px-3 py-1.5 rounded-lg bg-[#06C755] hover:bg-[#05b34c] text-white text-[11px] font-black shrink-0 transition"
-                >
-                  LINE 登入
-                </button>
-              </div>
-            )}
-          </>
+          <button
+            type="button"
+            disabled={!canGoNext}
+            onClick={handleStepNext}
+            className="w-full py-3.5 rounded-xl bg-gradient-to-r from-[#C81E3A] to-[#9E142C] text-white font-bold text-sm crimson-glow disabled:opacity-35 disabled:grayscale disabled:shadow-none disabled:cursor-not-allowed hover:brightness-110 transition flex items-center justify-center gap-1"
+          >
+            {step === 0
+              ? authLoading
+                ? '正在確認登入狀態…'
+                : selectedSavedProfile?.hasLifeReport
+                ? '直接查看此份終身命盤'
+                : selectedChartSealedChess
+                ? '已定盤，直接前往第 8 步啟封結帳'
+                : selectedSavedProfile
+                ? '我已了解守則，依序確認生辰並抽棋'
+                : '我已了解守則開始排盤'
+              : '下一步'}{' '}
+            <ChevronRight className="w-4 h-4" />
+          </button>
         ) : (
           <button
             type="button"
