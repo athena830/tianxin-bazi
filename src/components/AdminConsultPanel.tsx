@@ -2,10 +2,14 @@ import React, { useEffect, useState } from 'react';
 import { Calendar, Check, Lock, MessageCircle, Plus, Send, Settings, UserCheck } from 'lucide-react';
 import {
   createAdminConsultSlot,
+  disconnectAdminGcal,
   fetchAdminConsultBookingDetail,
   fetchAdminConsultOverview,
+  fetchAdminGcalCalendars,
+  retryAdminGcalSync,
   runAdminConsultBookingAction,
   saveAdminConsultSettings,
+  selectAdminGcalCalendar,
   sendAdminConsultReply,
   updateAdminConsultSlot,
   type AdminConsultOverview,
@@ -19,7 +23,15 @@ interface AdminConsultPanelProps {
 export const AdminConsultPanel: React.FC<AdminConsultPanelProps> = ({ onToast }) => {
   const [overview, setOverview] = useState<AdminConsultOverview | null>(null);
   const [loading, setLoading] = useState(true);
-  const [subTab, setSubTab] = useState<'bookings' | 'slots' | 'settings'>('bookings');
+  const [subTab, setSubTab] = useState<'bookings' | 'slots' | 'gcal' | 'settings'>('bookings');
+
+  // Google Calendar Studio Picker states
+  const [gcalList, setGcalList] = useState<Array<{ id: string; summary: string; primary: boolean }>>([]);
+  const [selectedCalId, setSelectedCalId] = useState('');
+  const [gcalBufferMin, setGcalBufferMin] = useState('10');
+  const [gcalRemDay, setGcalRemDay] = useState('1440');
+  const [gcalRemHour, setGcalRemHour] = useState('60');
+  const [loadingGcalList, setLoadingGcalList] = useState(false);
 
   // New slot form
   const [slotDate, setSlotDate] = useState('');
@@ -53,6 +65,12 @@ export const AdminConsultPanel: React.FC<AdminConsultPanelProps> = ({ onToast })
       setPricesApproved(data.settings.pricesApproved);
       setClosedMode(data.settings.closedMode);
       setClosedMessage(data.settings.closedMessage);
+    }
+    if (data?.gcalStatus) {
+      setSelectedCalId(data.gcalStatus.calendarId || '');
+      setGcalBufferMin(String(data.gcalStatus.bufferMinutes ?? 10));
+      setGcalRemDay(String(data.gcalStatus.reminderDayBefore ?? 1440));
+      setGcalRemHour(String(data.gcalStatus.reminderHourBefore ?? 60));
     }
     setLoading(false);
   };
@@ -174,10 +192,18 @@ export const AdminConsultPanel: React.FC<AdminConsultPanelProps> = ({ onToast })
       )}
 
       {/* Sub-tabs */}
-      <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-white/[0.04] border border-white/10">
+      <div className="grid grid-cols-4 gap-1 p-1 rounded-xl bg-white/[0.04] border border-white/10">
         {[
           { id: 'bookings' as const, label: `預約 (${overview?.bookings.length ?? 0})` },
           { id: 'slots' as const, label: `時段 (${overview?.slots.length ?? 0})` },
+          {
+            id: 'gcal' as const,
+            label:
+              overview?.gcalStatus?.authStatus === 'token_invalid' ||
+              (overview?.gcalStatus?.conflictWarnings?.length ?? 0) > 0
+                ? '行事曆 ⚠️'
+                : '行事曆',
+          },
           { id: 'settings' as const, label: '價格／閉關' },
         ].map((t) => (
           <button
@@ -404,6 +430,11 @@ export const AdminConsultPanel: React.FC<AdminConsultPanelProps> = ({ onToast })
                   <p className="text-[11px] text-zinc-400">
                     已預約 {s.bookedCount} / {s.capacity} · 狀態：{s.status}
                   </p>
+                  {overview?.gcalStatus?.calendarBlockedSlotIds?.includes(s.id) && (
+                    <p className="text-[10px] text-amber-300 font-bold">
+                      📅 工作室行事曆此時段已有行程，前台已自動不開放
+                    </p>
+                  )}
                 </div>
                 <div className="flex gap-1.5 shrink-0">
                   <button
@@ -436,6 +467,214 @@ export const AdminConsultPanel: React.FC<AdminConsultPanelProps> = ({ onToast })
               </div>
             ))}
           </div>
+        </div>
+      ) : subTab === 'gcal' ? (
+        /* GOOGLE STUDIO CALENDAR BIDIRECTIONAL SYNC PANEL */
+        <div className="space-y-3 text-xs">
+          <div className="rounded-xl bg-[#191622] border border-white/12 p-3.5 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-bold text-[#F3D57C]">📅 Google 工作室行事曆雙向同步</span>
+              <span
+                className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${
+                  overview?.gcalStatus?.authStatus === 'connected' && overview.gcalStatus.calendarId
+                    ? 'bg-emerald-500/20 text-emerald-300'
+                    : overview?.gcalStatus?.authStatus === 'token_invalid' ||
+                      overview?.gcalStatus?.authStatus === 'error'
+                    ? 'bg-rose-500/20 text-rose-300'
+                    : 'bg-white/10 text-zinc-300'
+                }`}
+              >
+                {overview?.gcalStatus?.authStatus === 'token_invalid'
+                  ? '⚠️ 授權失效（前台已暫停新預約）'
+                  : overview?.gcalStatus?.connected && overview.gcalStatus.calendarId
+                  ? '已連接工作室行事曆'
+                  : overview?.gcalStatus?.connected
+                  ? '已授權・請選定工作室行事曆'
+                  : '尚未連接'}
+              </span>
+            </div>
+
+            <p className="text-[11px] text-zinc-300 leading-relaxed">
+              僅連接您指定的「<strong>工作室行事曆</strong>」（讀空檔＋預約成立自動寫入事件），個人與公司行事曆絕不連接、不讀取、不寫入。時區固定為 Asia/Taipei。
+            </p>
+
+            {overview?.gcalStatus?.calendarSummary && (
+              <p className="text-[11px] text-emerald-300 font-bold">
+                目前選定：{overview.gcalStatus.calendarSummary}
+              </p>
+            )}
+
+            {overview?.gcalStatus?.lastError && (
+              <p className="text-[11px] text-rose-300 font-bold">
+                錯誤警示：{overview.gcalStatus.lastError}
+              </p>
+            )}
+
+            <div className="flex gap-2 flex-wrap">
+              <a
+                href="/api/admin/consult/gcal/connect"
+                className="flex-1 py-2 px-3 rounded-lg bg-[#D4AF37] text-[#170C10] font-black text-center"
+              >
+                {overview?.gcalStatus?.connected ? '重新授權 Google 帳號' : '連接 Google 工作室行事曆'}
+              </a>
+              {overview?.gcalStatus?.connected && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={async () => {
+                    setBusy(true);
+                    const r = await disconnectAdminGcal();
+                    setBusy(false);
+                    onToast(r.ok ? '✓ 已斷開工作室行事曆（已建立事件不會被刪除）' : r.error || '斷開失敗');
+                    await loadOverview();
+                  }}
+                  className="px-3 py-2 rounded-lg bg-rose-500/20 border border-rose-400/40 text-rose-200 font-bold"
+                >
+                  斷開連接
+                </button>
+              )}
+            </div>
+
+            {overview?.gcalStatus?.connected && (
+              <div className="pt-2 border-t border-white/10 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-bold text-amber-200">
+                    ⚠️ 請僅選擇「工作室行事曆」，切勿選個人／公司行事曆
+                  </span>
+                  <button
+                    type="button"
+                    disabled={loadingGcalList}
+                    onClick={async () => {
+                      setLoadingGcalList(true);
+                      const res = await fetchAdminGcalCalendars();
+                      setLoadingGcalList(false);
+                      if (res.ok) setGcalList(res.items);
+                      else onToast(res.error || '讀取清單失敗');
+                    }}
+                    className="text-[11px] text-[#F3D57C] underline shrink-0"
+                  >
+                    {loadingGcalList ? '讀取中…' : '載入行事曆清單'}
+                  </button>
+                </div>
+
+                {gcalList.length > 0 && (
+                  <select
+                    value={selectedCalId}
+                    onChange={(e) => setSelectedCalId(e.target.value)}
+                    className="w-full px-3 py-2 rounded-lg bg-black/50 border border-white/15 text-xs text-white"
+                  >
+                    <option value="">— 請明確選擇工作室行事曆 —</option>
+                    {gcalList.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.summary} {c.primary ? '（主要行事曆・請確認是否為工作室）' : ''}
+                      </option>
+                    ))}
+                  </select>
+                )}
+
+                <div className="grid grid-cols-3 gap-2">
+                  <div>
+                    <label className="text-[10px] text-zinc-400 block mb-1">前後緩衝(分)</label>
+                    <input
+                      type="number"
+                      value={gcalBufferMin}
+                      onChange={(e) => setGcalBufferMin(e.target.value)}
+                      className="w-full px-2 py-1.5 rounded bg-black/40 border border-white/15 text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[10px] text-zinc-400 block mb-1">前一天提醒(分)</label>
+                    <input
+                      type="number"
+                      value={gcalRemDay}
+                      onChange={(e) => setGcalRemDay(e.target.value)}
+                      className="w-full px-2 py-1.5 rounded bg-black/40 border border-white/15 text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[10px] text-zinc-400 block mb-1">前1小時提醒(分)</label>
+                    <input
+                      type="number"
+                      value={gcalRemHour}
+                      onChange={(e) => setGcalRemHour(e.target.value)}
+                      className="w-full px-2 py-1.5 rounded bg-black/40 border border-white/15 text-white"
+                    />
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  disabled={busy || !selectedCalId}
+                  onClick={async () => {
+                    const picked = gcalList.find((c) => c.id === selectedCalId);
+                    setBusy(true);
+                    const r = await selectAdminGcalCalendar({
+                      calendarId: selectedCalId,
+                      calendarSummary: picked?.summary || overview?.gcalStatus?.calendarSummary || selectedCalId,
+                      bufferMinutes: Number(gcalBufferMin) || 10,
+                      reminderDayBefore: Number(gcalRemDay) || 1440,
+                      reminderHourBefore: Number(gcalRemHour) || 60,
+                    });
+                    setBusy(false);
+                    onToast(r.ok ? '✓ 已選定工作室行事曆並儲存同步設定' : r.error || '儲存失敗');
+                    await loadOverview();
+                  }}
+                  className="w-full py-2 rounded-lg bg-emerald-600 text-white font-black disabled:opacity-50"
+                >
+                  確認綁定此工作室行事曆
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* Conflict Warnings */}
+          {(overview?.gcalStatus?.conflictWarnings?.length ?? 0) > 0 && (
+            <div className="rounded-xl bg-amber-500/12 border border-amber-400/45 p-3 space-y-1.5">
+              <p className="font-bold text-amber-200">⚠️ 行程衝突警示（手動行程撞到已成立預約，未自動取消客人）</p>
+              {overview!.gcalStatus!.conflictWarnings.map((c) => (
+                <p key={c.bookingId} className="text-[11px] text-zinc-200">
+                  • {c.nickname}（{c.slotDate} {c.startTime}）— 請至「時段」決定延後或取消並通知客人
+                </p>
+              ))}
+            </div>
+          )}
+
+          {/* Manual Drift Warnings */}
+          {(overview?.gcalStatus?.driftWarnings?.length ?? 0) > 0 && (
+            <div className="rounded-xl bg-sky-500/12 border border-sky-400/45 p-3 space-y-1.5">
+              <p className="font-bold text-sky-200">ℹ️ 行事曆手動異動警示</p>
+              {overview!.gcalStatus!.driftWarnings.map((d) => (
+                <p key={d.bookingId} className="text-[11px] text-zinc-200">
+                  • {d.nickname}：{d.reason}
+                </p>
+              ))}
+            </div>
+          )}
+
+          {/* Sync Failed Events with 1-Click Retry */}
+          {(overview?.gcalStatus?.syncFailedEvents?.length ?? 0) > 0 && (
+            <div className="rounded-xl bg-rose-500/12 border border-rose-400/45 p-3 space-y-2">
+              <p className="font-bold text-rose-200">❌ 行事曆同步失敗清單（預約本身仍成立）</p>
+              {overview!.gcalStatus!.syncFailedEvents.map((ev) => (
+                <div key={ev.bookingId} className="flex items-center justify-between gap-2 text-[11px]">
+                  <span className="text-zinc-200 truncate">
+                    {ev.bookingId}：{ev.lastError}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const r = await retryAdminGcalSync(ev.bookingId);
+                      onToast(r.ok ? '✓ 已重新同步成功！' : r.error || '重試失敗');
+                      await loadOverview();
+                    }}
+                    className="px-2.5 py-1 rounded bg-[#D4AF37] text-[#170C10] font-black shrink-0"
+                  >
+                    重試同步
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       ) : (
         /* SETTINGS: PRICES, APPROVAL & CLOSED MODE */

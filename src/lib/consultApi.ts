@@ -103,6 +103,36 @@ export interface AdminConsultOverview {
     monthlyUsed: number | null;
     note: string;
   };
+  gcalStatus?: {
+    oauthConfigured: boolean;
+    connected: boolean;
+    authStatus: string;
+    calendarId: string;
+    calendarSummary: string;
+    bufferMinutes: number;
+    reminderDayBefore: number;
+    reminderHourBefore: number;
+    lastError: string;
+    minimalScopes: string;
+    calendarBlockedSlotIds: string[];
+    syncFailedEvents: Array<{
+      bookingId: string;
+      syncStatus: string;
+      lastError: string;
+      updatedAt: string;
+    }>;
+    conflictWarnings: Array<{
+      bookingId: string;
+      nickname: string;
+      slotDate: string;
+      startTime: string;
+    }>;
+    driftWarnings: Array<{
+      bookingId: string;
+      nickname: string;
+      reason: string;
+    }>;
+  };
   settings: {
     depositPrice: number;
     consultPrice: number;
@@ -480,5 +510,71 @@ export async function sendAdminConsultReply(
     return (await res.json()) as { ok: boolean; message?: ConsultMessage; error?: string };
   } catch {
     return { ok: false, error: '回覆發送失敗' };
+  }
+}
+
+export async function fetchAdminGcalCalendars(): Promise<{
+  ok: boolean;
+  items: Array<{ id: string; summary: string; primary: boolean }>;
+  error?: string;
+}> {
+  try {
+    const res = await fetch('/api/admin/consult/gcal/calendars', { credentials: 'include' });
+    return (await res.json()) as {
+      ok: boolean;
+      items: Array<{ id: string; summary: string; primary: boolean }>;
+      error?: string;
+    };
+  } catch {
+    return { ok: false, items: [], error: '無法讀取行事曆清單' };
+  }
+}
+
+export async function selectAdminGcalCalendar(payload: {
+  calendarId: string;
+  calendarSummary: string;
+  bufferMinutes: number;
+  reminderDayBefore: number;
+  reminderHourBefore: number;
+}): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const res = await fetch('/api/admin/consult/gcal/select', {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    return (await res.json()) as { ok: boolean; error?: string };
+  } catch {
+    return { ok: false, error: '儲存工作室行事曆失敗' };
+  }
+}
+
+export async function disconnectAdminGcal(): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const res = await fetch('/api/admin/consult/gcal/disconnect', {
+      method: 'POST',
+      credentials: 'include',
+    });
+    return (await res.json()) as { ok: boolean; error?: string };
+  } catch {
+    return { ok: false, error: '斷開連接失敗' };
+  }
+}
+
+export async function retryAdminGcalSync(
+  bookingId: string
+): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const res = await fetch(
+      `/api/admin/consult/gcal/retry/${encodeURIComponent(bookingId)}`,
+      {
+        method: 'POST',
+        credentials: 'include',
+      }
+    );
+    return (await res.json()) as { ok: boolean; error?: string };
+  } catch {
+    return { ok: false, error: '重試同步失敗' };
   }
 }
