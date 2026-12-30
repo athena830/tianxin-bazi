@@ -2310,9 +2310,95 @@ export async function handleConsultAuthRoutes(
         .bind(bookingId)
         .all<{ id: string; sender_role: string; content: string; created_at: string }>();
 
+      // Load linked chart (full GeneratedReport payload + locked peach blossom pieces) for Admin reference ONLY
+      let linkedReport: Record<string, unknown> | null = null;
+      let peachPieces: Array<{ name?: string; color?: string; piece?: string }> | null = null;
+      let userSavedCharts: Array<{ id: string; ownerName: string; dayMaster: string; createdAt: string }> = [];
+
+      try {
+        const userChartsRows = await env.DB.prepare(
+          `SELECT id, owner_name, day_master, payload_json, created_at
+           FROM reports
+           WHERE user_id = ?1
+           ORDER BY created_at DESC
+           LIMIT 10`
+        )
+          .bind(String(booking.user_id || ''))
+          .all<{
+            id: string;
+            owner_name: string;
+            day_master: string;
+            payload_json: string;
+            created_at: string;
+          }>();
+
+        userSavedCharts = userChartsRows.results.map((r) => ({
+          id: r.id,
+          ownerName: r.owner_name,
+          dayMaster: r.day_master,
+          createdAt: r.created_at,
+        }));
+
+        const targetChartId = String(booking.chart_id || '').trim();
+        let matchedRow = targetChartId
+          ? userChartsRows.results.find((r) => r.id === targetChartId) || null
+          : null;
+
+        if (!matchedRow && targetChartId) {
+          matchedRow = await env.DB.prepare(
+            `SELECT id, owner_name, day_master, payload_json, created_at FROM reports WHERE id = ?1`
+          )
+            .bind(targetChartId)
+            .first<{
+              id: string;
+              owner_name: string;
+              day_master: string;
+              payload_json: string;
+              created_at: string;
+            }>();
+        }
+
+        if (matchedRow?.payload_json) {
+          try {
+            const parsed = JSON.parse(matchedRow.payload_json) as Record<string, unknown>;
+            linkedReport = {
+              id: matchedRow.id,
+              ownerName: matchedRow.owner_name,
+              dayMaster: matchedRow.day_master,
+              chart: parsed.chart || null,
+              chessLifeChart: parsed.chessLifeChart || null,
+            };
+          } catch {
+            // ignore corrupt JSON
+          }
+        }
+
+        const peachChartId = targetChartId || (userChartsRows.results[0]?.id ?? '');
+        if (peachChartId) {
+          const peachRow = await env.DB.prepare(
+            `SELECT pieces5_json FROM chart_peach_pieces WHERE line_user_id = ?1 AND chart_id = ?2`
+          )
+            .bind(String(booking.user_id || ''), peachChartId)
+            .first<{ pieces5_json: string }>();
+          if (peachRow?.pieces5_json) {
+            try {
+              const p = JSON.parse(peachRow.pieces5_json);
+              if (Array.isArray(p)) peachPieces = p;
+            } catch {
+              // ignore
+            }
+          }
+        }
+      } catch {
+        // non-fatal if optional tables aren't present
+      }
+
       return jsonRes({
         ok: true,
         booking,
+        linkedReport,
+        peachPieces,
+        userSavedCharts,
         messages: msgs.results.map((m) => ({
           id: m.id,
           senderRole: m.sender_role,

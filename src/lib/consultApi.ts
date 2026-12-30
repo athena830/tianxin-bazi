@@ -461,6 +461,23 @@ export async function updateAdminConsultSlot(
 export async function fetchAdminConsultBookingDetail(bookingId: string): Promise<{
   ok: boolean;
   booking?: Record<string, unknown>;
+  linkedReport?: {
+    id: string;
+    ownerName: string;
+    dayMaster: string;
+    chart?: unknown;
+    chessLifeChart?: {
+      zones?: Array<{
+        id?: string;
+        name?: string;
+        ageRange?: string;
+        pieces?: Array<{ name: string; color: 'red' | 'black' }>;
+      }>;
+      patterns?: Array<{ name: string; zoneName?: string }>;
+    } | null;
+  } | null;
+  peachPieces?: Array<{ name?: string; color?: string }> | null;
+  userSavedCharts?: Array<{ id: string; ownerName: string; dayMaster: string; createdAt: string }>;
   messages?: ConsultMessage[];
 } | null> {
   try {

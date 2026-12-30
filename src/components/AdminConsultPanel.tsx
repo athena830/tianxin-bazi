@@ -1,5 +1,7 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { Bell, BellOff, Calendar, Check, Lock, Mail, MessageCircle, Plus, Send, Settings, UserCheck } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Bell, BellOff, Calendar, Check, ChevronDown, ChevronUp, Lock, Mail, MessageCircle, Plus, Send, Settings, UserCheck } from 'lucide-react';
+import { calculateBaziChart } from '../lib/baziEngine';
+import type { BaziChart } from '../types/bazi';
 import {
   clearPageTitleFlash,
   flashPageTitle,
@@ -61,9 +63,67 @@ export const AdminConsultPanel: React.FC<AdminConsultPanelProps> = ({ onToast })
   // Selected booking live chat & detail
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [detailBooking, setDetailBooking] = useState<Record<string, unknown> | null>(null);
+  const [detailLinkedReport, setDetailLinkedReport] = useState<{
+    id: string;
+    ownerName: string;
+    dayMaster: string;
+    chart?: unknown;
+    chessLifeChart?: {
+      zones?: Array<{
+        id?: string;
+        name?: string;
+        ageRange?: string;
+        pieces?: Array<{ name: string; color: 'red' | 'black' }>;
+      }>;
+      patterns?: Array<{ name: string; zoneName?: string }>;
+    } | null;
+  } | null>(null);
+  const [detailPeachPieces, setDetailPeachPieces] = useState<Array<{ name?: string; color?: string }> | null>(null);
+  const [detailUserCharts, setDetailUserCharts] = useState<
+    Array<{ id: string; ownerName: string; dayMaster: string; createdAt: string }>
+  >([]);
+  const [showChartPanel, setShowChartPanel] = useState(true);
   const [detailMsgs, setDetailMsgs] = useState<ConsultMessage[]>([]);
   const [replyText, setReplyText] = useState('');
   const [busy, setBusy] = useState(false);
+
+  // Instant Bazi chart computed from guest's booking birth data (or linked report chart)
+  const computedBaziChart: BaziChart | null = useMemo(() => {
+    if (detailLinkedReport?.chart) {
+      return detailLinkedReport.chart as BaziChart;
+    }
+    if (!detailBooking) return null;
+    const y = Number(detailBooking.birth_year);
+    const m = Number(detailBooking.birth_month);
+    const d = Number(detailBooking.birth_day);
+    if (!y || !m || !d) return null;
+    try {
+      const uncertain = detailBooking.birth_time_uncertain === 1;
+      const hourVal =
+        !uncertain && detailBooking.birth_hour !== null && detailBooking.birth_hour !== undefined && detailBooking.birth_hour !== ''
+          ? Number(detailBooking.birth_hour)
+          : null;
+      return calculateBaziChart({
+        id: String(detailBooking.id || 'consult'),
+        createdAt: String(detailBooking.created_at || new Date().toISOString()),
+        targetRelation: detailBooking.for_other === 1 ? '親友' : '本人',
+        name: String(detailBooking.nickname || '善信'),
+        gender: detailBooking.gender === 'male' ? 'male' : 'female',
+        calendarType: detailBooking.calendar_type === 'lunar' ? 'lunar' : 'solar',
+        year: y,
+        month: m,
+        day: d,
+        hour: Number.isFinite(hourVal) ? hourVal : null,
+        minute: Number(detailBooking.birth_minute) || 0,
+        birthCity: '台灣',
+        focusArea: 'love',
+        worryNote: String(detailBooking.question || ''),
+        email: '',
+      });
+    } catch {
+      return null;
+    }
+  }, [detailBooking, detailLinkedReport]);
 
   // Live sound / desktop notification / unread tracking
   const [soundOn, setSoundOn] = useState<boolean>(() => getSoundEnabled());
@@ -199,6 +259,11 @@ export const AdminConsultPanel: React.FC<AdminConsultPanelProps> = ({ onToast })
       }
       prevDetailMsgCountRef.current = nextMsgs.length;
       setDetailBooking(res.booking);
+      if (!isPoll) {
+        setDetailLinkedReport(res.linkedReport || null);
+        setDetailPeachPieces(res.peachPieces || null);
+        setDetailUserCharts(res.userSavedCharts || []);
+      }
       setDetailMsgs(nextMsgs);
     }
   };
@@ -469,6 +534,207 @@ export const AdminConsultPanel: React.FC<AdminConsultPanelProps> = ({ onToast })
                 </p>
               )}
             </div>
+
+            {/* Instant Guest Bazi & Chess Chart Reference Panel (Admin Only) */}
+            {(computedBaziChart || detailLinkedReport?.chessLifeChart || detailPeachPieces) && (
+              <div className="rounded-xl bg-[#14101D] border border-[#D4AF37]/40 overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => setShowChartPanel((v) => !v)}
+                  className="w-full px-3 py-2.5 flex items-center justify-between gap-2 bg-[#D4AF37]/10 hover:bg-[#D4AF37]/15 transition"
+                >
+                  <span className="text-xs font-black text-[#FFE184] flex items-center gap-1.5">
+                    ☯️ 客人命盤速覽（僅站長可見）
+                    {computedBaziChart && (
+                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-black/40 text-white font-bold">
+                        {computedBaziChart.dayMaster}日主 · {computedBaziChart.strength}
+                      </span>
+                    )}
+                  </span>
+                  {showChartPanel ? (
+                    <ChevronUp className="w-4 h-4 text-[#F3D57C]" />
+                  ) : (
+                    <ChevronDown className="w-4 h-4 text-[#F3D57C]" />
+                  )}
+                </button>
+
+                {showChartPanel && (
+                  <div className="p-3 space-y-3 text-[11px]">
+                    {computedBaziChart && (
+                      <>
+                        {/* Basic Bazi Summary */}
+                        <div className="flex flex-wrap gap-1.5 text-[10px]">
+                          <span className="px-2 py-0.5 rounded bg-white/8 text-zinc-200">
+                            國曆 {computedBaziChart.solarDateStr}
+                          </span>
+                          <span className="px-2 py-0.5 rounded bg-white/8 text-zinc-200">
+                            農曆 {computedBaziChart.lunarDateStr}
+                          </span>
+                          <span className="px-2 py-0.5 rounded bg-white/8 text-zinc-200">
+                            生肖：{computedBaziChart.zodiac} · {computedBaziChart.currentAge} 歲
+                          </span>
+                          <span className="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-200 font-bold">
+                            喜用：{computedBaziChart.favorableElements.join('、')}
+                          </span>
+                          <span className="px-2 py-0.5 rounded bg-rose-500/20 text-rose-200 font-bold">
+                            忌神：{computedBaziChart.unfavorableElements.join('、')}
+                          </span>
+                          <span className="px-2 py-0.5 rounded bg-amber-500/20 text-amber-200 font-bold">
+                            主導十神：{computedBaziChart.dominantTenGod}
+                          </span>
+                        </div>
+
+                        {/* 4 Pillars Table */}
+                        <div className="grid grid-cols-4 gap-1.5 text-center">
+                          {(
+                            [
+                              computedBaziChart.pillars.hour,
+                              computedBaziChart.pillars.day,
+                              computedBaziChart.pillars.month,
+                              computedBaziChart.pillars.year,
+                            ] as const
+                          ).map((p) => (
+                            <div
+                              key={p.label}
+                              className={`rounded-lg p-2 border ${
+                                p.label === '日柱'
+                                  ? 'bg-[#C81E3A]/15 border-[#F3D57C]/50'
+                                  : 'bg-black/35 border-white/10'
+                              }`}
+                            >
+                              <p className="text-[10px] text-zinc-400">{p.label}</p>
+                              <p className="text-[10px] text-[#F3D57C] font-bold">{p.ganShishen || '—'}</p>
+                              <p className="text-base font-serif-tc font-black text-white tracking-wider my-0.5">
+                                {p.gan}
+                                {p.zhi}
+                              </p>
+                              <p className="text-[10px] text-zinc-300">{p.zhiShishen || '—'}</p>
+                              <p className="text-[9px] text-zinc-400 mt-0.5 truncate">
+                                藏：{p.hiddenGans.join('')}
+                              </p>
+                              <p className="text-[9px] text-zinc-500">{p.diShi}</p>
+                            </div>
+                          ))}
+                        </div>
+
+                        {/* Five Elements Scores */}
+                        <div className="grid grid-cols-5 gap-1 text-center text-[10px]">
+                          {(['木', '火', '土', '金', '水'] as const).map((el) => (
+                            <div key={el} className="rounded bg-white/5 py-1 border border-white/8">
+                              <span className="text-zinc-400">{el}</span>{' '}
+                              <span className="font-bold text-white">
+                                {Math.round(computedBaziChart.wuxingScores[el] ?? 0)}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+
+                        {/* Current DaYun & Timeline */}
+                        {computedBaziChart.currentDaYun && (
+                          <div className="rounded-lg bg-black/35 border border-white/10 p-2 space-y-1">
+                            <p className="text-[10px] font-bold text-[#F3D57C]">
+                              目前大運：{computedBaziChart.currentDaYun.ganZhi}（
+                              {computedBaziChart.currentDaYun.shishen}，
+                              {computedBaziChart.currentDaYun.startAge}–
+                              {computedBaziChart.currentDaYun.endAge} 歲 /{' '}
+                              {computedBaziChart.currentDaYun.startYear}–
+                              {computedBaziChart.currentDaYun.endYear}）
+                            </p>
+                            <div className="flex flex-wrap gap-1">
+                              {computedBaziChart.daYun.slice(0, 8).map((dy) => {
+                                const isCur = computedBaziChart.currentDaYun?.index === dy.index;
+                                return (
+                                  <span
+                                    key={dy.index}
+                                    className={`text-[9px] px-1.5 py-0.5 rounded border ${
+                                      isCur
+                                        ? 'bg-[#D4AF37]/25 border-[#FFE184] text-[#FFE184] font-bold'
+                                        : 'bg-white/5 border-white/8 text-zinc-400'
+                                    }`}
+                                  >
+                                    {dy.startAge}歲 {dy.ganZhi}
+                                  </span>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        )}
+                      </>
+                    )}
+
+                    {/* Linked 32-Piece Chess Life Chart */}
+                    {detailLinkedReport?.chessLifeChart?.zones &&
+                      detailLinkedReport.chessLifeChart.zones.length > 0 && (
+                        <div className="rounded-lg bg-black/35 border border-white/10 p-2 space-y-1.5">
+                          <p className="text-[10px] font-bold text-[#FF9BB0]">
+                            ♟️ 已封印象棋命盤（{detailLinkedReport.ownerName}）
+                          </p>
+                          <div className="grid grid-cols-2 gap-1.5">
+                            {detailLinkedReport.chessLifeChart.zones.map((z, idx) => (
+                              <div key={z.id || idx} className="rounded bg-white/5 p-1.5 border border-white/8">
+                                <p className="text-[10px] font-bold text-zinc-200 mb-1">
+                                  {z.name} {z.ageRange ? `(${z.ageRange})` : ''}
+                                </p>
+                                <div className="flex flex-wrap gap-1">
+                                  {(z.pieces || []).map((pc, pi) => (
+                                    <span
+                                      key={pi}
+                                      className={`text-[10px] font-black px-1.5 py-0.5 rounded border ${
+                                        pc.color === 'red'
+                                          ? 'bg-rose-950/70 text-rose-200 border-rose-400/40'
+                                          : 'bg-zinc-900 text-zinc-200 border-zinc-500/40'
+                                      }`}
+                                    >
+                                      {pc.name}
+                                    </span>
+                                  ))}
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                          {detailLinkedReport.chessLifeChart.patterns &&
+                            detailLinkedReport.chessLifeChart.patterns.length > 0 && (
+                              <p className="text-[10px] text-amber-200">
+                                命中格局：
+                                {detailLinkedReport.chessLifeChart.patterns.map((pt) => pt.name).join('、')}
+                              </p>
+                            )}
+                        </div>
+                      )}
+
+                    {/* Locked Peach Blossom 5 Pieces (if no full 32-piece chart) */}
+                    {!detailLinkedReport?.chessLifeChart?.zones?.length &&
+                      detailPeachPieces &&
+                      detailPeachPieces.length > 0 && (
+                        <div className="rounded-lg bg-black/35 border border-rose-400/25 p-2 space-y-1">
+                          <p className="text-[10px] font-bold text-[#FF9BB0]">🌸 客人已鎖定桃花格五隻棋</p>
+                          <div className="flex flex-wrap gap-1.5">
+                            {detailPeachPieces.map((pc, idx) => (
+                              <span
+                                key={idx}
+                                className={`text-[11px] font-black px-2 py-0.5 rounded border ${
+                                  pc.color === 'red'
+                                    ? 'bg-rose-950/70 text-rose-200 border-rose-400/40'
+                                    : 'bg-zinc-900 text-zinc-200 border-zinc-500/40'
+                                }`}
+                              >
+                                {pc.name || '?'}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                    {detailUserCharts.length > 0 && !detailLinkedReport && (
+                      <p className="text-[10px] text-zinc-400">
+                        此帳號另有站內命盤：
+                        {detailUserCharts.map((c) => `${c.ownerName}(${c.dayMaster})`).join('、')}
+                      </p>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* Session Controls */}
             <div className="grid grid-cols-2 gap-2">
