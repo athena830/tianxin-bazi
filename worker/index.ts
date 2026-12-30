@@ -518,7 +518,41 @@ interface SessionUser {
 
 const SESSION_COOKIE = 'tx_session';
 const STATE_COOKIE = 'tx_oauth_state';
+const RETURN_TO_COOKIE = 'tx_oauth_return';
 const SESSION_TTL_SEC = 60 * 60 * 24 * 30; // 30 days
+
+const ALLOWED_RETURN_PATHS = new Set([
+  '/',
+  '/onboarding',
+  '/library',
+  '/calendar',
+  '/love',
+  '/pricing',
+  '/terms',
+  '/privacy',
+]);
+
+/**
+ * Strict same-origin relative path sanitizer to prevent open redirects.
+ * Only allows whitelisted internal routes; rejects external URLs, protocol-relative //, etc.
+ */
+function sanitizeReturnPath(raw: string | null | undefined): string {
+  if (!raw || typeof raw !== 'string') return '/';
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > 200) return '/';
+  if (!trimmed.startsWith('/') || trimmed.startsWith('//') || trimmed.startsWith('/\\')) return '/';
+  if (/[\r\n\0]/.test(trimmed)) return '/';
+  try {
+    const parsed = new URL(trimmed, 'https://bazi.yuhuang.site');
+    if (parsed.origin !== 'https://bazi.yuhuang.site') return '/';
+    if (!ALLOWED_RETURN_PATHS.has(parsed.pathname)) return '/';
+    parsed.searchParams.delete('login');
+    const qs = parsed.searchParams.toString();
+    return qs ? `${parsed.pathname}?${qs}` : parsed.pathname;
+  } catch {
+    return '/';
+  }
+}
 
 function jsonResponse(data: unknown, status = 200, extraHeaders?: Record<string, string>): Response {
   return new Response(JSON.stringify(data), {
@@ -829,8 +863,15 @@ ${formationRules || '無特殊格局（穩健平局）'}
         return jsonResponse({ ok: true, reading });
       }
 
-      // === BACKEND GEMINI AI: 4-CHAPTER DUAL LIFE REPORT ===
+      // === BACKEND GEMINI AI: 4-CHAPTER DUAL LIFE REPORT (Requires valid LINE session) ===
       if (pathname === '/api/ai/life-report' && request.method === 'POST') {
+        const sessionUser = await getSessionUser(request, env);
+        if (!sessionUser) {
+          return jsonResponse(
+            { ok: false, requireLogin: true, error: '請先用 LINE 登入後再開始排盤' },
+            401
+          );
+        }
         if (!env.GEMINI_API_KEY) {
           return jsonResponse({ ok: false, fallback: true, reason: 'unconfigured' }, 200);
         }
@@ -840,7 +881,7 @@ ${formationRules || '無特殊格局（穩健平局）'}
           gender: string;
           focusArea: string;
           worryNote: string;
-          revealSensitiveWarnings: boolean;
+          revealSensitiveWarnings?: boolean;
           baziSummary: string;
           chessStagesSummary: string;
         };
@@ -852,7 +893,7 @@ ${formationRules || '無特殊格局（穩健平局）'}
 稱呼：${body.name}（${body.gender === 'female' ? '女' : '男'}）
 最在意領域：${body.focusArea}
 善信親筆寫下的心事：${body.worryNote || '（未填寫）'}
-是否願意揭露感情危機與人生大劫：${body.revealSensitiveWarnings ? '是，請直說並給化解方式' : '否，請尊重封存不提沉重劫數，僅給正向指引'}
+感情關卡與人生提醒：請直接溫和指出感情磨合與人生關卡重點，並給予具體可行的化解方式。
 
 【真實八字四柱排盤數據】
 ${body.baziSummary}
@@ -1136,8 +1177,11 @@ ${body.chessStagesSummary}
       if (pathname === '/api/auth/line/login' && request.method === 'GET') {
         const isLocal = url.hostname === 'localhost' || url.hostname === '127.0.0.1';
         const canonicalOrigin = isLocal ? url.origin : 'https://bazi.yuhuang.site';
+        const returnTo = sanitizeReturnPath(url.searchParams.get('returnTo'));
         if (!isLocal && url.origin !== canonicalOrigin) {
-          return Response.redirect(`${canonicalOrigin}/api/auth/line/login`, 302);
+          const hop = new URL(`${canonicalOrigin}/api/auth/line/login`);
+          if (returnTo !== '/') hop.searchParams.set('returnTo', returnTo);
+          return Response.redirect(hop.toString(), 302);
         }
         if (!env.LINE_CHANNEL_ID || !env.LINE_CHANNEL_SECRET) {
           return Response.redirect(`${canonicalOrigin}/?login=unconfigured`, 302);
@@ -1154,14 +1198,24 @@ ${body.chessStagesSummary}
         authUrl.searchParams.set('state', state);
         authUrl.searchParams.set('scope', 'profile openid');
 
-        console.log(JSON.stringify({ event: 'line_login_start', origin: url.origin, redirectUri }));
+        console.log(
+          JSON.stringify({ event: 'line_login_start', origin: url.origin, redirectUri, returnTo })
+        );
+
+        const loginHeaders = new Headers();
+        loginHeaders.set('Location', authUrl.toString());
+        loginHeaders.append(
+          'Set-Cookie',
+          `${STATE_COOKIE}=${encodeURIComponent(state)}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=600`
+        );
+        loginHeaders.append(
+          'Set-Cookie',
+          `${RETURN_TO_COOKIE}=${encodeURIComponent(returnTo)}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=600`
+        );
 
         return new Response(null, {
           status: 302,
-          headers: {
-            Location: authUrl.toString(),
-            'Set-Cookie': `${STATE_COOKIE}=${encodeURIComponent(state)}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=600`,
-          },
+          headers: loginHeaders,
         });
       }
 
@@ -1171,9 +1225,14 @@ ${body.chessStagesSummary}
         const code = url.searchParams.get('code');
         const state = url.searchParams.get('state');
         const cookies = parseCookies(request.headers.get('Cookie'));
+        const returnTo = sanitizeReturnPath(
+          cookies[RETURN_TO_COOKIE] ? decodeURIComponent(cookies[RETURN_TO_COOKIE]) : '/'
+        );
 
         if (!code || !state || state !== cookies[STATE_COOKIE]) {
-          return Response.redirect(`${canonicalOrigin}/?login=state_error`, 302);
+          const errDest = new URL(returnTo, canonicalOrigin);
+          errDest.searchParams.set('login', 'state_error');
+          return Response.redirect(errDest.toString(), 302);
         }
         if (!env.LINE_CHANNEL_ID || !env.LINE_CHANNEL_SECRET) {
           return Response.redirect(`${canonicalOrigin}/?login=unconfigured`, 302);
@@ -1234,8 +1293,11 @@ ${body.chessStagesSummary}
         };
         const sessionToken = await createSessionToken(sessionUser, getSessionSecret(env));
 
+        const successDest = new URL(returnTo, canonicalOrigin);
+        successDest.searchParams.set('login', 'success');
+
         const headers = new Headers();
-        headers.set('Location', `${url.origin}/?login=success`);
+        headers.set('Location', successDest.toString());
         headers.append(
           'Set-Cookie',
           `${SESSION_COOKIE}=${encodeURIComponent(sessionToken)}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=${SESSION_TTL_SEC}`
@@ -1244,8 +1306,14 @@ ${body.chessStagesSummary}
           'Set-Cookie',
           `${STATE_COOKIE}=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0`
         );
+        headers.append(
+          'Set-Cookie',
+          `${RETURN_TO_COOKIE}=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0`
+        );
 
-        console.log(JSON.stringify({ event: 'line_login_success', userId: profile.userId }));
+        console.log(
+          JSON.stringify({ event: 'line_login_success', userId: profile.userId, returnTo })
+        );
         return new Response(null, { status: 302, headers });
       }
 

@@ -135,29 +135,65 @@ const REVIEWS = [
 
 export default function App() {
   const [view, setView] = useState<ViewMode>(() => {
-    const legalFromUrl = getLegalRouteFromPath(window.location.pathname);
+    const path = window.location.pathname.replace(/\/+$/, '') || '/';
+    const legalFromUrl = getLegalRouteFromPath(path);
     if (legalFromUrl) return legalFromUrl;
+    if (path === '/onboarding') return 'onboarding';
+    if (path === '/library') return 'library';
     try {
-      return sessionStorage.getItem(ONBOARDING_DRAFT_KEY) ? 'onboarding' : 'home';
+      if (
+        sessionStorage.getItem(ONBOARDING_DRAFT_KEY) ||
+        localStorage.getItem(ONBOARDING_DRAFT_KEY)
+      ) {
+        return 'onboarding';
+      }
     } catch {
-      return 'home';
+      // ignore
     }
+    return 'home';
   });
 
   useEffect(() => {
     const onPopState = () => {
-      const legalFromUrl = getLegalRouteFromPath(window.location.pathname);
+      const path = window.location.pathname.replace(/\/+$/, '') || '/';
+      const legalFromUrl = getLegalRouteFromPath(path);
       if (legalFromUrl) {
         setView(legalFromUrl);
+      } else if (path === '/onboarding') {
+        setView('onboarding');
+      } else if (path === '/library') {
+        setView('library');
       } else {
         setView((prev) =>
-          prev === 'terms' || prev === 'privacy' || prev === 'pricing' ? 'home' : prev
+          prev === 'terms' ||
+          prev === 'privacy' ||
+          prev === 'pricing' ||
+          prev === 'onboarding' ||
+          prev === 'library'
+            ? 'home'
+            : prev
         );
       }
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
+
+  // Keep browser URL synced for /onboarding and /library so LINE login returnTo always lands back on the exact page
+  useEffect(() => {
+    try {
+      const curPath = window.location.pathname.replace(/\/+$/, '') || '/';
+      if (view === 'onboarding' && curPath !== '/onboarding') {
+        window.history.pushState({}, '', '/onboarding');
+      } else if (view === 'library' && curPath !== '/library') {
+        window.history.pushState({}, '', '/library');
+      } else if (view === 'home' && curPath !== '/') {
+        window.history.pushState({}, '', '/');
+      }
+    } catch {
+      // ignore
+    }
+  }, [view]);
 
   const handleNavigateLegal = (route: LegalRoute) => {
     try {
@@ -530,7 +566,7 @@ export default function App() {
       focusArea: 'wealth',
       worryNote: '',
       email: '',
-      revealSensitiveWarnings: false,
+      revealSensitiveWarnings: true,
     };
     return {
       id: p.chartId,
@@ -703,6 +739,7 @@ export default function App() {
       <>
         <OnboardingFunnel
           lineUser={lineUser}
+          authLoading={!authLoaded}
           initialBirthProfile={prefillBirthProfile}
           savedBirthProfiles={savedBirthProfiles}
           paidCreditOrder={paidCreditOrder}
@@ -713,7 +750,7 @@ export default function App() {
               handleOpenReport(found);
             }
           }}
-          onLineLogin={startLineLogin}
+          onLineLogin={() => startLineLogin('/onboarding')}
           onCancel={() => {
             setPrefillBirthProfile(null);
             setView('home');
@@ -824,7 +861,7 @@ export default function App() {
             setView('onboarding');
           }}
           onOpenAdmin={() => setAdminModalOpen(true)}
-          onLineLogin={startLineLogin}
+          onLineLogin={() => startLineLogin('/library')}
           onLineLogout={handleLineLogout}
           onBackHome={() => setView('home')}
           onOpenReport={handleOpenReport}
@@ -922,7 +959,7 @@ export default function App() {
           ) : (
             <button
               type="button"
-              onClick={startLineLogin}
+              onClick={() => startLineLogin()}
               className="text-[11px] px-2.5 py-1.5 rounded-full bg-[#06C755] hover:bg-[#05b34c] text-white font-bold transition"
             >
               LINE 登入

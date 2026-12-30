@@ -21,7 +21,7 @@ export interface BirthInput {
   focusArea: FocusArea;
   worryNote: string;
   email: string;
-  revealSensitiveWarnings?: boolean; // 離婚與人生大劫：不想知道就不講，想知道告知化解方式
+  revealSensitiveWarnings?: boolean;
 }
 
 export interface PillarData {

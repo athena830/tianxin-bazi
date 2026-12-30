@@ -44,6 +44,7 @@ export interface PrefillBirthProfile {
 
 interface OnboardingFunnelProps {
   lineUser: LineUser | null;
+  authLoading?: boolean;
   initialBirthProfile?: PrefillBirthProfile | null;
   savedBirthProfiles?: PrefillBirthProfile[];
   paidCreditOrder?: { merchantTradeNo: string; amount: number; chartLabel?: string } | null;
@@ -70,6 +71,7 @@ const SHICHEN_OPTIONS: { label: string; range: string; hour: number }[] = [
 
 export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
   lineUser,
+  authLoading = false,
   initialBirthProfile = null,
   savedBirthProfiles = [],
   paidCreditOrder = null,
@@ -78,11 +80,24 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
   onCancel,
   onComplete,
 }) => {
-  const savedDraft = (() => {
+  const { savedDraft, restoreFailed } = (() => {
+    let raw: string | null = null;
     try {
-      const raw = sessionStorage.getItem(ONBOARDING_DRAFT_KEY);
-      if (!raw) return null;
+      raw = sessionStorage.getItem(ONBOARDING_DRAFT_KEY);
+    } catch {
+      // ignore
+    }
+    if (!raw) {
+      try {
+        raw = localStorage.getItem(ONBOARDING_DRAFT_KEY);
+      } catch {
+        // ignore
+      }
+    }
+    if (!raw) return { savedDraft: null, restoreFailed: false };
+    try {
       const parsed = JSON.parse(raw) as {
+        savedAt?: number;
         returnStep?: number;
         chartId?: string;
         name?: string;
@@ -96,27 +111,53 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
         birthCity?: string;
         focusArea?: FocusArea;
         worryNote?: string;
-        revealSensitiveWarnings?: boolean;
         chessMode?: 'auto' | 'manual';
         draftPieces32?: ChessPiece[];
       };
+      // Expire stale localStorage drafts after 30 minutes
+      if (parsed.savedAt && Date.now() - parsed.savedAt > 30 * 60 * 1000) {
+        try {
+          sessionStorage.removeItem(ONBOARDING_DRAFT_KEY);
+          localStorage.removeItem(ONBOARDING_DRAFT_KEY);
+        } catch {
+          // ignore
+        }
+        return { savedDraft: null, restoreFailed: false };
+      }
       // If upgrading from a specific calendar profile, never let a stale draft from another chart overwrite it
       if (initialBirthProfile && parsed.chartId !== initialBirthProfile.chartId) {
-        sessionStorage.removeItem(ONBOARDING_DRAFT_KEY);
-        return null;
+        try {
+          sessionStorage.removeItem(ONBOARDING_DRAFT_KEY);
+          localStorage.removeItem(ONBOARDING_DRAFT_KEY);
+        } catch {
+          // ignore
+        }
+        return { savedDraft: null, restoreFailed: false };
       }
-      return parsed;
+      return { savedDraft: parsed, restoreFailed: false };
     } catch {
-      return null;
+      try {
+        sessionStorage.removeItem(ONBOARDING_DRAFT_KEY);
+        localStorage.removeItem(ONBOARDING_DRAFT_KEY);
+      } catch {
+        // ignore
+      }
+      return { savedDraft: null, restoreFailed: true };
     }
   })();
+
+  const [draftRestoreNotice, setDraftRestoreNotice] = useState<string | null>(
+    restoreFailed
+      ? '先前的暫存排盤資料無法還原，請重新填寫生辰與抽棋（您的登入狀態已保留）。'
+      : null
+  );
 
   const [selectedChartId, setSelectedChartId] = useState<string>(
     initialBirthProfile?.chartId || savedDraft?.chartId || ''
   );
 
   const [phase, setPhase] = useState<'intro' | 'form' | 'calculating'>(
-    savedDraft ? 'form' : 'intro'
+    savedDraft || window.location.pathname === '/onboarding' ? 'form' : 'intro'
   );
   const [introBeat, setIntroBeat] = useState(0);
   const [step, setStep] = useState(savedDraft ? (savedDraft.returnStep ?? 0) : 0);
@@ -145,9 +186,6 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
   );
   const [focusArea, setFocusArea] = useState<FocusArea>(savedDraft?.focusArea ?? 'wealth');
   const [worryNote, setWorryNote] = useState(savedDraft?.worryNote ?? '');
-  const [revealSensitiveWarnings, setRevealSensitiveWarnings] = useState(
-    savedDraft?.revealSensitiveWarnings ?? true
-  );
 
   const [chessMode, setChessMode] = useState<'auto' | 'manual'>(savedDraft?.chessMode ?? 'auto');
   const [draftPieces32, setDraftPieces32] = useState<ChessPiece[]>(
@@ -208,6 +246,7 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
     if (savedDraft) {
       try {
         sessionStorage.removeItem(ONBOARDING_DRAFT_KEY);
+        localStorage.removeItem(ONBOARDING_DRAFT_KEY);
       } catch {
         // ignore
       }
@@ -216,28 +255,31 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
   }, []);
 
   const handleLineLoginFromOnboarding = (returnStep: number) => {
+    const serialized = JSON.stringify({
+      savedAt: Date.now(),
+      returnStep,
+      chartId: selectedChartId || undefined,
+      name,
+      gender,
+      calendarType,
+      year,
+      month,
+      day,
+      hour,
+      minute,
+      birthCity,
+      focusArea,
+      worryNote,
+      chessMode,
+      draftPieces32,
+    });
     try {
-      sessionStorage.setItem(
-        ONBOARDING_DRAFT_KEY,
-        JSON.stringify({
-          returnStep,
-          chartId: selectedChartId || undefined,
-          name,
-          gender,
-          calendarType,
-          year,
-          month,
-          day,
-          hour,
-          minute,
-          birthCity,
-          focusArea,
-          worryNote,
-          revealSensitiveWarnings,
-          chessMode,
-          draftPieces32,
-        })
-      );
+      sessionStorage.setItem(ONBOARDING_DRAFT_KEY, serialized);
+    } catch {
+      // ignore
+    }
+    try {
+      localStorage.setItem(ONBOARDING_DRAFT_KEY, serialized);
     } catch {
       // ignore
     }
@@ -380,7 +422,7 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
       focusArea,
       worryNote,
       email: '',
-      revealSensitiveWarnings,
+      revealSensitiveWarnings: true,
     };
     return { input: payload, chessLifeChart: finalChess };
   };
@@ -566,7 +608,7 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
       : '/images/ch4-destiny.jpg';
 
   const stepPrompts = [
-    '排象棋終身命盤有六條鐵則，先看清楚並確認排盤對象。',
+    '排象棋終身命盤有五條鐵則，先看清楚並確認排盤對象。',
     '報上你的稱呼與性別——乾造坤造大運走法可完全相反。',
     '出生年月日給我，國曆或農曆都可以，我會自動換算節氣。',
     '幾點出生的？時柱決定晚年財庫與歸宿，真的忘記也能選不知道。',
@@ -577,11 +619,13 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
   ];
 
   const canGoNext =
-    step === 1
-      ? name.trim().length > 0 && gender !== null
+    step === 0
+      ? Boolean(lineUser) && !authLoading
+      : step === 1
+      ? Boolean(lineUser) && name.trim().length > 0 && gender !== null
       : step === 6
-      ? draftPieces32.length === 32
-      : true;
+      ? Boolean(lineUser) && draftPieces32.length === 32
+      : Boolean(lineUser);
 
   return (
     <div className="min-h-screen w-full max-w-[430px] mx-auto bg-[#0B0A0F] flex flex-col border-x border-white/5">
@@ -618,7 +662,20 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
       </div>
 
       <div className="flex-1 px-5 py-5 overflow-y-auto">
-        {/* STEP 0: 6 RULES OF LIFE CHART */}
+        {draftRestoreNotice && (
+          <div className="mb-4 rounded-xl bg-amber-500/15 border border-amber-400/45 px-3.5 py-2.5 flex items-start justify-between gap-2 text-xs text-amber-100 leading-relaxed">
+            <span>{draftRestoreNotice}</span>
+            <button
+              type="button"
+              onClick={() => setDraftRestoreNotice(null)}
+              className="text-[11px] text-amber-200 underline shrink-0"
+            >
+              知道了
+            </button>
+          </div>
+        )}
+
+        {/* STEP 0: 5 RULES OF LIFE CHART */}
         {step === 0 && (
           <div className="space-y-4">
             <h2 className="font-serif-tc text-xl font-black text-white">排命盤守則確認</h2>
@@ -628,7 +685,6 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
               <p>3. 完整解析個性、人際助力與損耗、貴人庇佑或內在消耗、付出與收穫。</p>
               <p>4. 涵蓋學習、感情、婚姻、人際、事業、財富與健康。</p>
               <p>5. 結合八字十年大運，流年生命劇本至少排到 <strong className="text-white">80 歲</strong>。</p>
-              <p>6. 感情重大磨合與人生關卡，不想知道就不講，想知道會告知化解方向。</p>
             </div>
 
             <div className="rounded-2xl bg-gradient-to-r from-[#2A111D] to-[#1A1324] border border-[#D4AF37]/45 px-4 py-3 text-xs space-y-1">
@@ -668,7 +724,7 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
               ) : (
                 <div className="rounded-2xl bg-[#16131E] border border-[#06C755]/40 p-4 space-y-2.5">
                   <p className="text-xs font-bold text-white flex items-center gap-1.5">
-                    <ShieldCheck className="w-4 h-4 text-[#06C755]" /> 推薦：用 LINE 登入永久保存
+                    <ShieldCheck className="w-4 h-4 text-[#06C755]" /> 用 LINE 登入永久保存
                   </p>
                   <p className="text-[11px] text-zinc-400 leading-relaxed">
                     登入後系統會帶入你已封印的命盤資料（生日等），象棋盤會對應同一份命盤，啟封後也會自動隔離保存在你的個人雲端收藏庫。
@@ -764,34 +820,6 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
                   </div>
                 </div>
               )}
-            </div>
-
-            <div className="space-y-2">
-              <p className="text-xs text-zinc-400">關於第 6 條（感情危機與人生關卡提醒）：</p>
-              <div className="grid grid-cols-2 gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => setRevealSensitiveWarnings(true)}
-                  className={`p-3 rounded-xl border text-xs font-bold transition ${
-                    revealSensitiveWarnings
-                      ? 'bg-[#C81E3A]/25 border-[#C81E3A] text-white'
-                      : 'bg-white/[0.03] border-white/10 text-zinc-400'
-                  }`}
-                >
-                  想知道並看化解方式
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setRevealSensitiveWarnings(false)}
-                  className={`p-3 rounded-xl border text-xs font-bold transition ${
-                    !revealSensitiveWarnings
-                      ? 'bg-[#D4AF37]/20 border-[#D4AF37] text-[#F3D57C]'
-                      : 'bg-white/[0.03] border-white/10 text-zinc-400'
-                  }`}
-                >
-                  不想知道（封存不講）
-                </button>
-              </div>
             </div>
           </div>
         )}
@@ -1096,11 +1124,26 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
                 </button>
               </div>
 
-              <ChessRitualBoard
-                key={`new_${chessMode}`}
-                mode={chessMode}
-                onPiecesReady={(pcs) => setDraftPieces32(pcs)}
-              />
+              {!lineUser ? (
+                <div className="rounded-2xl bg-[#16131E] border border-[#06C755]/45 p-5 text-center space-y-3">
+                  <p className="text-xs font-bold text-white leading-relaxed">
+                    請先用 LINE 登入，登入後就可以開始排盤，你的命盤會存在你的帳號裡。
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => handleLineLoginFromOnboarding(6)}
+                    className="w-full py-3 rounded-xl bg-[#06C755] hover:bg-[#05b34c] text-white font-black text-xs transition shadow-lg"
+                  >
+                    用 LINE 登入後開始抓棋
+                  </button>
+                </div>
+              ) : (
+                <ChessRitualBoard
+                  key={`new_${chessMode}`}
+                  mode={chessMode}
+                  onPiecesReady={(pcs) => setDraftPieces32(pcs)}
+                />
+              )}
             </div>
           </div>
         )}
@@ -1248,16 +1291,18 @@ export const OnboardingFunnel: React.FC<OnboardingFunnelProps> = ({
             type="button"
             disabled={!canGoNext}
             onClick={handleStepNext}
-            className="w-full py-3.5 rounded-xl bg-gradient-to-r from-[#C81E3A] to-[#9E142C] text-white font-bold text-sm crimson-glow disabled:opacity-40 hover:brightness-110 transition flex items-center justify-center gap-1"
+            className="w-full py-3.5 rounded-xl bg-gradient-to-r from-[#C81E3A] to-[#9E142C] text-white font-bold text-sm crimson-glow disabled:opacity-35 disabled:grayscale disabled:shadow-none disabled:cursor-not-allowed hover:brightness-110 transition flex items-center justify-center gap-1"
           >
             {step === 0
-              ? selectedSavedProfile?.hasLifeReport
+              ? authLoading
+                ? '正在確認登入狀態…'
+                : selectedSavedProfile?.hasLifeReport
                 ? '直接查看此份終身命盤'
                 : selectedChartSealedChess
                 ? '已定盤，直接前往第 8 步啟封結帳'
                 : selectedSavedProfile
                 ? '我已了解守則，依序確認生辰並抽棋'
-                : '我已了解守則，開始排盤'
+                : '我已了解守則開始排盤'
               : '下一步'}{' '}
             <ChevronRight className="w-4 h-4" />
           </button>
