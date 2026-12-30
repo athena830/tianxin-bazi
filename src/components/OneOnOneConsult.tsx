@@ -991,8 +991,8 @@ export const OneOnOneConsult: React.FC<OneOnOneConsultProps> = ({
                       <strong className="text-[#F3D57C]">NT${pricing.depositPrice}</strong>
                     </div>
                     <div className="flex justify-between text-zinc-400">
-                      <span>真人諮詢費（切換真人前付清）</span>
-                      <span>NT${pricing.consultPrice}／30 分鐘</span>
+                      <span>真人諮詢費</span>
+                      <span>NT${pricing.consultPrice}／{activeBooking?.durationMin || 50} 分鐘</span>
                     </div>
                   </div>
 
@@ -1006,9 +1006,9 @@ export const OneOnOneConsult: React.FC<OneOnOneConsultProps> = ({
                   </button>
 
                   <div className="rounded-xl bg-white/[0.04] border border-white/12 p-3 space-y-2">
-                    <p className="text-xs font-bold text-white">或使用銀行轉帳（站內回報免另行私訊）</p>
+                    <p className="text-xs font-bold text-white">已透過綠界 ATM 轉帳？站內回報末五碼（免另行私訊）</p>
                     <p className="text-[11px] text-zinc-300 leading-relaxed">
-                      轉帳後不用另外聯絡我們，填寫帳號末五碼送出，站長於後台確認入帳後系統會自動通知您並成立預約。
+                      請先點上方「綠界安全付款（信用卡／ATM）」取得虛擬帳號並完成轉帳；轉帳完成後可在此回填轉出帳號末五碼，站長於後台核對入帳後系統將自動通知您並成立預約。
                     </p>
                     <div className="flex gap-2">
                       <input
@@ -1016,7 +1016,7 @@ export const OneOnOneConsult: React.FC<OneOnOneConsultProps> = ({
                         maxLength={10}
                         value={bankLast5}
                         onChange={(e) => setBankLast5(e.target.value)}
-                        placeholder="帳號末五碼（選填）"
+                        placeholder="綠界轉帳帳號末五碼"
                         className="flex-1 px-3 py-2 rounded-lg bg-black/50 border border-white/15 text-xs text-white"
                       />
                       <button
@@ -1025,7 +1025,7 @@ export const OneOnOneConsult: React.FC<OneOnOneConsultProps> = ({
                         onClick={() => void handleBankTransfer('deposit')}
                         className="px-3.5 py-2 rounded-lg bg-[#D4AF37] text-[#170C10] text-xs font-black shrink-0"
                       >
-                        我已轉帳
+                        回報已轉帳
                       </button>
                     </div>
                   </div>
