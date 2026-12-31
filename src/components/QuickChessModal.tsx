@@ -583,6 +583,17 @@ export const QuickChessModal: React.FC<QuickChessModalProps> = ({
                   ? '單卦券不足（目前 0 張）'
                   : '誠心默念・使用 1 張單卦券並洗牌'}
               </button>
+
+              <div className="text-center pt-0.5">
+                <a
+                  href="/faq#cat-quick_chess"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-[11px] font-bold text-[#F3D57C]/90 hover:text-[#FFE184] hover:underline transition"
+                >
+                  快占常見問題 ›
+                </a>
+              </div>
             </div>
           )}
 
