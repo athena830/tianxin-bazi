@@ -1283,7 +1283,10 @@ export async function handleConsultAuthRoutes(
     const productType = isConsultFee ? 'consult_fee' : 'consult_deposit';
     const amount = isConsultFee ? booking.consult_amount : booking.deposit_amount;
     const tradeNo = `TXC${Date.now().toString().slice(-10)}${Math.random().toString(36).slice(2, 5).toUpperCase()}`;
-    const last5 = (body.lastFiveDigits || '').trim().slice(0, 10);
+    const last5 = (body.lastFiveDigits || '').trim();
+    if (last5 && !/^\d{5}$/.test(last5)) {
+      return jsonRes({ ok: false, error: '請輸入正確的 5 位數字轉帳帳號後五碼（例如 12345）' }, 400);
+    }
     const now = getTaiwanNowIso();
 
     await env.DB.batch([
@@ -1296,10 +1299,19 @@ export async function handleConsultAuthRoutes(
         productType,
         amount,
         bookingId,
-        `${booking.nickname}・${isConsultFee ? '一對一諮詢費' : '一對一預約費'}${last5 ? `（末五碼 ${last5}）` : ''}`,
+        `${booking.nickname}・${isConsultFee ? '一對一諮詢費' : '一對一預約費'}`,
         'BANK_TRANSFER',
         now
       ),
+      env.DB.prepare(
+        `INSERT INTO order_transfer_meta (merchant_trade_no, user_id, transfer_state, last5, last5_updated_at, updated_at)
+         VALUES (?1, ?2, 'verifying', ?3, ?4, ?5)
+         ON CONFLICT(merchant_trade_no) DO UPDATE SET
+           transfer_state = 'verifying',
+           last5 = ?3,
+           last5_updated_at = ?4,
+           updated_at = ?5`
+      ).bind(tradeNo, user.id, last5, last5 ? now : '', now),
       env.DB.prepare(
         `UPDATE consult_bookings
          SET status = CASE WHEN status IN ('in_session','completed','waiting') THEN status ELSE 'payment_review' END,

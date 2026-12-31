@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Calendar, Check, Copy, CreditCard, Heart, MessageCircle, Plus, RefreshCw, Shield, Star, Tag, Ticket, X } from 'lucide-react';
 import { AdminConsultPanel } from './AdminConsultPanel';
+import { AdminOrdersPanel } from './AdminOrdersPanel';
 import {
   createAdminCalendarCode,
   fetchAdminCalendarCodes,
@@ -12,8 +13,8 @@ import {
   type AdminLoveCode,
 } from '../lib/loveApi';
 import {
-  adminConfirmOrder,
-  fetchAdminOrders,
+  fetchAdminOrdersBundle,
+  type AdminManualQueueItem,
   type AdminOrderItem,
 } from '../lib/payments';
 import { getLifeReportPriceInfo } from '../lib/pricing';
@@ -70,8 +71,8 @@ export const AdminReviewModal: React.FC<AdminReviewModalProps> = ({
 }) => {
   const [section, setSection] = useState<MainSection>('orders');
   const [orders, setOrders] = useState<AdminOrderItem[]>([]);
-  const [orderTab, setOrderTab] = useState<OrderFilterTab>('pending');
-  const [confirmingOrderNo, setConfirmingOrderNo] = useState<string | null>(null);
+  const [manualQueue, setManualQueue] = useState<AdminManualQueueItem[]>([]);
+  const [calendarStartPolicy, setCalendarStartPolicy] = useState('payment_date');
   const [items, setItems] = useState<AdminReview[]>([]);
   const [coupons, setCoupons] = useState<AdminCoupon[]>([]);
   const [calendarCodes, setCalendarCodes] = useState<AdminCalendarCode[]>([]);
@@ -101,36 +102,21 @@ export const AdminReviewModal: React.FC<AdminReviewModalProps> = ({
 
   const loadAll = async () => {
     setLoading(true);
-    const [orderList, revList, couponList, calList, loveList] = await Promise.all([
-      fetchAdminOrders(),
+    const [orderBundle, revList, couponList, calList, loveList] = await Promise.all([
+      fetchAdminOrdersBundle(),
       fetchAdminReviews(),
       fetchAdminCoupons(),
       fetchAdminCalendarCodes(),
       fetchAdminLoveCodes(),
     ]);
-    setOrders(orderList);
+    setOrders(orderBundle.items);
+    setManualQueue(orderBundle.manualQueue);
+    setCalendarStartPolicy(orderBundle.calendarStartPolicy);
     setItems(revList);
     setCoupons(couponList);
     setCalendarCodes(calList);
     setLoveCodes(loveList);
     setLoading(false);
-  };
-
-  const handleConfirmOrder = async (tradeNo: string) => {
-    setBusyId(tradeNo);
-    const res = await adminConfirmOrder(tradeNo);
-    setBusyId(null);
-    setConfirmingOrderNo(null);
-    if (!res.ok) {
-      showMsg(res.error || '手動開通失敗');
-      return;
-    }
-    showMsg(
-      res.productType === 'life_report'
-        ? '✓ 已確認收款並開通！客人重新開啟網站登入 LINE 就會自動領取終身命盤'
-        : '✓ 已確認收款並開通完成！'
-    );
-    await loadAll();
   };
 
   const handleGenerateLoveCode = async (e: React.FormEvent) => {
@@ -390,152 +376,14 @@ export const AdminReviewModal: React.FC<AdminReviewModalProps> = ({
           {section === 'consult' ? (
             <AdminConsultPanel onToast={showMsg} />
           ) : section === 'orders' ? (
-            <>
-              <div className="rounded-xl bg-sky-500/10 border border-sky-400/30 p-3 text-[11px] text-sky-100 leading-relaxed">
-                若客人使用綠界 ATM 轉帳或超商代碼，您已於綠界後台／帳戶確認收到款項但尚未自動開通，可在此點擊「<strong>確認收款並開通</strong>」立即幫客人開通權益。
-              </div>
-
-              <div className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-white/[0.04] border border-white/10">
-                {[
-                  { id: 'pending' as OrderFilterTab, label: `待確認 (${orders.filter((o) => o.status !== 'paid').length})` },
-                  { id: 'paid' as OrderFilterTab, label: `已付款 (${orders.filter((o) => o.status === 'paid').length})` },
-                  { id: 'all' as OrderFilterTab, label: `全部 (${orders.length})` },
-                ].map((t) => (
-                  <button
-                    key={t.id}
-                    type="button"
-                    onClick={() => setOrderTab(t.id)}
-                    className={`py-1.5 rounded-lg text-[11px] font-bold transition ${
-                      orderTab === t.id ? 'bg-white/15 text-white' : 'text-zinc-300 hover:text-white'
-                    }`}
-                  >
-                    {t.label}
-                  </button>
-                ))}
-              </div>
-
-              {(() => {
-                const filteredOrders = orders.filter((o) =>
-                  orderTab === 'pending'
-                    ? o.status !== 'paid'
-                    : orderTab === 'paid'
-                    ? o.status === 'paid'
-                    : true
-                );
-                if (loading && orders.length === 0) {
-                  return <p className="text-center text-xs text-zinc-300 py-10">載入訂單列表中…</p>;
-                }
-                if (filteredOrders.length === 0) {
-                  return (
-                    <div className="rounded-2xl bg-white/[0.03] border border-white/10 p-8 text-center">
-                      <p className="text-xs text-zinc-300">目前沒有此分類的訂單紀錄</p>
-                    </div>
-                  );
-                }
-                return filteredOrders.map((ord) => {
-                  const isPaid = ord.status === 'paid';
-                  const isConfirming = confirmingOrderNo === ord.merchantTradeNo;
-                  return (
-                    <div
-                      key={ord.merchantTradeNo}
-                      className="rounded-2xl p-3.5 bg-[#191622] border border-white/12 space-y-2"
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0 space-y-0.5">
-                          <div className="flex items-center gap-1.5 flex-wrap">
-                            <span className="text-xs font-black text-white">
-                              {ord.userName}
-                            </span>
-                            <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#D4AF37]/20 text-[#F3D57C] font-bold">
-                              {getProductLabel(ord.productType)}
-                            </span>
-                            <span className="text-xs font-black text-[#FFE184]">
-                              NT${ord.amount}
-                            </span>
-                          </div>
-                          {ord.chartLabel && (
-                            <p className="text-[11px] text-zinc-300 truncate">
-                              命盤：{ord.chartLabel}
-                            </p>
-                          )}
-                          <p className="text-[10px] text-zinc-400 font-mono">
-                            單號：{ord.merchantTradeNo} · {formatShortDate(ord.createdAt)}
-                          </p>
-                          {ord.paymentType && (
-                            <p className="text-[10px] text-zinc-400">
-                              付款方式：{ord.paymentType}
-                              {ord.paidAt ? ` · 入帳：${formatShortDate(ord.paidAt)}` : ''}
-                            </p>
-                          )}
-                        </div>
-                        <span
-                          className={`text-[10px] px-2 py-0.5 rounded-full font-bold shrink-0 ${
-                            isPaid
-                              ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-                              : ord.status === 'failed'
-                              ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40'
-                              : 'bg-amber-500/20 text-amber-200 border border-amber-400/40'
-                          }`}
-                        >
-                          {isPaid
-                            ? ord.productType === 'life_report' && !ord.hasReport && !ord.draftClaimed
-                              ? '已付款・待客人登入領取'
-                              : '已付款・已開通'
-                            : ord.status === 'failed'
-                            ? '未完成'
-                            : '待確認款項'}
-                        </span>
-                      </div>
-
-                      {ord.productType === 'life_report' && (
-                        <p className="text-[10px] text-zinc-400">
-                          {ord.hasReport
-                            ? '✓ 命盤已存入客人收藏庫'
-                            : ord.hasSavedDraft
-                            ? '✦ 已保存命盤草稿（確認收款後客人登入即自動開通）'
-                            : 'ℹ️ 舊單無草稿（確認收款後客人登入將看到免費補排橫幅，無需再付費）'}
-                        </p>
-                      )}
-
-                      {!isPaid && (
-                        isConfirming ? (
-                          <div className="rounded-xl bg-emerald-500/12 border border-emerald-500/40 p-2.5 flex items-center justify-between gap-2">
-                            <span className="text-[11px] text-emerald-100 font-bold">
-                              確定已收到 NT${ord.amount} 並立即開通？
-                            </span>
-                            <div className="flex items-center gap-1.5 shrink-0">
-                              <button
-                                type="button"
-                                onClick={() => setConfirmingOrderNo(null)}
-                                className="px-2.5 py-1 rounded-lg bg-white/10 text-zinc-200 text-[11px] font-bold"
-                              >
-                                取消
-                              </button>
-                              <button
-                                type="button"
-                                disabled={busyId === ord.merchantTradeNo}
-                                onClick={() => void handleConfirmOrder(ord.merchantTradeNo)}
-                                className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-black disabled:opacity-50"
-                              >
-                                {busyId === ord.merchantTradeNo ? '開通中…' : '確定開通'}
-                              </button>
-                            </div>
-                          </div>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => setConfirmingOrderNo(ord.merchantTradeNo)}
-                            className="w-full py-2 rounded-xl bg-emerald-600/25 hover:bg-emerald-600/40 border border-emerald-500/50 text-emerald-200 text-xs font-bold flex items-center justify-center gap-1.5 transition"
-                          >
-                            <Check className="w-3.5 h-3.5" /> 確認已收款・立即開通
-                          </button>
-                        )
-                      )}
-                    </div>
-                  );
-                });
-              })()}
-            </>
+            <AdminOrdersPanel
+              orders={orders}
+              manualQueue={manualQueue}
+              calendarStartPolicy={calendarStartPolicy}
+              loading={loading}
+              onRefresh={loadAll}
+              onToast={showMsg}
+            />
           ) : section === 'reviews' ? (
             <>
               <div className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-white/[0.04] border border-white/10">

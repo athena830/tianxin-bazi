@@ -186,6 +186,67 @@ export async function markLifeOrderClaimed(
   }
 }
 
+export interface UserOrderItem {
+  merchantTradeNo: string;
+  productType: string;
+  amount: number;
+  chartId: string;
+  chartLabel: string;
+  displayState: 'pending_payment' | 'verifying' | 'activated' | 'expired';
+  fulfilled: boolean;
+  paymentType: string;
+  bankCode: string;
+  vAccount: string;
+  paymentNo: string;
+  expireDate: string;
+  last5: string;
+  last5UpdatedAt: string;
+  createdAt: string;
+  paidAt: string;
+  activatedAt: string;
+}
+
+export async function fetchMyOrders(): Promise<UserOrderItem[]> {
+  try {
+    const res = await fetch('/api/orders/my', { credentials: 'include' });
+    if (!res.ok) return [];
+    const data = (await res.json()) as { ok?: boolean; items?: UserOrderItem[] };
+    return Array.isArray(data.items) ? data.items : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function submitOrderLast5(
+  merchantTradeNo: string,
+  last5: string
+): Promise<{ ok: boolean; error?: string; last5?: string; last5UpdatedAt?: string }> {
+  const cleaned = last5.trim();
+  if (!/^\d{5}$/.test(cleaned)) {
+    return { ok: false, error: '請輸入正確的 5 位數字轉帳帳號後五碼（例如 12345）' };
+  }
+  try {
+    const res = await fetch(`/api/orders/${encodeURIComponent(merchantTradeNo)}/last5`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ last5: cleaned }),
+    });
+    const data = (await res.json()) as {
+      ok?: boolean;
+      error?: string;
+      last5?: string;
+      last5UpdatedAt?: string;
+    };
+    if (!res.ok || !data.ok) {
+      return { ok: false, error: data.error || '送出後五碼失敗' };
+    }
+    return { ok: true, last5: data.last5, last5UpdatedAt: data.last5UpdatedAt };
+  } catch {
+    return { ok: false, error: '無法連線伺服器，請稍後再試' };
+  }
+}
+
 export interface AdminOrderItem {
   merchantTradeNo: string;
   userId: string;
@@ -196,29 +257,88 @@ export interface AdminOrderItem {
   chartId: string;
   chartLabel: string;
   status: string;
+  transferState: string;
   fulfilled: boolean;
   ecpayTradeNo: string;
   paymentType: string;
+  bankCode: string;
+  vAccount: string;
+  paymentNo: string;
+  expireDate: string;
+  last5: string;
+  last5UpdatedAt: string;
+  activatedAt: string;
+  activationMethod: string;
+  manualReason: string;
   createdAt: string;
   paidAt: string;
   hasReport: boolean;
+  isHiddenChart: boolean;
   hasSavedDraft: boolean;
   draftClaimed: boolean;
 }
 
-export async function fetchAdminOrders(): Promise<AdminOrderItem[]> {
+export interface AdminManualQueueItem {
+  id: string;
+  merchantTradeNo: string;
+  ecpayTradeNo: string;
+  userId: string;
+  reason: string;
+  expectedAmount: number | null;
+  receivedAmount: number | null;
+  paymentType: string;
+  last5: string;
+  rawPayloadJson: string;
+  status: string;
+  resolutionNote: string;
+  resolvedBy: string;
+  resolvedAt: string;
+  createdAt: string;
+}
+
+export interface OrderAuditLogItem {
+  id: string;
+  merchantTradeNo: string;
+  operatorUserId: string;
+  action: string;
+  prevStatus: string;
+  nextStatus: string;
+  note: string;
+  createdAt: string;
+}
+
+export async function fetchAdminOrdersBundle(): Promise<{
+  items: AdminOrderItem[];
+  manualQueue: AdminManualQueueItem[];
+  calendarStartPolicy: string;
+}> {
   try {
     const res = await fetch('/api/admin/orders', { credentials: 'include' });
-    if (!res.ok) return [];
-    const data = (await res.json()) as { ok?: boolean; items?: AdminOrderItem[] };
-    return Array.isArray(data.items) ? data.items : [];
+    if (!res.ok) return { items: [], manualQueue: [], calendarStartPolicy: 'payment_date' };
+    const data = (await res.json()) as {
+      ok?: boolean;
+      items?: AdminOrderItem[];
+      manualQueue?: AdminManualQueueItem[];
+      calendarStartPolicy?: string;
+    };
+    return {
+      items: Array.isArray(data.items) ? data.items : [],
+      manualQueue: Array.isArray(data.manualQueue) ? data.manualQueue : [],
+      calendarStartPolicy: data.calendarStartPolicy || 'payment_date',
+    };
   } catch {
-    return [];
+    return { items: [], manualQueue: [], calendarStartPolicy: 'payment_date' };
   }
 }
 
+export async function fetchAdminOrders(): Promise<AdminOrderItem[]> {
+  const bundle = await fetchAdminOrdersBundle();
+  return bundle.items;
+}
+
 export async function adminConfirmOrder(
-  merchantTradeNo: string
+  merchantTradeNo: string,
+  note?: string
 ): Promise<{ ok: boolean; error?: string; productType?: string; alreadyFulfilled?: boolean }> {
   try {
     const res = await fetch(
@@ -226,6 +346,8 @@ export async function adminConfirmOrder(
       {
         method: 'POST',
         credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ note: note || '' }),
       }
     );
     const data = (await res.json()) as {
@@ -235,7 +357,11 @@ export async function adminConfirmOrder(
       alreadyFulfilled?: boolean;
     };
     if (!res.ok || !data.ok) {
-      return { ok: false, error: data.error || '手動開通失敗' };
+      return {
+        ok: false,
+        error: data.error || '手動開通失敗',
+        alreadyFulfilled: data.alreadyFulfilled,
+      };
     }
     return {
       ok: true,
@@ -244,5 +370,59 @@ export async function adminConfirmOrder(
     };
   } catch {
     return { ok: false, error: '無法連線伺服器，請稍後再試' };
+  }
+}
+
+export async function adminOrderAction(
+  merchantTradeNo: string,
+  action: 'mark_refunded' | 'mark_invalid' | 'restore_visibility',
+  note?: string
+): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const res = await fetch(`/api/admin/orders/${encodeURIComponent(merchantTradeNo)}/action`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action, note: note || '' }),
+    });
+    const data = (await res.json()) as { ok?: boolean; error?: string };
+    return res.ok && data.ok ? { ok: true } : { ok: false, error: data.error || '操作失敗' };
+  } catch {
+    return { ok: false, error: '無法連線伺服器' };
+  }
+}
+
+export async function fetchAdminOrderLogs(merchantTradeNo: string): Promise<OrderAuditLogItem[]> {
+  try {
+    const res = await fetch(`/api/admin/orders/${encodeURIComponent(merchantTradeNo)}/logs`, {
+      credentials: 'include',
+    });
+    if (!res.ok) return [];
+    const data = (await res.json()) as { ok?: boolean; logs?: OrderAuditLogItem[] };
+    return Array.isArray(data.logs) ? data.logs : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function adminManualQueueAction(payload: {
+  action: 'register_unmatched' | 'resolve';
+  queueId?: string;
+  resolution?: 'resolved_refunded' | 'resolved_invalid' | 'resolved_activated';
+  amount?: number;
+  last5?: string;
+  note?: string;
+}): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const res = await fetch('/api/admin/manual-queue', {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const data = (await res.json()) as { ok?: boolean; error?: string };
+    return res.ok && data.ok ? { ok: true } : { ok: false, error: data.error || '操作失敗' };
+  } catch {
+    return { ok: false, error: '無法連線伺服器' };
   }
 }

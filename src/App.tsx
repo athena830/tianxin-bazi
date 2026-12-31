@@ -326,8 +326,10 @@ export default function App() {
         } else {
           showAuthToast('🎉 綠界付款成功！權益已自動開通');
         }
+      } else if (paymentStatus === 'verifying') {
+        showAuthToast('⏳ 付款確認中！入帳確認後會自動開通，不用另外聯絡我們；可於收藏庫查看進度。');
       } else if (paymentStatus === 'pending' || paymentStatus === 'return') {
-        showAuthToast('訂單已送出，完成付款後系統將自動開通您的專屬權益');
+        showAuthToast('🏦 訂單已建立！可於收藏庫查看轉帳帳號、期限並填寫後五碼，入帳後自動開通。');
       } else {
         showAuthToast('付款未完成或驗證失敗，請再試一次或聯繫 LINE 官方帳號');
       }
@@ -348,7 +350,7 @@ export default function App() {
         // Auto-unlock pending 18-page life report after returning from ECPay
         if (
           paymentOrder &&
-          (paymentStatus === 'success' || paymentStatus === 'return') &&
+          (paymentStatus === 'success' || paymentStatus === 'verifying' || paymentStatus === 'return') &&
           paymentProduct === 'life_report'
         ) {
           const orderCheck = await fetchOrderStatus(paymentOrder);
