@@ -48,10 +48,6 @@ export const MyOrdersPanel: React.FC<MyOrdersPanelProps> = ({ onOrderActivated }
       if (o.last5) init[o.merchantTradeNo] = o.last5;
     }
     setLast5Inputs((prev) => ({ ...init, ...prev }));
-    // Auto-expand if user has any pending or verifying transfer order!
-    if (list.some((o) => o.displayState === 'pending_payment' || o.displayState === 'verifying')) {
-      setExpanded(true);
-    }
     setLoading(false);
   };
 
