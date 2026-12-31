@@ -370,9 +370,6 @@ export const ReportLibrary: React.FC<ReportLibraryProps> = ({
           </button>
         )}
 
-        {/* Unified Site-Wide Orders, ATM Virtual Accounts & 5-Digit Transfer Suffix Panel (All 5 Products) */}
-        {lineUser && <MyOrdersPanel />}
-
         {/* One-on-One Consultation Section in Collection */}
         {onOpenConsult && consultBookings.length > 0 && (
           <div className="rounded-2xl bg-[#15121E] border border-[#D4AF37]/30 p-3.5 space-y-2.5">
@@ -947,6 +944,13 @@ export const ReportLibrary: React.FC<ReportLibraryProps> = ({
                 </div>
               )}
             </>
+          )}
+
+          {/* Unified Site-Wide Orders, ATM Virtual Accounts & 5-Digit Transfer Suffix Panel (All 5 Products) */}
+          {lineUser && (
+            <div className="pt-2">
+              <MyOrdersPanel />
+            </div>
           )}
 
           {/* Collapsible Hidden Items Drawer (Restore anytime — paid records are NEVER deleted) */}
