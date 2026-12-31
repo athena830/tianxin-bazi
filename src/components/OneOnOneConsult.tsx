@@ -374,8 +374,13 @@ export const OneOnOneConsult: React.FC<OneOnOneConsultProps> = ({
 
   const handleBankTransfer = async (phase: 'deposit' | 'consult') => {
     setPayError(null);
+    const cleaned = bankLast5.trim();
+    if (cleaned && !/^\d{5}$/.test(cleaned)) {
+      setPayError('請輸入剛好 5 位數字的轉帳帳號後五碼（例如 12345）');
+      return;
+    }
     setPaying(true);
-    const res = await submitConsultBankTransfer(activeBookingId, phase, bankLast5);
+    const res = await submitConsultBankTransfer(activeBookingId, phase, cleaned);
     setPaying(false);
     if (!res.ok) {
       setPayError(res.error || '送出轉帳回報失敗');
@@ -383,7 +388,7 @@ export const OneOnOneConsult: React.FC<OneOnOneConsultProps> = ({
     }
     setPayMsg(
       res.message ||
-        '已收到您的轉帳回報！轉帳後不用另外聯絡我們，站長確認入帳後系統會自動通知您。'
+        '已收到您的轉帳後五碼！入帳確認後會自動開通，不用另外聯絡我們。'
     );
     setStep('room');
   };
@@ -1041,11 +1046,12 @@ export const OneOnOneConsult: React.FC<OneOnOneConsultProps> = ({
                         <div className="flex gap-2">
                           <input
                             type="text"
-                            maxLength={10}
+                            inputMode="numeric"
+                            maxLength={5}
                             value={bankLast5}
-                            onChange={(e) => setBankLast5(e.target.value)}
-                            placeholder="綠界轉帳帳號末五碼"
-                            className="flex-1 px-3 py-2 rounded-lg bg-black/50 border border-white/15 text-xs text-white"
+                            onChange={(e) => setBankLast5(e.target.value.replace(/\D/g, '').slice(0, 5))}
+                            placeholder="轉帳帳號後五碼（5 位數字）"
+                            className="flex-1 px-3 py-2 rounded-lg bg-black/50 border border-white/15 text-xs text-white font-mono"
                           />
                           <button
                             type="button"

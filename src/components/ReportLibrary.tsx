@@ -31,6 +31,7 @@ import {
   type ChartCollectionEntitlement,
 } from '../lib/collectionApi';
 import { ConfirmDeleteModal } from './ConfirmDeleteModal';
+import { MyOrdersPanel } from './MyOrdersPanel';
 import { normalizeFormationName } from '../lib/xiangqiGuide';
 import type { ConsultBookingItem } from '../lib/consultApi';
 
@@ -368,6 +369,9 @@ export const ReportLibrary: React.FC<ReportLibraryProps> = ({
             </span>
           </button>
         )}
+
+        {/* Unified Site-Wide Orders, ATM Virtual Accounts & 5-Digit Transfer Suffix Panel (All 5 Products) */}
+        {lineUser && <MyOrdersPanel />}
 
         {/* One-on-One Consultation Section in Collection */}
         {onOpenConsult && consultBookings.length > 0 && (

@@ -358,13 +358,127 @@ async function getBirthEditCountSafe(env: Env, userId: string, chartId: string):
   }
 }
 
+// Configurable policy for Action Calendar 1-year start date (Section 5: default = 'payment_date', awaiting owner confirmation)
+const CALENDAR_START_POLICY: 'payment_date' | 'activation_date' = 'payment_date';
+
+function parseEcpayDateTaipei(raw: string): Date | null {
+  const cleaned = (raw || '').trim();
+  if (!cleaned) return null;
+  // Formats: "2026/12/31" or "2026/12/31 23:59:59" or "2026-12-31"
+  const m = /^(\d{4})[/-](\d{1,2})[/-](\d{1,2})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?$/.exec(cleaned);
+  if (!m) return null;
+  const y = m[1];
+  const mo = m[2].padStart(2, '0');
+  const d = m[3].padStart(2, '0');
+  const hh = (m[4] || '23').padStart(2, '0');
+  const mm = (m[5] || '59').padStart(2, '0');
+  const ss = (m[6] || '59').padStart(2, '0');
+  const ms = Date.parse(`${y}-${mo}-${d}T${hh}:${mm}:${ss}+08:00`);
+  return Number.isFinite(ms) ? new Date(ms) : null;
+}
+
+function isExpireDatePassed(expireDate: string): boolean {
+  const dt = parseEcpayDateTaipei(expireDate);
+  if (!dt) return false;
+  return Date.now() > dt.getTime();
+}
+
+async function writeOrderAuditLog(
+  env: Env,
+  merchantTradeNo: string,
+  operatorUserId: string,
+  action: string,
+  prevStatus: string,
+  nextStatus: string,
+  note: string
+): Promise<void> {
+  try {
+    await env.DB.prepare(
+      `INSERT INTO order_audit_logs (id, merchant_trade_no, operator_user_id, action, prev_status, next_status, note, created_at)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)`
+    )
+      .bind(
+        `oal_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        merchantTradeNo,
+        operatorUserId,
+        action,
+        prevStatus,
+        nextStatus,
+        note.slice(0, 300),
+        new Date().toISOString()
+      )
+      .run();
+  } catch {
+    // non-fatal if migration 0017 not yet applied
+  }
+}
+
+async function enqueueManualOrderReview(
+  env: Env,
+  input: {
+    merchantTradeNo: string;
+    ecpayTradeNo?: string;
+    userId?: string;
+    reason: string;
+    expectedAmount?: number | null;
+    receivedAmount?: number | null;
+    paymentType?: string;
+    last5?: string;
+    rawPayload: Record<string, unknown>;
+  }
+): Promise<void> {
+  const now = new Date().toISOString();
+  try {
+    await env.DB.prepare(
+      `INSERT INTO order_manual_queue
+       (id, merchant_trade_no, ecpay_trade_no, user_id, reason, expected_amount, received_amount, payment_type, last5, raw_payload_json, status, created_at)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, 'pending', ?11)`
+    )
+      .bind(
+        `omq_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        input.merchantTradeNo || '',
+        input.ecpayTradeNo || '',
+        input.userId || '',
+        input.reason,
+        input.expectedAmount ?? null,
+        input.receivedAmount ?? null,
+        input.paymentType || '',
+        input.last5 || '',
+        JSON.stringify(input.rawPayload).slice(0, 3500),
+        now
+      )
+      .run();
+    if (input.merchantTradeNo && input.userId) {
+      await env.DB.prepare(
+        `INSERT INTO order_transfer_meta (merchant_trade_no, user_id, transfer_state, manual_reason, updated_at)
+         VALUES (?1, ?2, 'manual_review', ?3, ?4)
+         ON CONFLICT(merchant_trade_no) DO UPDATE SET
+           transfer_state = CASE WHEN transfer_state IN ('paid_auto','paid_manual') THEN transfer_state ELSE 'manual_review' END,
+           manual_reason = ?3,
+           updated_at = ?4`
+      )
+        .bind(input.merchantTradeNo, input.userId, input.reason, now)
+        .run();
+    }
+  } catch (err) {
+    console.error(JSON.stringify({ event: 'enqueue_manual_review_err', err: String(err).slice(0, 140) }));
+  }
+}
+
 async function fulfillPaidEcpayOrder(
   env: Env,
   merchantTradeNo: string,
   ecpayTradeNo: string,
   paymentType: string,
-  receivedTradeAmt?: string
-): Promise<{ ok: boolean; productType?: string; userId?: string; reason?: string }> {
+  receivedTradeAmt?: string,
+  options?: { activationMethod?: 'auto' | 'manual'; paymentDate?: Date }
+): Promise<{
+  ok: boolean;
+  productType?: string;
+  userId?: string;
+  alreadyFulfilled?: boolean;
+  reason?: string;
+}> {
   const order = await env.DB.prepare(
     `SELECT merchant_trade_no, user_id, product_type, amount, coupon_code, chart_id, chart_label, fulfilled
      FROM orders WHERE merchant_trade_no = ?1`
@@ -401,13 +515,21 @@ async function fulfillPaidEcpayOrder(
 
   // Already fulfilled -> idempotent no-op (never double-extend or double-credit)
   if (order.fulfilled === 1) {
-    return { ok: true, productType: order.product_type, userId: order.user_id };
+    return {
+      ok: true,
+      alreadyFulfilled: true,
+      productType: order.product_type,
+      userId: order.user_id,
+    };
   }
 
   const nowDate = new Date();
   const now = nowDate.toISOString();
+  const activationMethod = options?.activationMethod || 'auto';
+  const calendarBaseDate =
+    CALENDAR_START_POLICY === 'payment_date' && options?.paymentDate ? options.paymentDate : nowDate;
 
-  // Step 1: Atomically claim this order FIRST (prevents concurrent ReturnURL + OrderResultURL double-credit!)
+  // Step 1: Atomically claim this order FIRST (prevents concurrent auto + manual or duplicate ReturnURL double-credit!)
   const claim = await env.DB.prepare(
     `UPDATE orders
      SET status = 'paid', fulfilled = 1, ecpay_trade_no = ?1, payment_type = ?2, paid_at = ?3
@@ -418,7 +540,12 @@ async function fulfillPaidEcpayOrder(
 
   if ((claim.meta?.changes ?? 0) !== 1) {
     // Another concurrent callback already claimed this order -> idempotent no-op
-    return { ok: true, productType: order.product_type, userId: order.user_id };
+    return {
+      ok: true,
+      alreadyFulfilled: true,
+      productType: order.product_type,
+      userId: order.user_id,
+    };
   }
 
   // Step 2: Grant entitlements ONLY after atomic claim succeeded; rollback fulfilled=0 on unexpected failure so ECPay retry succeeds
@@ -437,7 +564,7 @@ async function fulfillPaidEcpayOrder(
     );
   } else if (order.product_type === 'calendar_annual' || order.product_type === 'calendar_2027') {
     if (order.chart_id && order.chart_id !== SAMPLE_CHART_ID) {
-      const todayYmd = getTaiwanTodayYmdWorker(nowDate);
+      const baseYmd = getTaiwanTodayYmdWorker(calendarBaseDate);
       const existing = await env.DB.prepare(
         `SELECT unlock_start, unlock_end
          FROM calendar_chart_subscriptions
@@ -448,12 +575,12 @@ async function fulfillPaidEcpayOrder(
 
       let unlockStart: string;
       let unlockEnd: string;
-      if (existing?.unlock_end && existing.unlock_end >= todayYmd) {
-        unlockStart = existing.unlock_start || todayYmd;
+      if (existing?.unlock_end && existing.unlock_end >= baseYmd) {
+        unlockStart = existing.unlock_start || baseYmd;
         unlockEnd = addOneYearInclusiveYmdWorker(addDaysYmdWorker(existing.unlock_end, 1));
       } else {
-        unlockStart = todayYmd;
-        unlockEnd = addOneYearInclusiveYmdWorker(todayYmd);
+        unlockStart = baseYmd;
+        unlockEnd = addOneYearInclusiveYmdWorker(baseYmd);
       }
 
       stmts.push(
@@ -472,7 +599,7 @@ async function fulfillPaidEcpayOrder(
           order.chart_label || '',
           unlockStart,
           unlockEnd,
-          `ecpay:${merchantTradeNo}`,
+          `${activationMethod === 'manual' ? 'manual' : 'ecpay'}:${merchantTradeNo}`,
           now
         )
       );
@@ -482,12 +609,19 @@ async function fulfillPaidEcpayOrder(
       stmts.push(
         env.DB.prepare(
           `INSERT INTO love_chart_unlocks (line_user_id, chart_id, chart_label, source, merchant_trade_no, unlocked_at, updated_at)
-           VALUES (?1, ?2, ?3, 'ecpay', ?4, ?5, ?5)
+           VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6)
            ON CONFLICT(line_user_id, chart_id) DO UPDATE SET
              chart_label = CASE WHEN excluded.chart_label != '' THEN excluded.chart_label ELSE love_chart_unlocks.chart_label END,
              merchant_trade_no = excluded.merchant_trade_no,
              updated_at = excluded.updated_at`
-        ).bind(order.user_id, order.chart_id, order.chart_label || '', merchantTradeNo, now)
+        ).bind(
+          order.user_id,
+          order.chart_id,
+          order.chart_label || '',
+          activationMethod === 'manual' ? 'manual' : 'ecpay',
+          merchantTradeNo,
+          now
+        )
       );
     }
   } else if (order.product_type === 'life_report' && order.coupon_code) {
@@ -511,6 +645,28 @@ async function fulfillPaidEcpayOrder(
       order.chart_id
     ) {
       await fulfillConsultPayment(env, order.product_type, order.chart_id, paymentType);
+    }
+    // Sync transfer_meta activation status
+    try {
+      await env.DB.prepare(
+        `INSERT INTO order_transfer_meta (merchant_trade_no, user_id, transfer_state, activated_at, activation_method, updated_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?4)
+         ON CONFLICT(merchant_trade_no) DO UPDATE SET
+           transfer_state = ?3,
+           activated_at = ?4,
+           activation_method = ?5,
+           updated_at = ?4`
+      )
+        .bind(
+          merchantTradeNo,
+          order.user_id,
+          activationMethod === 'manual' ? 'paid_manual' : 'paid_auto',
+          now,
+          activationMethod
+        )
+        .run();
+    } catch {
+      // ignore if migration 0017 not yet applied
     }
   } catch (err) {
     // Roll back claim so ECPay server retry can safely re-fulfill
@@ -536,10 +692,11 @@ async function fulfillPaidEcpayOrder(
       chartId: order.chart_id,
       userId: order.user_id,
       amount: order.amount,
+      activationMethod,
     })
   );
 
-  return { ok: true, productType: order.product_type, userId: order.user_id };
+  return { ok: true, alreadyFulfilled: false, productType: order.product_type, userId: order.user_id };
 }
 
 const DEFAULT_ADMIN_LINE_IDS = ['U764aef8b9529ab525363445bdec4b1e7'];
@@ -754,7 +911,73 @@ export default {
         });
       }
 
-      // === ECPAY SERVER-TO-SERVER PAYMENT NOTIFY (ReturnURL) ===
+      // === ECPAY ATM / CVS VIRTUAL ACCOUNT INFO NOTIFY (PaymentInfoURL — NEVER activates!) ===
+      if (pathname === '/api/payments/ecpay/payment-info' && request.method === 'POST') {
+        if (!env.ECPAY_MERCHANT_ID || !env.ECPAY_HASH_KEY || !env.ECPAY_HASH_IV) {
+          return new Response('0|Unconfigured', { status: 500 });
+        }
+        const formData = await request.formData();
+        const params: Record<string, string> = {};
+        for (const [k, v] of formData.entries()) {
+          params[k] = typeof v === 'string' ? v : '';
+        }
+        if ((params.MerchantID || '').trim() !== env.ECPAY_MERCHANT_ID.trim()) {
+          return new Response('0|MerchantID Error', { status: 400 });
+        }
+        const receivedMac = (params.CheckMacValue || '').toUpperCase();
+        const expectedMac = await computeEcpayCheckMacValue(
+          params,
+          env.ECPAY_HASH_KEY,
+          env.ECPAY_HASH_IV
+        );
+        if (!receivedMac || !timingSafeEqualStr(receivedMac, expectedMac)) {
+          return new Response('0|CheckMacValue Error', { status: 400 });
+        }
+
+        const tradeNo = (params.MerchantTradeNo || '').trim();
+        const rtnCode = (params.RtnCode || '').trim();
+        if (tradeNo && (rtnCode === '2' || rtnCode === '10100073')) {
+          const ord = await env.DB.prepare(
+            `SELECT user_id, fulfilled FROM orders WHERE merchant_trade_no = ?1`
+          )
+            .bind(tradeNo)
+            .first<{ user_id: string; fulfilled: number }>();
+          if (ord && ord.fulfilled === 0) {
+            const now = new Date().toISOString();
+            const bankCode = (params.BankCode || '').trim().slice(0, 16);
+            const vAccount = (params.vAccount || '').trim().slice(0, 32);
+            const paymentNo = (params.PaymentNo || '').trim().slice(0, 32);
+            const expireDate = (params.ExpireDate || '').trim().slice(0, 32);
+            const payType = (params.PaymentType || 'ATM').trim().slice(0, 40);
+            try {
+              await env.DB.batch([
+                env.DB.prepare(
+                  `UPDATE orders SET payment_type = CASE WHEN payment_type = '' THEN ?1 ELSE payment_type END WHERE merchant_trade_no = ?2`
+                ).bind(payType, tradeNo),
+                env.DB.prepare(
+                  `INSERT INTO order_transfer_meta (merchant_trade_no, user_id, transfer_state, bank_code, v_account, payment_no, expire_date, updated_at)
+                   VALUES (?1, ?2, 'awaiting_transfer', ?3, ?4, ?5, ?6, ?7)
+                   ON CONFLICT(merchant_trade_no) DO UPDATE SET
+                     transfer_state = CASE WHEN transfer_state IN ('paid_auto','paid_manual','verifying','manual_review') THEN transfer_state ELSE 'awaiting_transfer' END,
+                     bank_code = ?3,
+                     v_account = ?4,
+                     payment_no = ?5,
+                     expire_date = ?6,
+                     updated_at = ?7`
+                ).bind(tradeNo, ord.user_id, bankCode, vAccount, paymentNo, expireDate, now),
+              ]);
+            } catch {
+              // ignore if migration 0017 not yet applied
+            }
+          }
+        }
+        return new Response('1|OK', {
+          status: 200,
+          headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+        });
+      }
+
+      // === ECPAY SERVER-TO-SERVER PAYMENT NOTIFY (ReturnURL — SOLE automatic activation source!) ===
       if (pathname === '/api/payments/ecpay/notify' && request.method === 'POST') {
         if (!env.ECPAY_MERCHANT_ID || !env.ECPAY_HASH_KEY || !env.ECPAY_HASH_IV) {
           return new Response('0|Unconfigured', { status: 500 });
@@ -779,30 +1002,200 @@ export default {
           return new Response('0|CheckMacValue Error', { status: 400 });
         }
 
-        const tradeNo = params.MerchantTradeNo || '';
+        const tradeNo = (params.MerchantTradeNo || '').trim();
+        const ecpayTradeNo = (params.TradeNo || '').trim();
         const rtnCode = (params.RtnCode || '').trim();
+        const payType = (params.PaymentType || '').trim();
+        const tradeAmtNum = Number(params.TradeAmt || '');
+        const safeRawPayload = {
+          MerchantTradeNo: tradeNo,
+          TradeNo: ecpayTradeNo,
+          RtnCode: rtnCode,
+          RtnMsg: params.RtnMsg || '',
+          TradeAmt: params.TradeAmt || '',
+          PaymentType: payType,
+          PaymentDate: params.PaymentDate || '',
+          SimulatePaid: params.SimulatePaid || '',
+        };
+
         console.log(
           JSON.stringify({
             event: 'ecpay_notify_received',
             tradeNo,
             rtnCode,
-            paymentType: params.PaymentType || '',
+            paymentType: payType,
             tradeAmt: params.TradeAmt || '',
           })
         );
+
         if (rtnCode === '1' && tradeNo) {
-          const res = await fulfillPaidEcpayOrder(
-            env,
-            tradeNo,
-            params.TradeNo || '',
-            params.PaymentType || '',
-            params.TradeAmt
-          );
+          const ord = await env.DB.prepare(
+            `SELECT merchant_trade_no, user_id, product_type, amount, chart_id, status, fulfilled, ecpay_trade_no
+             FROM orders WHERE merchant_trade_no = ?1`
+          )
+            .bind(tradeNo)
+            .first<{
+              merchant_trade_no: string;
+              user_id: string;
+              product_type: string;
+              amount: number;
+              chart_id: string;
+              status: string;
+              fulfilled: number;
+              ecpay_trade_no: string;
+            }>();
+
+          // 1. Order not found -> Manual review queue (never discard!)
+          if (!ord) {
+            await enqueueManualOrderReview(env, {
+              merchantTradeNo: tradeNo,
+              ecpayTradeNo,
+              reason: 'order_not_found',
+              receivedAmount: Number.isFinite(tradeAmtNum) ? Math.round(tradeAmtNum) : null,
+              paymentType: payType,
+              rawPayload: safeRawPayload,
+            });
+            return new Response('1|OK', { status: 200, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+          }
+
+          // 2. Amount mismatch -> Manual review queue (do NOT auto-activate!)
+          if (!Number.isFinite(tradeAmtNum) || Math.round(tradeAmtNum) !== ord.amount) {
+            await enqueueManualOrderReview(env, {
+              merchantTradeNo: tradeNo,
+              ecpayTradeNo,
+              userId: ord.user_id,
+              reason: 'amount_mismatch',
+              expectedAmount: ord.amount,
+              receivedAmount: Number.isFinite(tradeAmtNum) ? Math.round(tradeAmtNum) : null,
+              paymentType: payType,
+              rawPayload: safeRawPayload,
+            });
+            return new Response('1|OK', { status: 200, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+          }
+
+          // 3. Duplicate payment with a DIFFERENT ECPay TradeNo on already-fulfilled order -> Manual review queue
+          if (ord.fulfilled === 1) {
+            if (ord.ecpay_trade_no && ecpayTradeNo && ord.ecpay_trade_no !== ecpayTradeNo) {
+              await enqueueManualOrderReview(env, {
+                merchantTradeNo: tradeNo,
+                ecpayTradeNo,
+                userId: ord.user_id,
+                reason: 'duplicate_payment',
+                expectedAmount: ord.amount,
+                receivedAmount: Math.round(tradeAmtNum),
+                paymentType: payType,
+                rawPayload: safeRawPayload,
+              });
+            }
+            return new Response('1|OK', { status: 200, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+          }
+
+          // 4. Late payment after expiry/cancellation -> Manual review queue (never auto-activate)
+          let metaExpire = '';
+          let metaState = '';
+          try {
+            const m = await env.DB.prepare(
+              `SELECT transfer_state, expire_date FROM order_transfer_meta WHERE merchant_trade_no = ?1`
+            )
+              .bind(tradeNo)
+              .first<{ transfer_state: string; expire_date: string }>();
+            metaExpire = m?.expire_date || '';
+            metaState = m?.transfer_state || '';
+          } catch {
+            // ignore
+          }
+          if (
+            ord.status === 'expired' ||
+            ord.status === 'cancelled' ||
+            metaState === 'expired' ||
+            metaState === 'invalid' ||
+            (metaExpire && isExpireDatePassed(metaExpire))
+          ) {
+            await enqueueManualOrderReview(env, {
+              merchantTradeNo: tradeNo,
+              ecpayTradeNo,
+              userId: ord.user_id,
+              reason: 'late_payment',
+              expectedAmount: ord.amount,
+              receivedAmount: Math.round(tradeAmtNum),
+              paymentType: payType,
+              rawPayload: safeRawPayload,
+            });
+            return new Response('1|OK', { status: 200, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+          }
+
+          // 5. Consult booking slot already passed -> Manual review queue (per Section 5)
+          if ((ord.product_type === 'consult_deposit' || ord.product_type === 'consult_fee') && ord.chart_id) {
+            try {
+              const bkSlot = await env.DB.prepare(
+                `SELECT s.slot_date, s.start_time FROM consult_bookings b
+                 LEFT JOIN consult_slots s ON s.id = b.slot_id WHERE b.id = ?1`
+              )
+                .bind(ord.chart_id)
+                .first<{ slot_date: string | null; start_time: string | null }>();
+              if (bkSlot?.slot_date && bkSlot?.start_time) {
+                const slotMs = Date.parse(`${bkSlot.slot_date}T${bkSlot.start_time}:00+08:00`);
+                if (Number.isFinite(slotMs) && Date.now() > slotMs) {
+                  await enqueueManualOrderReview(env, {
+                    merchantTradeNo: tradeNo,
+                    ecpayTradeNo,
+                    userId: ord.user_id,
+                    reason: 'consult_slot_passed',
+                    expectedAmount: ord.amount,
+                    receivedAmount: Math.round(tradeAmtNum),
+                    paymentType: payType,
+                    rawPayload: safeRawPayload,
+                  });
+                  return new Response('1|OK', {
+                    status: 200,
+                    headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+                  });
+                }
+              }
+            } catch {
+              // ignore
+            }
+          }
+
+          // 6. Prevent two different orders from double-activating the same chart for life_report/love_report
+          if (
+            (ord.product_type === 'life_report' || ord.product_type === 'love_report') &&
+            ord.chart_id &&
+            ord.chart_id !== SAMPLE_CHART_ID
+          ) {
+            const otherPaid = await env.DB.prepare(
+              `SELECT merchant_trade_no FROM orders
+               WHERE user_id = ?1 AND product_type = ?2 AND chart_id = ?3 AND fulfilled = 1 AND merchant_trade_no != ?4
+               LIMIT 1`
+            )
+              .bind(ord.user_id, ord.product_type, ord.chart_id, tradeNo)
+              .first<{ merchant_trade_no: string }>();
+            if (otherPaid) {
+              await enqueueManualOrderReview(env, {
+                merchantTradeNo: tradeNo,
+                ecpayTradeNo,
+                userId: ord.user_id,
+                reason: 'duplicate_payment',
+                expectedAmount: ord.amount,
+                receivedAmount: Math.round(tradeAmtNum),
+                paymentType: payType,
+                rawPayload: { ...safeRawPayload, alreadyFulfilledBy: otherPaid.merchant_trade_no },
+              });
+              return new Response('1|OK', { status: 200, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+            }
+          }
+
+          // All validations passed -> Fulfill atomically (idempotent!)
+          const paymentDate = parseEcpayDateTaipei(params.PaymentDate || '') || new Date();
+          const res = await fulfillPaidEcpayOrder(env, tradeNo, ecpayTradeNo, payType, params.TradeAmt, {
+            activationMethod: 'auto',
+            paymentDate,
+          });
           if (!res.ok) {
             return new Response(`0|${res.reason || 'Fulfill Error'}`, { status: 400 });
           }
         } else if (tradeNo && rtnCode !== '2' && rtnCode !== '10100073') {
-          // RtnCode 2 = ATM 虛擬帳號取號成功、10100073 = 超商代碼/條碼取號成功，均維持 pending 等待實際入帳
+          // Do NOT delete order or chart; mark failed/expired cleanly
           await env.DB.prepare(
             `UPDATE orders SET status = 'failed' WHERE merchant_trade_no = ?1 AND status = 'pending'`
           )
@@ -815,7 +1208,7 @@ export default {
         });
       }
 
-      // === ECPAY BROWSER REDIRECT RESULT (OrderResultURL) ===
+      // === ECPAY BROWSER REDIRECT RESULT (OrderResultURL — Display ONLY, ReturnURL is sole activation source!) ===
       if (pathname === '/api/payments/ecpay/result' && request.method === 'POST') {
         if (!env.ECPAY_MERCHANT_ID || !env.ECPAY_HASH_KEY || !env.ECPAY_HASH_IV) {
           return Response.redirect(`${url.origin}/?payment=error`, 303);
@@ -834,27 +1227,29 @@ export default {
           env.ECPAY_HASH_KEY,
           env.ECPAY_HASH_IV
         );
-        const tradeNo = params.MerchantTradeNo || '';
+        const tradeNo = (params.MerchantTradeNo || '').trim();
         if (!receivedMac || !timingSafeEqualStr(receivedMac, expectedMac)) {
           return Response.redirect(`${url.origin}/?payment=mac_error`, 303);
         }
 
-        if (params.RtnCode === '1' && tradeNo) {
-          const fulfilled = await fulfillPaidEcpayOrder(
-            env,
-            tradeNo,
-            params.TradeNo || '',
-            params.PaymentType || '',
-            params.TradeAmt
-          );
-          if (!fulfilled.ok) {
-            return Response.redirect(`${url.origin}/?payment=amount_error`, 303);
+        if (tradeNo) {
+          const ord = await env.DB.prepare(
+            `SELECT product_type, fulfilled FROM orders WHERE merchant_trade_no = ?1`
+          )
+            .bind(tradeNo)
+            .first<{ product_type: string; fulfilled: number }>();
+          if (ord?.fulfilled === 1) {
+            return Response.redirect(
+              `${url.origin}/?payment=success&product=${encodeURIComponent(ord.product_type)}&order=${encodeURIComponent(tradeNo)}`,
+              303
+            );
           }
-          const prod = fulfilled.productType || 'unknown';
-          return Response.redirect(
-            `${url.origin}/?payment=success&product=${encodeURIComponent(prod)}&order=${encodeURIComponent(tradeNo)}`,
-            303
-          );
+          if (params.RtnCode === '1') {
+            return Response.redirect(
+              `${url.origin}/?payment=verifying&product=${encodeURIComponent(ord?.product_type || '')}&order=${encodeURIComponent(tradeNo)}`,
+              303
+            );
+          }
         }
         return Response.redirect(
           `${url.origin}/?payment=pending&order=${encodeURIComponent(tradeNo)}`,
@@ -2217,6 +2612,17 @@ ${body.chessStagesSummary}
           )
           .run();
 
+        try {
+          await env.DB.prepare(
+            `INSERT OR IGNORE INTO order_transfer_meta (merchant_trade_no, user_id, transfer_state, updated_at)
+             VALUES (?1, ?2, 'pending_payment', ?3)`
+          )
+            .bind(merchantTradeNo, user.id, now.toISOString())
+            .run();
+        } catch {
+          // safe fallback before migration 0017
+        }
+
         // Persist life_report draft payload in D1 so ATM/CVS transfer or browser switches never lose the chart
         if (
           productType === 'life_report' &&
@@ -2251,6 +2657,7 @@ ${body.chessStagesSummary}
           TradeDesc: 'TianxinXianguBazi',
           ItemName: itemName,
           ReturnURL: `${url.origin}/api/payments/ecpay/notify`,
+          PaymentInfoURL: `${url.origin}/api/payments/ecpay/payment-info`,
           OrderResultURL: `${url.origin}/api/payments/ecpay/result`,
           ClientBackURL: `${url.origin}/?payment=return&product=${encodeURIComponent(productType)}&order=${encodeURIComponent(merchantTradeNo)}`,
           ChoosePayment: 'ALL',
@@ -3654,6 +4061,105 @@ ${body.chessStagesSummary}
         return jsonResponse({ ok: true, merchantTradeNo: tradeNo, chartId });
       }
 
+      // === USER: LIST ALL OWN ORDERS WITH TRANSFER / VIRTUAL ACCOUNT / LAST-5 STATUS ===
+      if (pathname === '/api/orders/my' && request.method === 'GET') {
+        const rows = await env.DB.prepare(
+          `SELECT o.merchant_trade_no, o.product_type, o.amount, o.chart_id, o.chart_label,
+                  o.status, o.fulfilled, o.payment_type, o.created_at, o.paid_at,
+                  m.transfer_state, m.bank_code, m.v_account, m.payment_no, m.expire_date,
+                  m.last5, m.last5_updated_at, m.activated_at, m.activation_method
+           FROM orders o
+           LEFT JOIN order_transfer_meta m ON m.merchant_trade_no = o.merchant_trade_no
+           WHERE o.user_id = ?1
+           ORDER BY o.created_at DESC
+           LIMIT 50`
+        )
+          .bind(user.id)
+          .all<Record<string, unknown>>();
+
+        const items = rows.results.map((r) => {
+          const fulfilled = r.fulfilled === 1;
+          const rawState = String(r.transfer_state || '');
+          const expireDate = String(r.expire_date || '');
+          const expiredByDate = !fulfilled && Boolean(expireDate) && isExpireDatePassed(expireDate);
+          let displayState: 'pending_payment' | 'verifying' | 'activated' | 'expired' = 'pending_payment';
+          if (fulfilled || rawState === 'paid_auto' || rawState === 'paid_manual') {
+            displayState = 'activated';
+          } else if (rawState === 'expired' || rawState === 'invalid' || r.status === 'failed' || expiredByDate) {
+            displayState = 'expired';
+          } else if (rawState === 'verifying' || rawState === 'manual_review') {
+            // Section 6: manual_review displays as '付款確認中' to guest (never shows internal error details)
+            displayState = 'verifying';
+          } else {
+            displayState = 'pending_payment';
+          }
+
+          return {
+            merchantTradeNo: String(r.merchant_trade_no),
+            productType: String(r.product_type),
+            amount: Number(r.amount || 0),
+            chartId: String(r.chart_id || ''),
+            chartLabel: String(r.chart_label || ''),
+            displayState,
+            fulfilled,
+            paymentType: String(r.payment_type || ''),
+            bankCode: String(r.bank_code || ''),
+            vAccount: String(r.v_account || ''),
+            paymentNo: String(r.payment_no || ''),
+            expireDate,
+            last5: String(r.last5 || ''),
+            last5UpdatedAt: String(r.last5_updated_at || ''),
+            createdAt: String(r.created_at || ''),
+            paidAt: String(r.paid_at || ''),
+            activatedAt: String(r.activated_at || r.paid_at || ''),
+          };
+        });
+        return jsonResponse({ ok: true, items });
+      }
+
+      // === USER: SUBMIT / UPDATE 5-DIGIT BANK TRANSFER ACCOUNT SUFFIX (ALL 5 PRODUCTS, NEVER AUTO-ACTIVATES) ===
+      if (
+        pathname.startsWith('/api/orders/') &&
+        pathname.endsWith('/last5') &&
+        request.method === 'POST'
+      ) {
+        const tradeNo = decodeURIComponent(
+          pathname.slice('/api/orders/'.length, -'/last5'.length)
+        ).trim();
+        const body = (await request.json().catch(() => ({}))) as { last5?: string };
+        const last5 = (body.last5 || '').trim();
+        if (!/^\d{5}$/.test(last5)) {
+          return jsonResponse({ ok: false, error: '請輸入正確的 5 位數字轉帳帳號後五碼（例如 12345）' }, 400);
+        }
+
+        const ord = await env.DB.prepare(
+          `SELECT merchant_trade_no, user_id, fulfilled FROM orders WHERE merchant_trade_no = ?1`
+        )
+          .bind(tradeNo)
+          .first<{ merchant_trade_no: string; user_id: string; fulfilled: number }>();
+        if (!ord || ord.user_id !== user.id) {
+          return jsonResponse({ ok: false, error: '找不到屬於您的訂單' }, 404);
+        }
+        if (ord.fulfilled === 1) {
+          return jsonResponse({ ok: false, error: '此訂單已完成付款並開通，無需再填寫後五碼' }, 409);
+        }
+
+        const now = new Date().toISOString();
+        await env.DB.prepare(
+          `INSERT INTO order_transfer_meta (merchant_trade_no, user_id, transfer_state, last5, last5_updated_at, updated_at)
+           VALUES (?1, ?2, 'verifying', ?3, ?4, ?4)
+           ON CONFLICT(merchant_trade_no) DO UPDATE SET
+             transfer_state = CASE WHEN transfer_state IN ('paid_auto','paid_manual','manual_review') THEN transfer_state ELSE 'verifying' END,
+             last5 = ?3,
+             last5_updated_at = ?4,
+             updated_at = ?4`
+        )
+          .bind(tradeNo, user.id, last5, now)
+          .run();
+
+        return jsonResponse({ ok: true, merchantTradeNo: tradeNo, last5, last5UpdatedAt: now });
+      }
+
       // === ADMIN: LIST & MANUALLY CONFIRM ECPAY / BANK TRANSFER ORDERS ===
       if (pathname === '/api/admin/orders' && request.method === 'GET') {
         if (!isAdminUser(user.id, env)) {
@@ -3663,31 +4169,29 @@ ${body.chessStagesSummary}
           `SELECT o.merchant_trade_no, o.user_id, o.product_type, o.amount, o.coupon_code,
                   o.chart_id, o.chart_label, o.status, o.fulfilled, o.ecpay_trade_no,
                   o.payment_type, o.created_at, o.paid_at,
-                  u.display_name AS user_name
+                  u.display_name AS user_name,
+                  m.transfer_state, m.bank_code, m.v_account, m.payment_no, m.expire_date,
+                  m.last5, m.last5_updated_at, m.activated_at, m.activation_method, m.manual_reason
            FROM orders o
            LEFT JOIN users u ON u.line_user_id = o.user_id
+           LEFT JOIN order_transfer_meta m ON m.merchant_trade_no = o.merchant_trade_no
            ORDER BY o.created_at DESC
-           LIMIT 80`
-        ).all<{
-          merchant_trade_no: string;
-          user_id: string;
-          product_type: string;
-          amount: number;
-          coupon_code: string;
-          chart_id: string;
-          chart_label: string;
-          status: string;
-          fulfilled: number;
-          ecpay_trade_no: string;
-          payment_type: string;
-          created_at: string;
-          paid_at: string;
-          user_name: string | null;
-        }>();
+           LIMIT 150`
+        ).all<Record<string, unknown>>();
 
         const reportIds = new Set<string>();
         const repRows = await env.DB.prepare(`SELECT id FROM reports`).all<{ id: string }>();
         for (const r of repRows.results) reportIds.add(r.id);
+
+        const hiddenKeySet = new Set<string>();
+        try {
+          const hidRows = await env.DB.prepare(
+            `SELECT line_user_id, item_id FROM user_hidden_items WHERE item_type = 'chart'`
+          ).all<{ line_user_id: string; item_id: string }>();
+          for (const h of hidRows.results) hiddenKeySet.add(`${h.line_user_id}|${h.item_id}`);
+        } catch {
+          // ignore
+        }
 
         const payloadStatusMap = new Map<string, { hasPayload: boolean; claimed: boolean }>();
         try {
@@ -3704,30 +4208,95 @@ ${body.chessStagesSummary}
           // ignore
         }
 
+        let manualQueue: Array<Record<string, unknown>> = [];
+        try {
+          const qRows = await env.DB.prepare(
+            `SELECT * FROM order_manual_queue ORDER BY CASE WHEN status = 'pending' THEN 0 ELSE 1 END, created_at DESC LIMIT 80`
+          ).all<Record<string, unknown>>();
+          manualQueue = qRows.results.map((q) => ({
+            id: q.id,
+            merchantTradeNo: q.merchant_trade_no || '',
+            ecpayTradeNo: q.ecpay_trade_no || '',
+            userId: q.user_id || '',
+            reason: q.reason || '',
+            expectedAmount: q.expected_amount,
+            receivedAmount: q.received_amount,
+            paymentType: q.payment_type || '',
+            last5: q.last5 || '',
+            rawPayloadJson: q.raw_payload_json || '{}',
+            status: q.status || 'pending',
+            resolutionNote: q.resolution_note || '',
+            resolvedBy: q.resolved_by || '',
+            resolvedAt: q.resolved_at || '',
+            createdAt: q.created_at || '',
+          }));
+        } catch {
+          // ignore if migration 0017 not yet applied
+        }
+
         const items = rows.results.map((r) => {
-          const pInfo = payloadStatusMap.get(r.merchant_trade_no);
-          const hasReport = Boolean(r.chart_id && reportIds.has(r.chart_id));
+          const tradeNo = String(r.merchant_trade_no);
+          const uid = String(r.user_id);
+          const cid = String(r.chart_id || '');
+          const pInfo = payloadStatusMap.get(tradeNo);
+          const hasReport = Boolean(cid && reportIds.has(cid));
+          const isHiddenChart = Boolean(cid && hiddenKeySet.has(`${uid}|${cid}`));
+          const fulfilled = r.fulfilled === 1;
+          const expireDate = String(r.expire_date || '');
+          const rawState = String(r.transfer_state || '');
+          let transferState = rawState;
+          if (!transferState) {
+            transferState = fulfilled
+              ? String(r.payment_type) === 'ADMIN_MANUAL_CONFIRM'
+                ? 'paid_manual'
+                : 'paid_auto'
+              : r.status === 'failed'
+              ? 'expired'
+              : 'pending_payment';
+          } else if (!fulfilled && expireDate && isExpireDatePassed(expireDate) && transferState !== 'manual_review') {
+            transferState = 'expired';
+          }
+
           return {
-            merchantTradeNo: r.merchant_trade_no,
-            userId: r.user_id,
-            userName: r.user_name || r.user_id.slice(0, 10),
-            productType: r.product_type,
-            amount: r.amount,
-            couponCode: r.coupon_code || '',
-            chartId: r.chart_id || '',
-            chartLabel: r.chart_label || '',
-            status: r.status,
-            fulfilled: r.fulfilled === 1,
-            ecpayTradeNo: r.ecpay_trade_no || '',
-            paymentType: r.payment_type || '',
-            createdAt: r.created_at,
-            paidAt: r.paid_at || '',
+            merchantTradeNo: tradeNo,
+            userId: uid,
+            userName: String(r.user_name || uid.slice(0, 10)),
+            productType: String(r.product_type),
+            amount: Number(r.amount || 0),
+            couponCode: String(r.coupon_code || ''),
+            chartId: cid,
+            chartLabel: String(r.chart_label || ''),
+            status: String(r.status),
+            transferState,
+            fulfilled,
+            ecpayTradeNo: String(r.ecpay_trade_no || ''),
+            paymentType: String(r.payment_type || ''),
+            bankCode: String(r.bank_code || ''),
+            vAccount: String(r.v_account || ''),
+            paymentNo: String(r.payment_no || ''),
+            expireDate,
+            last5: String(r.last5 || ''),
+            last5UpdatedAt: String(r.last5_updated_at || ''),
+            activatedAt: String(r.activated_at || r.paid_at || ''),
+            activationMethod: String(
+              r.activation_method ||
+                (fulfilled ? (String(r.payment_type) === 'ADMIN_MANUAL_CONFIRM' ? 'manual' : 'auto') : '')
+            ),
+            manualReason: String(r.manual_reason || ''),
+            createdAt: String(r.created_at),
+            paidAt: String(r.paid_at || ''),
             hasReport,
+            isHiddenChart,
             hasSavedDraft: Boolean(pInfo?.hasPayload),
             draftClaimed: Boolean(pInfo?.claimed || hasReport),
           };
         });
-        return jsonResponse({ ok: true, items });
+        return jsonResponse({
+          ok: true,
+          calendarStartPolicy: CALENDAR_START_POLICY,
+          items,
+          manualQueue,
+        });
       }
 
       if (
@@ -3742,6 +4311,8 @@ ${body.chessStagesSummary}
           pathname.slice('/api/admin/orders/'.length, -'/confirm'.length)
         ).trim();
         if (!tradeNo) return jsonResponse({ ok: false, error: 'Missing tradeNo' }, 400);
+        const body = (await request.json().catch(() => ({}))) as { note?: string };
+        const note = (body.note || '').trim().slice(0, 300);
 
         const order = await env.DB.prepare(
           `SELECT merchant_trade_no, user_id, product_type, amount, status, fulfilled
@@ -3760,33 +4331,210 @@ ${body.chessStagesSummary}
           return jsonResponse({ ok: false, error: '找不到此筆訂單' }, 404);
         }
 
+        // Strict server-side double-activation guard (Section 4)
+        if (order.fulfilled === 1) {
+          return jsonResponse(
+            { ok: false, alreadyFulfilled: true, error: '此訂單已開通，不可重複開通' },
+            409
+          );
+        }
+
         const res = await fulfillPaidEcpayOrder(
           env,
           tradeNo,
           `MANUAL_${Date.now()}`,
           'ADMIN_MANUAL_CONFIRM',
-          String(order.amount)
+          String(order.amount),
+          { activationMethod: 'manual', paymentDate: new Date() }
         );
         if (!res.ok) {
           return jsonResponse({ ok: false, error: res.reason || '開通失敗' }, 400);
         }
+        if (res.alreadyFulfilled) {
+          return jsonResponse(
+            { ok: false, alreadyFulfilled: true, error: '此訂單剛被自動或人工開通，已擋下重複執行' },
+            409
+          );
+        }
 
-        console.log(
-          JSON.stringify({
-            event: 'admin_order_manually_confirmed',
-            tradeNo,
-            productType: order.product_type,
-            targetUserId: order.user_id,
-            adminUserId: user.id,
-          })
+        const now = new Date().toISOString();
+        try {
+          await env.DB.prepare(
+            `UPDATE order_manual_queue
+             SET status = 'resolved_activated', resolution_note = ?1, resolved_by = ?2, resolved_at = ?3
+             WHERE merchant_trade_no = ?4 AND status = 'pending'`
+          )
+            .bind(note || '站長人工確認收款並開通', user.id, now, tradeNo)
+            .run();
+        } catch {
+          // ignore
+        }
+
+        await writeOrderAuditLog(
+          env,
+          tradeNo,
+          user.id,
+          'manual_activate',
+          order.status,
+          'paid_manual',
+          note || '站長人工確認款項並開通'
         );
 
         return jsonResponse({
           ok: true,
           merchantTradeNo: tradeNo,
           productType: order.product_type,
-          alreadyFulfilled: Boolean(res.alreadyFulfilled),
+          alreadyFulfilled: false,
         });
+      }
+
+      // === ADMIN: ORDER ACTIONS (mark_refunded / mark_invalid / restore_visibility) ===
+      if (
+        pathname.startsWith('/api/admin/orders/') &&
+        pathname.endsWith('/action') &&
+        request.method === 'POST'
+      ) {
+        if (!isAdminUser(user.id, env)) {
+          return jsonResponse({ error: 'Admin only' }, 403);
+        }
+        const tradeNo = decodeURIComponent(
+          pathname.slice('/api/admin/orders/'.length, -'/action'.length)
+        ).trim();
+        const body = (await request.json().catch(() => ({}))) as {
+          action?: 'mark_refunded' | 'mark_invalid' | 'restore_visibility';
+          note?: string;
+        };
+        const action = body.action;
+        const note = (body.note || '').trim().slice(0, 300);
+        const ord = await env.DB.prepare(
+          `SELECT merchant_trade_no, user_id, chart_id, status FROM orders WHERE merchant_trade_no = ?1`
+        )
+          .bind(tradeNo)
+          .first<{ merchant_trade_no: string; user_id: string; chart_id: string; status: string }>();
+        if (!ord) return jsonResponse({ ok: false, error: '找不到此筆訂單' }, 404);
+
+        const now = new Date().toISOString();
+        if (action === 'restore_visibility') {
+          if (!ord.chart_id) return jsonResponse({ ok: false, error: '此訂單無綁定命盤 ID' }, 400);
+          await env.DB.prepare(
+            `DELETE FROM user_hidden_items WHERE line_user_id = ?1 AND item_type = 'chart' AND item_id = ?2`
+          )
+            .bind(ord.user_id, ord.chart_id)
+            .run();
+          await writeOrderAuditLog(env, tradeNo, user.id, 'restore_visibility', 'hidden', 'visible', note || '站長恢復命盤顯示');
+          return jsonResponse({ ok: true });
+        }
+
+        if (action === 'mark_refunded' || action === 'mark_invalid') {
+          const nextState = action === 'mark_refunded' ? 'refunded' : 'invalid';
+          await env.DB.batch([
+            env.DB.prepare(
+              `INSERT INTO order_transfer_meta (merchant_trade_no, user_id, transfer_state, updated_at)
+               VALUES (?1, ?2, ?3, ?4)
+               ON CONFLICT(merchant_trade_no) DO UPDATE SET transfer_state = ?3, updated_at = ?4`
+            ).bind(tradeNo, ord.user_id, nextState, now),
+            env.DB.prepare(
+              `UPDATE order_manual_queue
+               SET status = ?1, resolution_note = ?2, resolved_by = ?3, resolved_at = ?4
+               WHERE merchant_trade_no = ?5 AND status = 'pending'`
+            ).bind(
+              action === 'mark_refunded' ? 'resolved_refunded' : 'resolved_invalid',
+              note || nextState,
+              user.id,
+              now,
+              tradeNo
+            ),
+          ]);
+          await writeOrderAuditLog(env, tradeNo, user.id, action, ord.status, nextState, note || nextState);
+          return jsonResponse({ ok: true });
+        }
+
+        return jsonResponse({ ok: false, error: '不支援的操作類型' }, 400);
+      }
+
+      // === ADMIN: READ IMMUTABLE AUDIT LOGS FOR AN ORDER (No edit/delete routes exist!) ===
+      if (
+        pathname.startsWith('/api/admin/orders/') &&
+        pathname.endsWith('/logs') &&
+        request.method === 'GET'
+      ) {
+        if (!isAdminUser(user.id, env)) {
+          return jsonResponse({ error: 'Admin only' }, 403);
+        }
+        const tradeNo = decodeURIComponent(
+          pathname.slice('/api/admin/orders/'.length, -'/logs'.length)
+        ).trim();
+        const rows = await env.DB.prepare(
+          `SELECT id, merchant_trade_no, operator_user_id, action, prev_status, next_status, note, created_at
+           FROM order_audit_logs WHERE merchant_trade_no = ?1 ORDER BY created_at DESC LIMIT 50`
+        )
+          .bind(tradeNo)
+          .all<Record<string, unknown>>();
+        return jsonResponse({
+          ok: true,
+          logs: rows.results.map((l) => ({
+            id: l.id,
+            merchantTradeNo: l.merchant_trade_no,
+            operatorUserId: l.operator_user_id,
+            action: l.action,
+            prevStatus: l.prev_status,
+            nextStatus: l.next_status,
+            note: l.note,
+            createdAt: l.created_at,
+          })),
+        });
+      }
+
+      // === ADMIN: MANUAL QUEUE (Register unmatched transfer or resolve queue item) ===
+      if (pathname === '/api/admin/manual-queue' && request.method === 'POST') {
+        if (!isAdminUser(user.id, env)) {
+          return jsonResponse({ error: 'Admin only' }, 403);
+        }
+        const body = (await request.json().catch(() => ({}))) as {
+          action?: 'register_unmatched' | 'resolve';
+          queueId?: string;
+          resolution?: 'resolved_refunded' | 'resolved_invalid' | 'resolved_activated';
+          amount?: number;
+          last5?: string;
+          note?: string;
+        };
+        const now = new Date().toISOString();
+        const note = (body.note || '').trim().slice(0, 300);
+
+        if (body.action === 'register_unmatched') {
+          const amt = Math.round(Number(body.amount || 0));
+          const last5 = (body.last5 || '').trim();
+          if (last5 && !/^\d{5}$/.test(last5)) {
+            return jsonResponse({ ok: false, error: '帳號後五碼格式須為 5 位數字' }, 400);
+          }
+          if (!Number.isFinite(amt) || amt <= 0) {
+            return jsonResponse({ ok: false, error: '請輸入正確的入帳金額' }, 400);
+          }
+          await enqueueManualOrderReview(env, {
+            merchantTradeNo: '',
+            reason: 'unmatched_transfer',
+            receivedAmount: amt,
+            paymentType: 'MANUAL_BANK_TRANSFER',
+            last5,
+            rawPayload: { registeredBy: user.id, note, amount: amt, last5 },
+          });
+          await writeOrderAuditLog(env, `UNMATCHED_${last5 || amt}`, user.id, 'register_unmatched', 'none', 'pending', note || `登記對不到單的入帳 NT$${amt}`);
+          return jsonResponse({ ok: true });
+        }
+
+        if (body.action === 'resolve' && body.queueId && body.resolution) {
+          await env.DB.prepare(
+            `UPDATE order_manual_queue
+             SET status = ?1, resolution_note = ?2, resolved_by = ?3, resolved_at = ?4
+             WHERE id = ?5`
+          )
+            .bind(body.resolution, note || body.resolution, user.id, now, body.queueId)
+            .run();
+          await writeOrderAuditLog(env, body.queueId, user.id, 'resolve_queue', 'pending', body.resolution, note || body.resolution);
+          return jsonResponse({ ok: true });
+        }
+
+        return jsonResponse({ ok: false, error: '無效的佇列操作' }, 400);
       }
 
       // === ADMIN REVIEW MODERATION (Owner LINE ID only) ===
