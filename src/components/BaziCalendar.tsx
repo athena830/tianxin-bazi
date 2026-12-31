@@ -40,6 +40,7 @@ import {
   type CalendarBirthProfile,
 } from '../lib/calendarApi';
 import { createEcpayOrder, submitEcpayCheckoutForm } from '../lib/payments';
+import { ProductFaqSection } from './FaqPage';
 import { downloadIcsFile, generateBaziCalendarIcs } from '../lib/ics';
 import { getLifeReportPriceInfo } from '../lib/pricing';
 import { CalendarBirthModal, type CalendarBirthFormValue } from './CalendarBirthModal';
@@ -1256,6 +1257,13 @@ export const BaziCalendar: React.FC<BaziCalendarProps> = ({
 
         {/* Bottom Action Card: shown ONLY for active (renewal) or sample preview so non-active never duplicates */}
         {(effectiveSample || subStatus === 'active') && renderActionCard(true)}
+
+        {/* Product-bottom FAQ (Same Source of Truth as /faq) */}
+        <ProductFaqSection
+          title="行動月曆常見問題"
+          itemIds={['calendar-howto', 'calendar-billing', 'calendar-ics', 'payment-methods']}
+          categoryAnchor="calendar"
+        />
       </div>
 
       {/* Standalone Calendar Birth Input / 1-Time Birth Correction Modal */}

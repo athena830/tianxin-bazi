@@ -9,6 +9,7 @@ import {
   getConsultSettings,
   handleConsultAuthRoutes,
   handleConsultPublicRoutes,
+  sendConsultNotification,
 } from './consultRoutes';
 
 export interface Env {
@@ -4379,6 +4380,16 @@ ${body.chessStagesSummary}
           'paid_manual',
           note || '站長人工確認款項並開通'
         );
+
+        // Notify guest that their order has been activated (LINE OA if verified friend, else in-app/Email; never blocks activation)
+        await sendConsultNotification(
+          env,
+          tradeNo,
+          order.user_id,
+          '',
+          `order_activated_${tradeNo}`,
+          `【天心仙姑】您的訂單（${tradeNo}，NT$${order.amount}）已確認入帳並開通完成！請前往收藏庫查看您的專屬權益：https://bazi.yuhuang.site/library`
+        ).catch(() => {});
 
         return jsonResponse({
           ok: true,

@@ -8,6 +8,7 @@ import {
   QUICK_CHESS_TICKET_PRICING,
 } from '../lib/pricing';
 import { SiteFooter, type LegalRoute } from './SiteFooter';
+import { ProductFaqSection } from './FaqPage';
 
 interface LegalPageProps {
   route: LegalRoute;
@@ -80,7 +81,7 @@ export const LegalPages: React.FC<LegalPageProps> = ({
                 },
                 {
                   title: '四、付款與開通',
-                  body: '本服務透過綠界科技（ECPay）金流進行收款，付款完成並經系統驗證入帳後，數位內容即自動開通並綁定於您的 LINE 帳號與指定命盤。',
+                  body: '本服務透過綠界科技（ECPay）金流進行收款（支援信用卡、LINE Pay、ATM 虛擬帳號、超商代碼），入帳驗證完成後數位內容即自動開通並綁定於您的 LINE 帳號與指定命盤（ATM 虛擬帳號入帳自動開通，無需回填後五碼）。若特定服務提供銀行轉帳至站方帳戶，請於轉帳後至「收藏庫 → 我的付款與轉帳紀錄」回填轉帳帳號後五碼，由站長人工對帳確認後開通。',
                 },
                 {
                   title: '五、退款政策',
@@ -153,7 +154,7 @@ export const LegalPages: React.FC<LegalPageProps> = ({
               {[
                 {
                   title: '一、蒐集項目',
-                  body: '1. LINE 登入識別資訊：LINE user ID、顯示名稱（與頭像網址），以及您是否加入天心仙姑 LINE 官方帳號好友之狀態（僅用於專人一對一諮詢即時通知，不作行銷推播）。\n2. 命盤與諮詢資料：您輸入之暱稱、性別、出生日期與時間、出生地點（如有填寫），以及專人一對一諮詢之提問內容、備用 Email（選填）與站內文字對話紀錄。\n3. 付款紀錄：訂單編號、交易金額、付款時間與開通項目；信用卡或付款憑證資料均由綠界科技（ECPay）直接處理，本站不儲存您的信用卡卡號。',
+                  body: '1. LINE 登入識別資訊：LINE user ID、顯示名稱（與頭像網址），以及您是否加入天心仙姑 LINE 官方帳號好友之狀態（僅用於專人一對一諮詢即時通知，不作行銷推播）。\n2. 命盤與諮詢資料：您輸入之暱稱、性別、出生日期與時間、出生地點（如有填寫），以及專人一對一諮詢之提問內容、備用 Email（選填）與站內文字對話紀錄。\n3. 付款紀錄：訂單編號、交易金額、付款時間與開通項目；銀行轉帳訂單如有回填轉帳帳號後五碼，僅供站長後台人工對帳使用，絕不公開、不進匿名統計、亦不出現於通知訊息中；信用卡或付款憑證資料均由綠界科技（ECPay）直接處理，本站不儲存您的信用卡卡號。',
                 },
                 {
                   title: '二、使用目的',
@@ -367,10 +368,13 @@ export const LegalPages: React.FC<LegalPageProps> = ({
             {/* Payment & Refund */}
             <section className="rounded-2xl bg-[#14131B] border border-white/10 p-4 space-y-2 text-xs text-zinc-300 leading-relaxed">
               <p className="font-bold text-white flex items-center gap-1.5">
-                <ShieldCheck className="w-4 h-4 text-[#06C755]" /> 付款安全與退款說明
+                <ShieldCheck className="w-4 h-4 text-[#06C755]" /> 付款安全、轉帳回填與退款說明
               </p>
               <p>
-                全站付款皆透過綠界科技（ECPay）安全金流處理，本站不儲存信用卡資料，付款完成後數位內容即自動開通。
+                全站付款主要透過綠界科技（ECPay）安全金流處理（信用卡、LINE Pay、ATM 虛擬帳號、超商代碼），本站不儲存信用卡資料；綠界 ATM 虛擬帳號與超商代碼入帳後會<strong>自動開通，不用回填後五碼</strong>。
+              </p>
+              <p>
+                若使用銀行轉帳（人工對帳），請於轉帳後前往「收藏庫 → 我的付款與轉帳紀錄」回填 5 位數字帳號後五碼加速對帳，站長確認入帳後即會開通並通知您，不用另外私訊。
               </p>
               <p>
                 數位內容開通後原則上不退費；若因系統錯誤無法正常查看內容，請來信{' '}
@@ -383,6 +387,23 @@ export const LegalPages: React.FC<LegalPageProps> = ({
                 ，我們會優先協助修復或重新開通，仍無法提供時辦理退款。
               </p>
             </section>
+
+            {/* Payment FAQ (Same Source of Truth as /faq) */}
+            <ProductFaqSection
+              title="購買與付款常見問題"
+              itemIds={[
+                'payment-methods',
+                'transfer-fill',
+                'atm-virtual',
+                'activation-time',
+                'paid-not-activated',
+              ]}
+              categoryAnchor="payment"
+              onOpenFaq={(hash) => {
+                window.history.pushState({}, '', hash ? `/faq#${hash}` : '/faq');
+                onNavigateLegal('faq');
+              }}
+            />
           </>
         )}
       </main>

@@ -73,6 +73,7 @@ import type { CalendarBirthFormValue } from './components/CalendarBirthModal';
 import { SafeImage } from './components/SafeImage';
 import { SiteFooter, type LegalRoute } from './components/SiteFooter';
 import { LegalPages } from './components/LegalPages';
+import { FaqPage, ProductFaqSection } from './components/FaqPage';
 import { OneOnOneConsult } from './components/OneOnOneConsult';
 import {
   fetchConsultMe,
@@ -93,13 +94,15 @@ type ViewMode =
   | 'consult'
   | 'terms'
   | 'privacy'
-  | 'pricing';
+  | 'pricing'
+  | 'faq';
 
 function getLegalRouteFromPath(pathname: string): LegalRoute | null {
   const clean = pathname.replace(/\/+$/, '').toLowerCase();
   if (clean === '/terms') return 'terms';
   if (clean === '/privacy') return 'privacy';
   if (clean === '/pricing') return 'pricing';
+  if (clean === '/faq') return 'faq';
   return null;
 }
 
@@ -180,6 +183,7 @@ export default function App() {
           prev === 'terms' ||
           prev === 'privacy' ||
           prev === 'pricing' ||
+          prev === 'faq' ||
           prev === 'onboarding' ||
           prev === 'library' ||
           prev === 'consult'
@@ -722,6 +726,35 @@ export default function App() {
     setView('onboarding');
   };
 
+  const [deepLinkOrderNo] = useState<string>(() => {
+    const p = new URLSearchParams(window.location.search);
+    return (p.get('order') || '').trim();
+  });
+  const [deepLinkOpenPayments] = useState<boolean>(() => {
+    const p = new URLSearchParams(window.location.search);
+    return p.get('section') === 'payments' || Boolean(p.get('order'));
+  });
+
+  const handleOpenFaq = (hash?: string) => {
+    try {
+      const target = hash ? `/faq#${hash}` : '/faq';
+      window.history.pushState({}, '', target);
+    } catch {
+      // ignore
+    }
+    setView('faq');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  if (view === 'faq') {
+    return (
+      <FaqPage
+        onBack={handleBackHome}
+        onNavigateLegal={handleNavigateLegal}
+      />
+    );
+  }
+
   if (view === 'terms' || view === 'privacy' || view === 'pricing') {
     return (
       <LegalPages
@@ -907,13 +940,19 @@ export default function App() {
             setActiveConsultBookingId(bid || null);
             setView('consult');
           }}
+          focusOrderNo={deepLinkOrderNo}
+          autoOpenPayments={deepLinkOpenPayments}
+          onOpenFaq={handleOpenFaq}
           paidCreditOrder={paidCreditOrder}
           onClaimPaidCredit={() => {
             setPrefillBirthProfile(null);
             setView('onboarding');
           }}
           onOpenAdmin={() => setAdminModalOpen(true)}
-          onLineLogin={() => startLineLogin('/library')}
+          onLineLogin={() => {
+            const ret = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+            startLineLogin(ret.startsWith('/') ? ret : '/library');
+          }}
           onLineLogout={handleLineLogout}
           onBackHome={() => setView('home')}
           onOpenReport={handleOpenReport}
@@ -1526,6 +1565,22 @@ export default function App() {
             </div>
           );
         })()}
+      </section>
+
+      {/* Home Product FAQ (終身命盤 + 轉帳回填, Same Source of Truth as /faq) */}
+      <section className="max-w-[430px] mx-auto px-4 mt-8">
+        <ProductFaqSection
+          title="終身命盤與購買常見問題"
+          itemIds={[
+            'life-report-diff',
+            'birth-time-unknown',
+            'for-family-or-partner',
+            'life-report-duration',
+            'transfer-fill',
+          ]}
+          categoryAnchor="life_report"
+          onOpenFaq={handleOpenFaq}
+        />
       </section>
 
       <div className="mt-8">

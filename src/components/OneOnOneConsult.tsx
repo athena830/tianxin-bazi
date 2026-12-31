@@ -23,6 +23,7 @@ import {
   setSoundEnabled,
   unlockNotifyAudio,
 } from '../lib/notifySound';
+import { ProductFaqSection } from './FaqPage';
 import type { LineUser } from '../lib/auth';
 import type { GeneratedReport } from '../types/bazi';
 import {
@@ -146,6 +147,8 @@ export const OneOnOneConsult: React.FC<OneOnOneConsultProps> = ({
   const [selectedSlotId, setSelectedSlotId] = useState('');
   const [holdExpiresAt, setHoldExpiresAt] = useState('');
   const [bankLast5, setBankLast5] = useState('');
+  const [createdTransferOrderNo, setCreatedTransferOrderNo] = useState<string>('');
+  const [createdTransferAmt, setCreatedTransferAmt] = useState<number>(0);
   const [payMsg, setPayMsg] = useState<string | null>(null);
   const [payError, setPayError] = useState<string | null>(null);
   const [paying, setPaying] = useState(false);
@@ -386,11 +389,22 @@ export const OneOnOneConsult: React.FC<OneOnOneConsultProps> = ({
       setPayError(res.error || '送出轉帳回報失敗');
       return;
     }
+    if (res.merchantTradeNo) {
+      setCreatedTransferOrderNo(res.merchantTradeNo);
+      setCreatedTransferAmt(
+        phase === 'consult'
+          ? pricing?.consultPrice || activeBooking?.consultAmount || 0
+          : pricing?.depositPrice || activeBooking?.depositAmount || 0
+      );
+    }
     setPayMsg(
-      res.message ||
-        '已收到您的轉帳後五碼！入帳確認後會自動開通，不用另外聯絡我們。'
+      cleaned
+        ? '✓ 已收到後五碼，站長對帳後開通，開通會通知你！'
+        : '✓ 轉帳訂單已成立！請依下方三步驟完成轉帳並回填帳號後五碼。'
     );
-    setStep('room');
+    if (cleaned) {
+      setStep('room');
+    }
   };
 
   const handleSendChat = async (e: React.FormEvent) => {
@@ -1039,9 +1053,9 @@ export const OneOnOneConsult: React.FC<OneOnOneConsultProps> = ({
                       </button>
 
                       <div className="rounded-xl bg-white/[0.04] border border-white/12 p-3 space-y-2">
-                        <p className="text-xs font-bold text-white">已透過綠界 ATM 轉帳？站內回報末五碼（免另行私訊）</p>
+                        <p className="text-xs font-bold text-white">或使用銀行轉帳（人工對帳，需回填後五碼）</p>
                         <p className="text-[11px] text-zinc-300 leading-relaxed">
-                          請先點上方「綠界安全付款（信用卡／ATM）」取得虛擬帳號並完成轉帳；轉帳完成後可在此回填轉出帳號末五碼，站長於後台核對入帳後系統將自動通知您並成立預約。
+                          ※ 使用上方綠界信用卡／ATM 虛擬帳號者，入帳後會<strong>自動開通，不用回填後五碼</strong>。若改用銀行轉帳至站方帳戶，建立轉帳訂單後請回填 5 位數字帳號後五碼加速對帳，不用另外私訊站長。
                         </p>
                         <div className="flex gap-2">
                           <input
@@ -1059,10 +1073,44 @@ export const OneOnOneConsult: React.FC<OneOnOneConsultProps> = ({
                             onClick={() => void handleBankTransfer('deposit')}
                             className="px-3.5 py-2 rounded-lg bg-[#D4AF37] text-[#170C10] text-xs font-black shrink-0"
                           >
-                            回報已轉帳
+                            建立轉帳單
                           </button>
                         </div>
                       </div>
+
+                      {createdTransferOrderNo && (
+                        <div className="rounded-xl bg-[#221524] border-2 border-[#F3D57C]/70 p-3.5 space-y-2.5 text-xs">
+                          <p className="font-black text-[#FFE184]">📋 訂單成立・待轉帳與回填後五碼</p>
+                          <p className="text-[11px] text-zinc-200 font-mono">
+                            訂單編號：{createdTransferOrderNo} · 應繳 NT${createdTransferAmt}
+                          </p>
+                          <ol className="text-[11px] text-zinc-200 space-y-1 list-decimal list-inside leading-relaxed">
+                            <li>完成銀行轉帳</li>
+                            <li>回填轉帳帳號後五碼（必填，加速站長對帳）</li>
+                            <li>站長對帳後開通並通知您，不用另外私訊站長</li>
+                          </ol>
+                          <div className="flex items-center gap-2 pt-1">
+                            <a
+                              href={`/library?section=payments&order=${encodeURIComponent(createdTransferOrderNo)}#payment-${encodeURIComponent(createdTransferOrderNo)}`}
+                              className="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-[#C81E3A] to-[#9E142C] text-white text-xs font-black text-center"
+                            >
+                              立即回填後五碼 ›
+                            </a>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setStep('room');
+                              }}
+                              className="px-3 py-2.5 rounded-xl bg-white/10 text-zinc-200 text-xs font-bold"
+                            >
+                              稍後再填
+                            </button>
+                          </div>
+                          <p className="text-[10px] text-zinc-400">
+                            未回填的訂單會在「收藏庫」最上方提醒你，隨時可一鍵回來補填。
+                          </p>
+                        </div>
+                      )}
                     </>
                   )}
                 </div>
@@ -1133,6 +1181,20 @@ export const OneOnOneConsult: React.FC<OneOnOneConsultProps> = ({
                     </span>
                   )}
                 </div>
+
+                {(activeBooking?.status === 'payment_review' && activeBooking?.paymentMethod === 'bank_transfer') && (
+                  <div className="rounded-xl bg-amber-500/15 border border-amber-400/45 p-2.5 flex items-center justify-between gap-2 text-[11px]">
+                    <span className="text-amber-100 leading-snug">
+                      🏦 若尚未填寫銀行轉帳後五碼，請點擊前往補填以加速對帳。
+                    </span>
+                    <a
+                      href="/library?section=payments#payments-section"
+                      className="px-2.5 py-1.5 rounded-lg bg-[#D4AF37] text-[#170C10] text-[11px] font-black shrink-0"
+                    >
+                      立即回填 ›
+                    </a>
+                  </div>
+                )}
 
                 {(activeBooking?.status === 'waiting' || activeBooking?.status === 'confirmed') && (
                   <>
@@ -1329,6 +1391,21 @@ export const OneOnOneConsult: React.FC<OneOnOneConsultProps> = ({
             )}
           </div>
         )}
+
+        {/* Product-bottom FAQ (Same Source of Truth as /faq) */}
+        <div className="pt-4">
+          <ProductFaqSection
+            title="一對一諮詢常見問題"
+            itemIds={[
+              'consult-human-or-ai',
+              'consult-pricing',
+              'consult-line-oa',
+              'consult-cancel-reschedule',
+              'transfer-fill',
+            ]}
+            categoryAnchor="consult"
+          />
+        </div>
       </main>
     </div>
   );

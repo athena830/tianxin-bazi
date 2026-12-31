@@ -48,6 +48,7 @@ import {
   getFreePreviewRange,
 } from '../lib/calendarEngine';
 import { SiteFooter, type LegalRoute } from './SiteFooter';
+import { ProductFaqSection } from './FaqPage';
 
 type DevPreviewStep =
   | 'real'
@@ -1508,9 +1509,21 @@ export const LovePage: React.FC<LovePageProps> = ({
             )}
           </div>
         )}
+        {/* Product-bottom FAQ (Same Source of Truth as /faq) */}
+        <div className="pt-2">
+          <ProductFaqSection
+            title="感情正緣常見問題"
+            itemIds={['love-vs-life', 'peach-no-redraw', 'birth-time-unknown', 'payment-methods']}
+            categoryAnchor="love"
+            onOpenFaq={(hash) => {
+              window.history.pushState({}, '', hash ? `/faq#${hash}` : '/faq');
+              onNavigateLegal('faq');
+            }}
+          />
+        </div>
       </main>
 
-      {/* ECPay-compliant Footer (same email, 3 links, Copyright) */}
+      {/* ECPay-compliant Footer (same email, links, Copyright) */}
       <SiteFooter onNavigateLegal={onNavigateLegal} />
 
       <CalendarBirthModal

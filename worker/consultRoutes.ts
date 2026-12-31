@@ -1264,13 +1264,14 @@ export async function handleConsultAuthRoutes(
     }
 
     const booking = await env.DB.prepare(
-      `SELECT id, user_id, nickname, deposit_amount, consult_amount, status FROM consult_bookings WHERE id = ?1`
+      `SELECT id, user_id, nickname, email, deposit_amount, consult_amount, status FROM consult_bookings WHERE id = ?1`
     )
       .bind(bookingId)
       .first<{
         id: string;
         user_id: string;
         nickname: string;
+        email: string;
         deposit_amount: number;
         consult_amount: number;
         status: string;
@@ -1320,11 +1321,26 @@ export async function handleConsultAuthRoutes(
       ).bind(now, bookingId, user.id),
     ]);
 
+    // Notify guest with deep link to fill 5-digit transfer suffix (LINE OA Push ONLY if verified friend; graceful fallback to Email/in-app)
+    const deepLink = `https://bazi.yuhuang.site/library?section=payments&order=${encodeURIComponent(tradeNo)}#payment-${encodeURIComponent(tradeNo)}`;
+    await sendConsultNotification(
+      env,
+      bookingId,
+      user.id,
+      booking.email || '',
+      `bank_transfer_created_${tradeNo}`,
+      last5
+        ? `【天心仙姑】已收到您的銀行轉帳訂單（單號 ${tradeNo}，NT$${amount}），站長對帳確認後將為您開通。`
+        : `【天心仙姑】您的銀行轉帳訂單已成立（單號 ${tradeNo}，應繳 NT$${amount}）。完成轉帳後請點擊下方連結立即回填帳號後五碼，加速站長對帳開通：\n${deepLink}`
+    );
+
     return jsonRes({
       ok: true,
       merchantTradeNo: tradeNo,
       status: 'payment_review',
-      message: '已送出轉帳回報！轉帳後不用另外聯絡我們，站長確認入帳後系統會自動通知您。',
+      message: last5
+        ? '✓ 已收到後五碼，站長對帳後開通，開通會通知你。'
+        : '✓ 轉帳訂單已成立！請完成轉帳後回填帳號後五碼，不用另外私訊站長。',
     });
   }
 
