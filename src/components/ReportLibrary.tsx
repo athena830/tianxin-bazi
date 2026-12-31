@@ -32,6 +32,7 @@ import {
 } from '../lib/collectionApi';
 import { ConfirmDeleteModal } from './ConfirmDeleteModal';
 import { MyOrdersPanel } from './MyOrdersPanel';
+import type { UserOrderItem } from '../lib/payments';
 import { normalizeFormationName } from '../lib/xiangqiGuide';
 import type { ConsultBookingItem } from '../lib/consultApi';
 
@@ -49,6 +50,9 @@ interface ReportLibraryProps {
   isAdmin?: boolean;
   consultBookings?: ConsultBookingItem[];
   onOpenConsult?: (bookingId?: string) => void;
+  focusOrderNo?: string;
+  autoOpenPayments?: boolean;
+  onOpenFaq?: (hash?: string) => void;
   paidCreditOrder?: { merchantTradeNo: string; amount: number; chartLabel?: string } | null;
   onClaimPaidCredit?: () => void;
   onOpenAdmin?: () => void;
@@ -118,6 +122,9 @@ export const ReportLibrary: React.FC<ReportLibraryProps> = ({
   isAdmin = false,
   consultBookings = [],
   onOpenConsult,
+  focusOrderNo = '',
+  autoOpenPayments = false,
+  onOpenFaq,
   paidCreditOrder = null,
   onClaimPaidCredit,
   onOpenAdmin,
@@ -140,6 +147,20 @@ export const ReportLibrary: React.FC<ReportLibraryProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [appliedFilter, setAppliedFilter] = useState('');
   const [showHiddenDrawer, setShowHiddenDrawer] = useState(false);
+  const [pendingBankOrders, setPendingBankOrders] = useState<UserOrderItem[]>([]);
+  const [jumpPaymentSignal, setJumpPaymentSignal] = useState<number>(() =>
+    autoOpenPayments || focusOrderNo ? 1 : 0
+  );
+  const [targetOrderNo, setTargetOrderNo] = useState<string>(focusOrderNo);
+
+  useEffect(() => {
+    if (focusOrderNo) {
+      setTargetOrderNo(focusOrderNo);
+      setJumpPaymentSignal((n) => n + 1);
+    } else if (autoOpenPayments) {
+      setJumpPaymentSignal((n) => n + 1);
+    }
+  }, [focusOrderNo, autoOpenPayments]);
   const [entitlementsByChartId, setEntitlementsByChartId] = useState<
     Record<string, ChartCollectionEntitlement>
   >({});
@@ -347,6 +368,25 @@ export const ReportLibrary: React.FC<ReportLibraryProps> = ({
               className="w-full py-2.5 rounded-xl bg-[#06C755] hover:bg-[#05b34c] text-white font-black text-xs transition shadow-lg"
             >
               用 LINE 帳號登入
+            </button>
+          </div>
+        )}
+
+        {/* Compact top reminder strip ONLY when user has bank-transfer orders awaiting 5-digit suffix */}
+        {lineUser && pendingBankOrders.length > 0 && (
+          <div className="rounded-2xl bg-gradient-to-r from-[#5A1123] via-[#3A101E] to-[#261224] border border-[#F3D57C]/70 px-3.5 py-2.5 flex items-center justify-between gap-2 shadow-lg">
+            <p className="text-xs font-bold text-[#FFE184] leading-snug">
+              🏦 你有 {pendingBankOrders.length} 筆轉帳訂單待回填後五碼
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setTargetOrderNo(pendingBankOrders[0].merchantTradeNo);
+                setJumpPaymentSignal((n) => n + 1);
+              }}
+              className="px-3 py-1.5 rounded-xl bg-[#D4AF37] text-[#170C10] text-xs font-black shrink-0 hover:brightness-110 transition"
+            >
+              立即回填 ›
             </button>
           </div>
         )}
@@ -946,10 +986,15 @@ export const ReportLibrary: React.FC<ReportLibraryProps> = ({
             </>
           )}
 
-          {/* Unified Site-Wide Orders, ATM Virtual Accounts & 5-Digit Transfer Suffix Panel (All 5 Products) */}
+          {/* Unified Site-Wide Orders, ATM Virtual Accounts & 5-Digit Transfer Suffix Panel (stays at bottom!) */}
           {lineUser && (
             <div className="pt-2">
-              <MyOrdersPanel />
+              <MyOrdersPanel
+                focusOrderNo={targetOrderNo}
+                autoExpandSignal={jumpPaymentSignal}
+                onPendingBankOrdersChange={setPendingBankOrders}
+                onOpenFaq={onOpenFaq}
+              />
             </div>
           )}
 

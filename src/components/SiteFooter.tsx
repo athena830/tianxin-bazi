@@ -1,6 +1,6 @@
 import React from 'react';
 
-export type LegalRoute = 'terms' | 'privacy' | 'pricing';
+export type LegalRoute = 'terms' | 'privacy' | 'pricing' | 'faq';
 
 interface SiteFooterProps {
   onNavigateLegal: (route: LegalRoute) => void;
@@ -53,6 +53,16 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({
           className="hover:text-[#F3D57C] transition underline-offset-4 hover:underline"
         >
           收費說明
+        </a>
+        <span className="text-zinc-600" aria-hidden="true">
+          ｜
+        </span>
+        <a
+          href="/faq"
+          onClick={(e) => handleLinkClick(e, 'faq')}
+          className="hover:text-[#F3D57C] transition underline-offset-4 hover:underline"
+        >
+          常見問題
         </a>
       </nav>
 

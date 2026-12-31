@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { CheckCircle2, Clock, Copy, CreditCard, RefreshCw } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { AlertCircle, CheckCircle2, Clock, Copy, CreditCard, HelpCircle, RefreshCw } from 'lucide-react';
 import { fetchMyOrders, submitOrderLast5, type UserOrderItem } from '../lib/payments';
 
 function getOrderProductName(productType: string): string {
@@ -26,18 +26,51 @@ function formatDateTime(iso: string): string {
   }
 }
 
-interface MyOrdersPanelProps {
-  onOrderActivated?: () => void;
+/** Distinguish manual bank transfer (requires 5-digit suffix) vs ECPay ATM/CVS/Credit (auto-activated, no suffix needed) */
+export function isBankTransferOrder(o: UserOrderItem): boolean {
+  return o.paymentType === 'BANK_TRANSFER' || o.paymentType === 'MANUAL_BANK_TRANSFER';
 }
 
-export const MyOrdersPanel: React.FC<MyOrdersPanelProps> = ({ onOrderActivated }) => {
+export function isEcpayAutoTransferOrder(o: UserOrderItem): boolean {
+  if (isBankTransferOrder(o)) return false;
+  return Boolean(o.vAccount || o.paymentNo || /ATM|CVS|BARCODE/i.test(o.paymentType));
+}
+
+export function isOrderAwaitingLast5(o: UserOrderItem): boolean {
+  return (
+    isBankTransferOrder(o) &&
+    !o.fulfilled &&
+    o.displayState !== 'expired' &&
+    !o.last5
+  );
+}
+
+interface MyOrdersPanelProps {
+  focusOrderNo?: string;
+  autoExpandSignal?: number;
+  onPendingBankOrdersChange?: (pendingOrders: UserOrderItem[]) => void;
+  onOrderActivated?: () => void;
+  onOpenFaq?: (hash?: string) => void;
+}
+
+export const MyOrdersPanel: React.FC<MyOrdersPanelProps> = ({
+  focusOrderNo = '',
+  autoExpandSignal = 0,
+  onPendingBankOrdersChange,
+  onOrderActivated,
+  onOpenFaq,
+}) => {
   const [orders, setOrders] = useState<UserOrderItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [expanded, setExpanded] = useState(false);
+  const [highlightedNo, setHighlightedNo] = useState('');
+  const [notFoundOrderNo, setNotFoundOrderNo] = useState('');
   const [last5Inputs, setLast5Inputs] = useState<Record<string, string>>({});
   const [submittingNo, setSubmittingNo] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<Record<string, { ok: boolean; text: string }>>({});
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const inputRefs = useRef<Record<string, HTMLInputElement | null>>({});
+  const sectionRef = useRef<HTMLDivElement | null>(null);
 
   const load = async () => {
     setLoading(true);
@@ -48,15 +81,73 @@ export const MyOrdersPanel: React.FC<MyOrdersPanelProps> = ({ onOrderActivated }
       if (o.last5) init[o.merchantTradeNo] = o.last5;
     }
     setLast5Inputs((prev) => ({ ...init, ...prev }));
+    onPendingBankOrdersChange?.(list.filter(isOrderAwaitingLast5));
     setLoading(false);
   };
 
   useEffect(() => {
     void load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  if (loading || orders.length === 0) return null;
+  // Sort orders: awaiting last-5 bank transfers FIRST, then verifying/pending, then activated, then expired
+  const sortedOrders = useMemo(() => {
+    const rank = (o: UserOrderItem): number => {
+      if (isOrderAwaitingLast5(o)) return 0;
+      if (o.displayState === 'verifying') return 1;
+      if (o.displayState === 'pending_payment') return 2;
+      if (o.displayState === 'activated') return 3;
+      return 4;
+    };
+    return [...orders].sort((a, b) => rank(a) - rank(b));
+  }, [orders]);
 
+  // Deep-link or reminder-bar jump: auto-expand, scroll to target card, highlight & focus 5-digit input
+  useEffect(() => {
+    if (loading) return;
+    if (!focusOrderNo && autoExpandSignal === 0) return;
+
+    setExpanded(true);
+    setNotFoundOrderNo('');
+
+    if (focusOrderNo) {
+      const exists = orders.some((o) => o.merchantTradeNo === focusOrderNo);
+      if (!exists) {
+        setNotFoundOrderNo(focusOrderNo);
+        setTimeout(() => {
+          sectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }, 100);
+        return;
+      }
+      setHighlightedNo(focusOrderNo);
+      setTimeout(() => {
+        const card = document.getElementById(`payment-${focusOrderNo}`);
+        if (card) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        const inp = inputRefs.current[focusOrderNo];
+        if (inp) inp.focus();
+      }, 150);
+    } else if (autoExpandSignal > 0) {
+      const firstPending = sortedOrders.find(isOrderAwaitingLast5);
+      if (firstPending) {
+        setHighlightedNo(firstPending.merchantTradeNo);
+        setTimeout(() => {
+          const card = document.getElementById(`payment-${firstPending.merchantTradeNo}`);
+          if (card) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          const inp = inputRefs.current[firstPending.merchantTradeNo];
+          if (inp) inp.focus();
+        }, 150);
+      } else {
+        setTimeout(() => {
+          sectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }, 120);
+      }
+    }
+  }, [loading, focusOrderNo, autoExpandSignal, orders, sortedOrders]);
+
+  if (loading && !focusOrderNo) return null;
+  if (!loading && orders.length === 0 && !notFoundOrderNo) return null;
+
+  const awaitingLast5Count = orders.filter(isOrderAwaitingLast5).length;
   const activePendingCount = orders.filter(
     (o) => o.displayState === 'pending_payment' || o.displayState === 'verifying'
   ).length;
@@ -84,7 +175,7 @@ export const MyOrdersPanel: React.FC<MyOrdersPanelProps> = ({ onOrderActivated }
       ...prev,
       [tradeNo]: {
         ok: true,
-        text: `✓ 已記下後五碼 ${val}！入帳確認後會自動開通，不用另外聯絡我們。`,
+        text: '✓ 已收到後五碼，站長對帳後開通，開通會通知你。',
       },
     }));
     await load();
@@ -102,24 +193,32 @@ export const MyOrdersPanel: React.FC<MyOrdersPanelProps> = ({ onOrderActivated }
   };
 
   return (
-    <div className="rounded-2xl bg-[#16121F] border border-[#D4AF37]/35 p-3.5 space-y-2.5">
+    <div
+      id="payments-section"
+      ref={sectionRef}
+      className="rounded-2xl bg-[#16121F] border border-[#D4AF37]/35 p-3.5 space-y-2.5"
+    >
       <div className="flex items-center justify-between gap-2">
         <button
           type="button"
           onClick={() => setExpanded((v) => !v)}
-          className="flex items-center gap-1.5 text-left"
+          className="flex items-center gap-1.5 text-left flex-wrap"
         >
-          <CreditCard className="w-4 h-4 text-[#F3D57C]" />
+          <CreditCard className="w-4 h-4 text-[#F3D57C] shrink-0" />
           <span className="text-xs font-black text-[#F3D57C]">
             我的付款與轉帳紀錄（{orders.length}）
           </span>
-          {activePendingCount > 0 && (
+          {awaitingLast5Count > 0 ? (
+            <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#C81E3A]/30 text-[#FFE184] border border-[#F3D57C]/50 font-black">
+              {awaitingLast5Count} 筆待回填後五碼
+            </span>
+          ) : activePendingCount > 0 ? (
             <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-200 border border-amber-400/40 font-bold">
               {activePendingCount} 筆待付款／確認中
             </span>
-          )}
+          ) : null}
         </button>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={() => void load()}
@@ -138,19 +237,76 @@ export const MyOrdersPanel: React.FC<MyOrdersPanelProps> = ({ onOrderActivated }
         </div>
       </div>
 
+      {/* Deep-link order not found / not owned notice (zero leak of other users' orders) */}
+      {notFoundOrderNo && (
+        <div className="rounded-xl bg-rose-950/35 border border-rose-400/40 p-3 text-xs text-rose-200 flex items-center justify-between gap-2">
+          <span className="flex items-center gap-1.5">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            找不到這筆訂單（請確認是否已登入正確的 LINE 帳號）。
+          </span>
+          <button
+            type="button"
+            onClick={() => setNotFoundOrderNo('')}
+            className="text-[10px] px-2 py-1 rounded bg-white/10 text-white shrink-0"
+          >
+            關閉
+          </button>
+        </div>
+      )}
+
       {expanded && (
         <div className="space-y-2.5 pt-1">
-          {orders.slice(0, 12).map((o) => {
-            const isPending = o.displayState === 'pending_payment';
-            const isVerifying = o.displayState === 'verifying';
+          {sortedOrders.slice(0, 15).map((o) => {
+            const isBank = isBankTransferOrder(o);
+            const isEcpayAuto = isEcpayAutoTransferOrder(o);
+            const isAwaitingLast5 = isOrderAwaitingLast5(o);
             const isActivated = o.displayState === 'activated';
             const isExpired = o.displayState === 'expired';
+            const isHighlighted = highlightedNo === o.merchantTradeNo;
             const msg = feedback[o.merchantTradeNo];
+
+            // Clear text status label (never rely on color alone)
+            const statusMeta = isActivated
+              ? {
+                  label: '已確認・已開通',
+                  cls: 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40',
+                }
+              : isExpired
+              ? {
+                  label: '已取消／已逾期',
+                  cls: 'bg-zinc-800 text-zinc-400 border border-white/10',
+                }
+              : isAwaitingLast5
+              ? {
+                  label: '待轉帳／待回填後五碼',
+                  cls: 'bg-[#C81E3A]/35 text-[#FFE184] border border-[#F3D57C]/60',
+                }
+              : isBank && o.last5
+              ? {
+                  label: '已回填・待站長確認',
+                  cls: 'bg-sky-500/20 text-sky-200 border border-sky-400/40',
+                }
+              : o.displayState === 'verifying'
+              ? {
+                  label: '付款確認中',
+                  cls: 'bg-sky-500/20 text-sky-200 border border-sky-400/40',
+                }
+              : {
+                  label: '待付款',
+                  cls: 'bg-amber-500/20 text-amber-200 border border-amber-400/40',
+                };
 
             return (
               <div
                 key={o.merchantTradeNo}
-                className="rounded-xl bg-black/40 border border-white/10 p-3 space-y-2 text-xs"
+                id={`payment-${o.merchantTradeNo}`}
+                className={`rounded-xl bg-black/40 border p-3 space-y-2 text-xs transition ${
+                  isHighlighted
+                    ? 'border-[#FFE184] ring-2 ring-[#FFE184]/45'
+                    : isAwaitingLast5
+                    ? 'border-[#F3D57C]/60 bg-[#22121A]/80'
+                    : 'border-white/10'
+                }`}
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0 space-y-0.5">
@@ -166,37 +322,26 @@ export const MyOrdersPanel: React.FC<MyOrdersPanelProps> = ({ onOrderActivated }
                     </p>
                   </div>
                   <span
-                    className={`text-[10px] px-2 py-0.5 rounded-full font-bold shrink-0 inline-flex items-center gap-1 ${
-                      isActivated
-                        ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-                        : isVerifying
-                        ? 'bg-sky-500/20 text-sky-200 border border-sky-400/40'
-                        : isExpired
-                        ? 'bg-zinc-800 text-zinc-400 border border-white/10'
-                        : 'bg-amber-500/20 text-amber-200 border border-amber-400/40'
-                    }`}
+                    className={`text-[10px] px-2 py-0.5 rounded-full font-bold shrink-0 inline-flex items-center gap-1 ${statusMeta.cls}`}
                   >
                     {isActivated ? (
-                      <>
-                        <CheckCircle2 className="w-3 h-3" /> 已開通
-                      </>
-                    ) : isVerifying ? (
-                      <>
-                        <Clock className="w-3 h-3" /> 付款確認中
-                      </>
-                    ) : isExpired ? (
-                      '已逾期，可重新付款'
-                    ) : (
-                      '待付款'
-                    )}
+                      <CheckCircle2 className="w-3 h-3" />
+                    ) : !isExpired ? (
+                      <Clock className="w-3 h-3" />
+                    ) : null}
+                    {statusMeta.label}
                   </span>
                 </div>
 
-                {/* ATM / CVS Virtual Account Info when available and not yet activated */}
-                {!isActivated && !isExpired && (o.vAccount || o.paymentNo) && (
+                {/* Case 1: ECPay ATM Virtual Account / CVS (AUTO-ACTIVATED — NO last-5 input!) */}
+                {!isActivated && !isExpired && isEcpayAuto && (
                   <div className="rounded-lg bg-[#1F182B] border border-[#D4AF37]/30 p-2.5 space-y-1 text-[11px]">
-                    <p className="text-[#FFE184] font-bold">🏦 綠界轉帳／繳費資訊（離開網站仍可回來查看）</p>
-                    {o.bankCode && <p className="text-zinc-200">銀行代碼：<strong className="font-mono">{o.bankCode}</strong></p>}
+                    <p className="text-[#FFE184] font-bold">🏦 綠界 ATM 虛擬帳號／超商代碼（免回填後五碼）</p>
+                    {o.bankCode && (
+                      <p className="text-zinc-200">
+                        銀行代碼：<strong className="font-mono">{o.bankCode}</strong>
+                      </p>
+                    )}
                     {o.vAccount && (
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-zinc-200">
@@ -213,33 +358,44 @@ export const MyOrdersPanel: React.FC<MyOrdersPanelProps> = ({ onOrderActivated }
                       </div>
                     )}
                     {o.paymentNo && (
-                      <p className="text-zinc-200">繳費代碼：<strong className="font-mono text-white">{o.paymentNo}</strong></p>
+                      <p className="text-zinc-200">
+                        繳費代碼：<strong className="font-mono text-white">{o.paymentNo}</strong>
+                      </p>
                     )}
-                    <p className="text-zinc-200">應繳金額：<strong>NT${o.amount}</strong></p>
+                    <p className="text-zinc-200">
+                      應繳金額：<strong>NT${o.amount}</strong>
+                    </p>
                     {o.expireDate && <p className="text-amber-200">繳費期限：{o.expireDate}</p>}
-                    <p className="text-[10px] text-zinc-400 pt-0.5">
-                      請在期限內轉帳，轉帳完成後不用另外聯絡我們，確認入帳後會自動開通。
+                    <p className="text-[10px] text-emerald-300/90 pt-0.5 font-medium">
+                      ✓ 綠界專屬虛擬帳號入帳後會自動開通，不用回填後五碼、也不用另外聯絡站長。
                     </p>
                   </div>
                 )}
 
-                {/* Unified 5-digit transfer suffix input for ALL 5 products (pending_payment / verifying) */}
-                {(isPending || isVerifying) && (
-                  <div className="rounded-lg bg-white/[0.04] border border-white/10 p-2.5 space-y-1.5">
-                    <p className="text-[11px] font-bold text-zinc-200">
+                {/* Case 2: Bank Transfer to Studio Account (REQUIRES 5-digit suffix!) */}
+                {!isActivated && !isExpired && isBank && (
+                  <div className="rounded-lg bg-white/[0.04] border border-[#F3D57C]/35 p-2.5 space-y-1.5">
+                    <label
+                      htmlFor={`last5-input-${o.merchantTradeNo}`}
+                      className="block text-[11px] font-bold text-[#FFE184]"
+                    >
                       {o.last5
-                        ? `已填寫轉帳帳號後五碼：${o.last5}（可修改）`
-                        : '填寫轉帳帳號後五碼（選填，方便對帳）'}
-                    </p>
-                    <p className="text-[10px] text-zinc-400 leading-relaxed">
-                      填後五碼方便我們對帳，沒填也沒關係，入帳確認後一樣會開通。
-                      {isVerifying && ' 入帳確認後會自動開通，不用另外聯絡我們。'}
+                        ? `已回填轉帳帳號後五碼：${o.last5}（站長確認前可修改）`
+                        : '轉帳帳號後五碼（必填，幫助對帳）'}
+                    </label>
+                    <p className="text-[10px] text-zinc-300 leading-relaxed">
+                      完成銀行轉帳後請輸入轉出帳號後五碼，站長對帳確認後立即開通並通知你，不用再另外私訊。
                     </p>
                     <div className="flex gap-2">
                       <input
+                        id={`last5-input-${o.merchantTradeNo}`}
+                        ref={(el) => {
+                          inputRefs.current[o.merchantTradeNo] = el;
+                        }}
                         type="text"
                         inputMode="numeric"
                         maxLength={5}
+                        required
                         value={last5Inputs[o.merchantTradeNo] ?? ''}
                         onChange={(e) =>
                           setLast5Inputs((prev) => ({
@@ -248,7 +404,7 @@ export const MyOrdersPanel: React.FC<MyOrdersPanelProps> = ({ onOrderActivated }
                           }))
                         }
                         placeholder="請輸入 5 位數字（如 12345）"
-                        className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-black/50 border border-white/15 text-xs text-white font-mono"
+                        className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-black/50 border border-white/20 focus:border-[#FFE184] focus:outline-none text-xs text-white font-mono"
                       />
                       <button
                         type="button"
@@ -257,9 +413,9 @@ export const MyOrdersPanel: React.FC<MyOrdersPanelProps> = ({ onOrderActivated }
                         className="px-3 py-1.5 rounded-lg bg-[#D4AF37] text-[#170C10] text-[11px] font-black shrink-0 disabled:opacity-50"
                       >
                         {submittingNo === o.merchantTradeNo
-                          ? '儲存中…'
+                          ? '送出中…'
                           : o.last5
-                          ? '更新後五碼'
+                          ? '修改後五碼'
                           : '送出後五碼'}
                       </button>
                     </div>
@@ -268,16 +424,23 @@ export const MyOrdersPanel: React.FC<MyOrdersPanelProps> = ({ onOrderActivated }
                         {msg.text}
                       </p>
                     )}
-                    {isVerifying && (
+                    {o.last5 && (
                       <p className="text-[10px] text-zinc-400">
-                        若轉帳後超過 24 小時仍未開通，歡迎來信{' '}
+                        若超過一個工作天仍未開通，請附訂單編號來信{' '}
                         <a href="mailto:yurain9283@gmail.com" className="text-[#F3D57C] underline">
                           yurain9283@gmail.com
-                        </a>{' '}
-                        並提供訂單編號。
+                        </a>
+                        。
                       </p>
                     )}
                   </div>
+                )}
+
+                {/* Locked notice after activation for bank transfer orders */}
+                {isActivated && isBank && o.last5 && (
+                  <p className="text-[10px] text-emerald-300/90">
+                    ✓ 已核對後五碼 {o.last5} 並完成開通（欄位已鎖定）
+                  </p>
                 )}
 
                 {isExpired && (
@@ -290,6 +453,22 @@ export const MyOrdersPanel: React.FC<MyOrdersPanelProps> = ({ onOrderActivated }
           })}
         </div>
       )}
+
+      {/* Quick FAQ link for transfer last-5 guidance */}
+      <div className="pt-1 border-t border-white/8 flex items-center justify-end">
+        <a
+          href="/faq#transfer-fill"
+          onClick={(e) => {
+            if (onOpenFaq) {
+              e.preventDefault();
+              onOpenFaq('transfer-fill');
+            }
+          }}
+          className="text-[11px] text-zinc-400 hover:text-[#FFE184] inline-flex items-center gap-1 transition"
+        >
+          <HelpCircle className="w-3 h-3" /> 轉帳後怎麼回填？看常見問題 ›
+        </a>
+      </div>
     </div>
   );
 };
