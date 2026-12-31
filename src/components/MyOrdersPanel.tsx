@@ -148,8 +148,11 @@ export const MyOrdersPanel: React.FC<MyOrdersPanelProps> = ({
   if (!loading && orders.length === 0 && !notFoundOrderNo) return null;
 
   const awaitingLast5Count = orders.filter(isOrderAwaitingLast5).length;
-  const activePendingCount = orders.filter(
-    (o) => o.displayState === 'pending_payment' || o.displayState === 'verifying'
+  const activeVerifyingOrAtmCount = orders.filter(
+    (o) =>
+      !o.fulfilled &&
+      o.displayState !== 'expired' &&
+      (o.displayState === 'verifying' || isEcpayAutoTransferOrder(o))
   ).length;
 
   const handleSaveLast5 = async (tradeNo: string) => {
@@ -212,9 +215,9 @@ export const MyOrdersPanel: React.FC<MyOrdersPanelProps> = ({
             <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#C81E3A]/30 text-[#FFE184] border border-[#F3D57C]/50 font-black">
               {awaitingLast5Count} 筆待回填後五碼
             </span>
-          ) : activePendingCount > 0 ? (
+          ) : activeVerifyingOrAtmCount > 0 ? (
             <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-200 border border-amber-400/40 font-bold">
-              {activePendingCount} 筆待付款／確認中
+              {activeVerifyingOrAtmCount} 筆待對帳／待繳費
             </span>
           ) : null}
         </button>
@@ -278,7 +281,7 @@ export const MyOrdersPanel: React.FC<MyOrdersPanelProps> = ({
                 }
               : isAwaitingLast5
               ? {
-                  label: '待轉帳／待回填後五碼',
+                  label: '待回填後五碼',
                   cls: 'bg-[#C81E3A]/35 text-[#FFE184] border border-[#F3D57C]/60',
                 }
               : isBank && o.last5
@@ -440,6 +443,13 @@ export const MyOrdersPanel: React.FC<MyOrdersPanelProps> = ({
                 {isActivated && isBank && o.last5 && (
                   <p className="text-[10px] text-emerald-300/90">
                     ✓ 已核對後五碼 {o.last5} 並完成開通（欄位已鎖定）
+                  </p>
+                )}
+
+                {/* Case 3: Unfinished ECPay Checkout (Credit / LINE Pay / ATM before virtual account issued — NO last-5 input) */}
+                {!isActivated && !isExpired && !isBank && !isEcpayAuto && (
+                  <p className="text-[10px] text-zinc-400 leading-relaxed">
+                    此為綠界結帳訂單（信用卡／LINE Pay／ATM 虛擬帳號／超商代碼），完成付款或虛擬帳號入帳後會自動開通，無需回填後五碼；若當時未完成結帳可直接忽略或重新下單。
                   </p>
                 )}
 

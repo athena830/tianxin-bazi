@@ -1261,7 +1261,13 @@ export const BaziCalendar: React.FC<BaziCalendarProps> = ({
         {/* Product-bottom FAQ (Same Source of Truth as /faq) */}
         <ProductFaqSection
           title="行動月曆常見問題"
-          itemIds={['calendar-howto', 'calendar-billing', 'calendar-ics', 'payment-methods']}
+          itemIds={[
+            'calendar-howto',
+            'calendar-billing',
+            'calendar-ics',
+            'payment-methods',
+            'transfer-fill',
+          ]}
           categoryAnchor="calendar"
         />
       </div>

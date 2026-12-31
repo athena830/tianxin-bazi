@@ -1513,7 +1513,13 @@ export const LovePage: React.FC<LovePageProps> = ({
         <div className="pt-2">
           <ProductFaqSection
             title="感情正緣常見問題"
-            itemIds={['love-vs-life', 'peach-no-redraw', 'birth-time-unknown', 'payment-methods']}
+            itemIds={[
+              'love-vs-life',
+              'peach-no-redraw',
+              'birth-time-unknown',
+              'payment-methods',
+              'transfer-fill',
+            ]}
             categoryAnchor="love"
             onOpenFaq={(hash) => {
               window.history.pushState({}, '', hash ? `/faq#${hash}` : '/faq');

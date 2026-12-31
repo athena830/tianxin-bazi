@@ -756,12 +756,17 @@ function sanitizeReturnPath(raw: string | null | undefined): string {
   }
 }
 
+const CONTENT_SECURITY_POLICY =
+  "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob: https:; font-src 'self' data: https://fonts.gstatic.com; media-src 'self' blob:; connect-src 'self' https://access.line.me https://api.line.me https://payment.ecpay.com.tw https://www.googleapis.com https://accounts.google.com; frame-src https://access.line.me https://payment.ecpay.com.tw https://accounts.google.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self' https://payment.ecpay.com.tw https://access.line.me; object-src 'none'";
+
 const SECURITY_HEADERS: Record<string, string> = {
   'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
   'X-Content-Type-Options': 'nosniff',
   'X-Frame-Options': 'DENY',
+  'X-XSS-Protection': '0',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
   'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=()',
+  'Content-Security-Policy': CONTENT_SECURITY_POLICY,
 };
 
 function timingSafeEqualStr(a: string, b: string): boolean {
@@ -883,6 +888,19 @@ export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
     const { pathname } = url;
+
+    // Server-side HTTP -> HTTPS 301 redirect for production host (preserves path & query)
+    if (url.protocol === 'http:' && url.hostname === 'bazi.yuhuang.site') {
+      const httpsUrl = new URL(request.url);
+      httpsUrl.protocol = 'https:';
+      return new Response(null, {
+        status: 301,
+        headers: {
+          Location: httpsUrl.toString(),
+          'Cache-Control': 'public, max-age=3600',
+        },
+      });
+    }
 
     if (!pathname.startsWith('/api/')) {
       const assetRes = await env.ASSETS.fetch(request);
@@ -4086,7 +4104,13 @@ ${body.chessStagesSummary}
           let displayState: 'pending_payment' | 'verifying' | 'activated' | 'expired' = 'pending_payment';
           if (fulfilled || rawState === 'paid_auto' || rawState === 'paid_manual') {
             displayState = 'activated';
-          } else if (rawState === 'expired' || rawState === 'invalid' || r.status === 'failed' || expiredByDate) {
+          } else if (
+            rawState === 'expired' ||
+            rawState === 'invalid' ||
+            rawState === 'refunded' ||
+            r.status === 'failed' ||
+            expiredByDate
+          ) {
             displayState = 'expired';
           } else if (rawState === 'verifying' || rawState === 'manual_review') {
             // Section 6: manual_review displays as '付款確認中' to guest (never shows internal error details)
@@ -4134,15 +4158,35 @@ ${body.chessStagesSummary}
         }
 
         const ord = await env.DB.prepare(
-          `SELECT merchant_trade_no, user_id, fulfilled FROM orders WHERE merchant_trade_no = ?1`
+          `SELECT o.merchant_trade_no, o.user_id, o.fulfilled, o.status, m.transfer_state, m.expire_date
+           FROM orders o
+           LEFT JOIN order_transfer_meta m ON m.merchant_trade_no = o.merchant_trade_no
+           WHERE o.merchant_trade_no = ?1`
         )
           .bind(tradeNo)
-          .first<{ merchant_trade_no: string; user_id: string; fulfilled: number }>();
+          .first<{
+            merchant_trade_no: string;
+            user_id: string;
+            fulfilled: number;
+            status: string;
+            transfer_state: string | null;
+            expire_date: string | null;
+          }>();
         if (!ord || ord.user_id !== user.id) {
           return jsonResponse({ ok: false, error: '找不到屬於您的訂單' }, 404);
         }
         if (ord.fulfilled === 1) {
           return jsonResponse({ ok: false, error: '此訂單已完成付款並開通，無需再填寫後五碼' }, 409);
+        }
+        const rawSt = String(ord.transfer_state || '');
+        if (
+          rawSt === 'expired' ||
+          rawSt === 'invalid' ||
+          rawSt === 'refunded' ||
+          ord.status === 'failed' ||
+          (ord.expire_date && isExpireDatePassed(ord.expire_date))
+        ) {
+          return jsonResponse({ ok: false, error: '此訂單已取消或逾期，無法回填後五碼，請重新下單' }, 409);
         }
 
         const now = new Date().toISOString();
